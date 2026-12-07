@@ -475,6 +475,76 @@
         to { background-position: 0 900px; }
       }
 
+      /* Menu temático: o mapa escolhido (Backrooms ou Poolrooms) aparece ao
+         fundo, numa foto do próprio jogo que desliza devagar, e as cores do
+         menu mudam junto. O cenário dreamcore (lua, portas, xadrez) some. */
+      .map-backdrop {
+        position: absolute;
+        inset: -4%;
+        background-size: cover;
+        background-position: center;
+        opacity: 0;
+        transition: opacity 1.2s ease;
+        filter: blur(1.5px) brightness(0.72) saturate(0.95);
+        animation: map-drift 34s ease-in-out infinite alternate;
+        pointer-events: none;
+        z-index: -6;
+      }
+
+      .map-backdrop.backrooms { background-image: url("assets/menu/backrooms.jpg"); }
+      .map-backdrop.poolrooms { background-image: url("assets/menu/poolrooms.jpg"); }
+
+      #start-screen[data-map="backrooms"] .map-backdrop.backrooms,
+      #start-screen[data-map="poolrooms"] .map-backdrop.poolrooms {
+        opacity: 1;
+      }
+
+      #start-screen .dream-sun,
+      #start-screen .dream-door,
+      #start-screen .dream-floor {
+        transition: opacity 1.2s ease;
+      }
+
+      #start-screen[data-map] .dream-sun,
+      #start-screen[data-map] .dream-door,
+      #start-screen[data-map] .dream-floor {
+        animation: none;
+        opacity: 0;
+      }
+
+      #start-screen[data-map] .dream-fog {
+        opacity: 0.45;
+      }
+
+      #start-screen[data-map="backrooms"] {
+        --dream-ink: #f4e9c6;
+        --dream-soft: #d6c591;
+        --dream-faint: #a08f5e;
+        --dream-line: rgba(240, 220, 150, 0.28);
+        --dream-glass: rgba(30, 23, 8, 0.62);
+        --dream-pink: #e6c76c;
+        --dream-lilac: #cfae52;
+        --dream-sky: #f0e2a8;
+        background: #15110a;
+      }
+
+      #start-screen[data-map="poolrooms"] {
+        --dream-ink: #e8fbff;
+        --dream-soft: #acd8de;
+        --dream-faint: #72a0a6;
+        --dream-line: rgba(180, 240, 250, 0.26);
+        --dream-glass: rgba(6, 24, 28, 0.6);
+        --dream-pink: #95e3e8;
+        --dream-lilac: #62bacb;
+        --dream-sky: #dcf7ff;
+        background: #061114;
+      }
+
+      @keyframes map-drift {
+        from { transform: scale(1.04) translate3d(-1.5%, 0.5%, 0); }
+        to { transform: scale(1.1) translate3d(1.5%, -1%, 0); }
+      }
+
       @keyframes dream-drift {
         from { transform: translate3d(-4%, 1%, 0); }
         to { transform: translate3d(4%, -2%, 0); }
@@ -851,11 +921,11 @@
     <script type="module" src="js/map-generator.js?v=20261203-tut2"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/phase-zero.js?v=20261207-limbo2"></script>
+    <script type="module" src="js/phase-zero.js?v=20261207-menu2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=20261203-hud1"></script>
     <script src="js/components/player-locomotion.js?v=20261207-limbo1"></script>
-    <script src="js/components/swim-controller.js?v=20261207-limbo2"></script>
+    <script src="js/components/swim-controller.js?v=20261207-hands2"></script>
     <script src="js/components/canvas-text.js?v=20261203-hide10"></script>
     <script src="js/components/terminal-panel.js?v=20261203-files1"></script>
     <script src="js/components/wrist-hud.js?v=20261207-swim1"></script>
@@ -886,7 +956,9 @@
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
   </head>
   <body>
-    <section id="start-screen">
+    <section id="start-screen" data-map="backrooms">
+      <div class="map-backdrop backrooms" aria-hidden="true"></div>
+      <div class="map-backdrop poolrooms" aria-hidden="true"></div>
       <div class="dream-layer dream-sun" aria-hidden="true"></div>
       <div class="dream-layer dream-door" aria-hidden="true"></div>
       <div class="dream-layer dream-door far" aria-hidden="true"></div>

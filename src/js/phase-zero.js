@@ -1031,6 +1031,9 @@ function bindGameEvents() {
     mapButtons.forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.map === selectedMap));
     });
+    // O menu muda de cara: o mapa escolhido aparece ao fundo (CSS em index.html).
+    const startScreen = document.getElementById('start-screen');
+    if (startScreen) startScreen.dataset.map = selectedMap;
   }
   mapButtons.forEach((button) => button.addEventListener('click', () => {
     selectedMap = normalizeMapId(button.dataset.map);
