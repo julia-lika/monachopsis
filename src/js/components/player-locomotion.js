@@ -219,7 +219,8 @@ AFRAME.registerComponent('player-locomotion', {
     // Nadando (Poolrooms, swim-controller.js): mais devagar e sem correr.
     const swimming = Boolean(window.quantumPlayer?.swimming);
     const run = this.running && !tracker.inVr && !swimming ? this.data.runMultiplier : 1;
-    const water = swimming ? 0.6 : 1;
+    // 2,2 x 0,75 = 1,65 m/s: mais rápido que o umibozu caçando (0,9 m/s).
+    const water = swimming ? 0.75 : 1;
     if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * water * dt);
 
     if (tracker.inVr && swimming) {
@@ -229,11 +230,11 @@ AFRAME.registerComponent('player-locomotion', {
       const arms = tracked.length
         ? tracked.reduce((total, side) => total + hands[side].velocity.clone().sub(head.velocity).length(), 0) / tracked.length
         : 0;
-      const target = Math.min(1.6, Math.max(0, arms - this.data.swingDeadzone) * 0.9);
+      const target = Math.min(2, Math.max(0, arms - this.data.swingDeadzone) * 1.2);
       this.swingSpeed += (target - this.swingSpeed) * Math.min(1, dt * 3);
       move.addScaledVector(this.forward, this.swingSpeed * dt);
       const stickY = tracker.hands.left.thumbstick.y;
-      if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.4 * dt);
+      if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.6 * dt);
     } else if (tracker.inVr) {
       move.addScaledVector(this.forward, this.computeSwingSpeed(dt) * dt);
 

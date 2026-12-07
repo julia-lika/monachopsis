@@ -1,6 +1,7 @@
 // Monstro das Poolrooms (o umibozu): um busto escuro GIGANTE que só nada na
 // água funda (planFlood em map-themes.js). Quando o jogador está no alcance, ele segue
-// pela água (busca em largura) até o ponto mais perto dele. A cabeça e os
+// pela água (busca em largura) até o ponto mais perto dele, só pelas piscinas
+// abertas (ele é mais largo que os corredores, ver computeRoam). A cabeça e os
 // ombros ficam sempre para fora da água; de perto, ele sobe mais um pouco. Perto dele a sanidade despenca
 // (phase-zero lê window.quantumPlayer.waterMonster). Ele nunca sai da água.
 const MONSTER_N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -9,19 +10,28 @@ AFRAME.registerComponent('water-monster', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
     // Velocidade em m/s vagando e caçando.
-    speed: { type: 'number', default: 0.6 },
-    huntSpeed: { type: 'number', default: 1.3 },
+    // Mais lento que o jogador nadando (desktop 1,65 m/s, VR até 2 m/s): dá
+    // para fugir dele, e os corredores estreitos são refúgio (ele não cabe).
+    speed: { type: 'number', default: 0.5 },
+    huntSpeed: { type: 'number', default: 0.9 },
     // Alcance (células, em linha reta) em que ele sente o jogador e vem atrás.
     // 40 = o andar inteiro (23 x 23): ele sempre segue pelos canais.
     senseCells: { type: 'number', default: 40 },
-    // O busto tem 2 unidades de altura: 4 = 8 m de busto. Vagando, o alto da
-    // cabeça fica a ~6 m da água; perto do jogador ele sobe até ~7 m (o teto das
-    // Poolrooms fica a 8,4 m, theme.wallHeight).
-    scale: { type: 'number', default: 4 },
+    // O busto tem 2 unidades de altura: 3,6 = 7,2 m de busto. Vagando, o alto
+    // da cabeça fica a ~5,6 m da água; perto do jogador ele sobe até ~6,5 m (o
+    // teto das Poolrooms fica a 8,4 m, theme.wallHeight).
+    scale: { type: 'number', default: 3.6 },
+    // Largura (x e z): um pouco mais estreito que alto, para os ombros
+    // (±0,97 do modelo = ±2,7 m) caberem nas piscinas abertas sem entrar nas paredes.
+    width: { type: 'number', default: 2.8 },
   },
 
   init() {
     this.water = new Set();
+    // Onde ele pode nadar: só a água com folga de uma célula em volta (piscinas
+    // abertas), ver computeRoam().
+    this.roam = new Set();
+    this.mainPool = new Set();
     this.bridges = new Set();
     this.cell = null;
     this.target = null;
@@ -32,7 +42,7 @@ AFRAME.registerComponent('water-monster', {
     this.headPosition = new THREE.Vector3();
     this.model = document.createElement('a-entity');
     this.model.setAttribute('gltf-model', '#water-monster-model');
-    this.model.setAttribute('scale', `${this.data.scale} ${this.data.scale} ${this.data.scale}`);
+    this.model.setAttribute('scale', `${this.data.width} ${this.data.scale} ${this.data.width}`);
     this.model.addEventListener('model-loaded', () => {
       // Visual do umibozu: uma silhueta escura e gigante na névoa, sem detalhe
       // de pele, só com dois olhos brancos acesos. As normais suaves já vêm no
@@ -59,7 +69,8 @@ AFRAME.registerComponent('water-monster', {
     this.eyeGlows = [[-0.196, 0.441, 0.45], [0.169, 0.445, 0.45]].map(([x, y, z]) => {
       const sprite = new THREE.Sprite(this.eyeMaterial());
       sprite.position.set(x, y, z);
-      sprite.scale.set(0.13, 0.13, 1);
+      // Compensa a escala não uniforme do modelo para o halo ficar redondo.
+      sprite.scale.set(0.13, 0.13 * (this.data.width / this.data.scale), 1);
       this.model.object3D.add(sprite);
       return sprite;
     });
@@ -72,6 +83,7 @@ AFRAME.registerComponent('water-monster', {
       const key = ({ x, z }) => `${x},${z}`;
       this.water = new Set((detail?.cells || []).map(key));
       this.bridges = new Set((detail?.bridges || []).map(key));
+      this.computeRoam();
       this.place();
     };
     this.onWorld = () => {
@@ -79,6 +91,7 @@ AFRAME.registerComponent('water-monster', {
       const world = window.quantumWorld;
       this.water = new Set([...(world?.water || []), ...(world?.bridges || [])]);
       this.bridges = new Set(world?.bridges || []);
+      this.computeRoam();
       this.cell = null;
       this.place();
     };
@@ -127,7 +140,43 @@ AFRAME.registerComponent('water-monster', {
   },
 
   active() {
-    return window.quantumPlayer?.mapTheme === 'poolrooms' && this.water.size > 0 && Boolean(window.quantumWorld);
+    return window.quantumPlayer?.mapTheme === 'poolrooms' && this.roam.size > 0 && Boolean(window.quantumWorld);
+  },
+
+  // Ele é mais largo que um corredor (1,8 m): só nada nas células de água cujo
+  // quadrado 3 x 3 em volta é todo livre (parede a pelo menos 2,7 m do centro).
+  // mainPool = a maior dessas piscinas conectadas, onde ele nasce.
+  computeRoam() {
+    const maze = window.quantumWorld?.maze;
+    this.roam = new Set();
+    this.mainPool = new Set();
+    if (!maze) return;
+    const free = (x, z) => maze[z]?.[x] === '.';
+    this.water.forEach((k) => {
+      const [x, z] = k.split(',').map(Number);
+      for (let dz = -1; dz <= 1; dz += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) if (!free(x + dx, z + dz)) return;
+      }
+      this.roam.add(k);
+    });
+    const seen = new Set();
+    this.roam.forEach((start) => {
+      if (seen.has(start)) return;
+      const pool = new Set([start]);
+      const queue = [start];
+      seen.add(start);
+      while (queue.length) {
+        const [x, z] = queue.pop().split(',').map(Number);
+        MONSTER_N4.forEach(([dx, dz]) => {
+          const k = `${x + dx},${z + dz}`;
+          if (!this.roam.has(k) || seen.has(k)) return;
+          seen.add(k);
+          pool.add(k);
+          queue.push(k);
+        });
+      }
+      if (pool.size > this.mainPool.size) this.mainPool = pool;
+    });
   },
 
   key(cell) {
@@ -148,13 +197,15 @@ AFRAME.registerComponent('water-monster', {
       if (window.quantumPlayer) window.quantumPlayer.waterMonster = null;
       return;
     }
-    const cells = [...this.water].filter((k) => !this.bridges.has(k)).map((k) => {
+    // Nasce na maior piscina aberta; se a água mudar, vai para a mais próxima.
+    const source = this.cell ? this.roam : this.mainPool;
+    const cells = [...source].filter((k) => !this.bridges.has(k)).map((k) => {
       const [x, z] = k.split(',').map(Number);
       return { x, z };
     });
     const from = this.cell || this.playerCell();
     const dist = (c) => (c.x - from.x) ** 2 + (c.z - from.z) ** 2;
-    const keep = this.cell && this.water.has(this.key(this.cell));
+    const keep = this.cell && this.roam.has(this.key(this.cell));
     if (!keep && cells.length) {
       const sorted = cells.sort((a, b) => dist(a) - dist(b));
       this.cell = this.cell ? sorted[0] : sorted[sorted.length - 1];
@@ -163,7 +214,7 @@ AFRAME.registerComponent('water-monster', {
       this.target = null;
       this.previous = null;
     }
-    if (this.target && !this.water.has(this.key(this.target))) this.target = null;
+    if (this.target && !this.roam.has(this.key(this.target))) this.target = null;
     this.el.object3D.visible = Boolean(this.cell);
   },
 
@@ -172,7 +223,7 @@ AFRAME.registerComponent('water-monster', {
   chooseNext(hunting, player) {
     const neighbors = (cell) => MONSTER_N4
       .map(([dx, dz]) => ({ x: cell.x + dx, z: cell.z + dz }))
-      .filter((c) => this.water.has(this.key(c)));
+      .filter((c) => this.roam.has(this.key(c)));
     if (hunting) {
       const d = (c) => (c.x - player.x) ** 2 + (c.z - player.z) ** 2;
       const parent = new Map([[this.key(this.cell), null]]);
@@ -215,7 +266,10 @@ AFRAME.registerComponent('water-monster', {
     if (!this.target) this.target = this.chooseNext(hunting, player);
     const position = this.el.object3D.position;
     // Gigante: para a ~3,5 m do jogador (mais perto, a câmera entraria no corpo).
-    const near = hunting && Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z) < 3.5;
+    const reach = Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z);
+    const near = hunting && reach < 3.5;
+    // Com o jogador a menos de 10 m ele só olha para o jogador (abaixo).
+    const watching = hunting && reach < 10;
     if (this.target && !near) {
       const goal = physics.cellToWorld(world, this.target.x, this.target.z);
       const dx = goal.x - position.x;
@@ -231,7 +285,7 @@ AFRAME.registerComponent('water-monster', {
       } else {
         position.x += (dx / distance) * step;
         position.z += (dz / distance) * step;
-        this.turnTo(Math.atan2(dx, dz), dt);
+        if (!watching) this.turnTo(Math.atan2(dx, dz), dt);
       }
     }
 

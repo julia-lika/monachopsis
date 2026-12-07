@@ -87,8 +87,9 @@ const SURVIVAL_TICK_MS = 100;
 const FOG_BASE_DENSITY = 0.085;
 const FOG_ENRAGED_COLOR = '#2a0204';
 // Monstro da água das Poolrooms: raio (m) e queda de sanidade por segundo.
-// O umibozu tem ~8 m de largura (water-monster scale 4): o alcance acompanha.
-const WATER_MONSTER = { radius: 6, drainPerSecond: 9 };
+// O umibozu tem ~5,4 m de ombro a ombro e para a 3,5 m do jogador: tira
+// sanidade até 5 m (nadando para longe, sai do alcance em ~1 s).
+const WATER_MONSTER = { radius: 5, drainPerSecond: 9 };
 let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
