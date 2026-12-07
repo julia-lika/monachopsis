@@ -1,36 +1,41 @@
 // Monstro das Poolrooms (o umibozu): um busto escuro GIGANTE que só nada na
 // água funda (planFlood em map-themes.js). Quando o jogador está no alcance, ele segue
-// pela água (busca em largura) até o ponto mais perto dele, só pelas piscinas
-// abertas (ele é mais largo que os corredores, ver computeRoam). A cabeça e os
-// ombros ficam sempre para fora da água; de perto, ele sobe mais um pouco. Perto dele a sanidade despenca
-// (phase-zero lê window.quantumPlayer.waterMonster). Ele nunca sai da água.
+// pela água (busca em largura) até o ponto mais perto dele. Nas piscinas
+// abertas a cabeça e os ombros ficam para fora; nos corredores estreitos ele
+// afunda até o pescoço (os ombros não cabem, ver computeRoam). Só tira sanidade
+// quando encosta no jogador (phase-zero lê window.quantumPlayer.waterMonster).
+// Ele nunca sai da água.
 const MONSTER_N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 AFRAME.registerComponent('water-monster', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
     // Velocidade em m/s vagando e caçando.
-    // Mais lento que o jogador nadando (desktop 1,65 m/s, VR até 2 m/s): dá
-    // para fugir dele, e os corredores estreitos são refúgio (ele não cabe).
-    speed: { type: 'number', default: 0.5 },
-    huntSpeed: { type: 'number', default: 0.9 },
+    // Persegue sem parar, mas o jogador nada a 3 m/s (player-locomotion SWIM_SPEED):
+    // dá para fugir.
+    speed: { type: 'number', default: 0.6 },
+    huntSpeed: { type: 'number', default: 1.35 },
+    // Encostou: a menos disto (m, do centro dele até a cabeça do jogador) ele
+    // tira sanidade. Ele para um pouco antes de entrar na câmera.
+    touchRadius: { type: 'number', default: 1.7 },
+    stopRadius: { type: 'number', default: 1.2 },
     // Alcance (células, em linha reta) em que ele sente o jogador e vem atrás.
     // 40 = o andar inteiro (23 x 23): ele sempre segue pelos canais.
     senseCells: { type: 'number', default: 40 },
-    // O busto tem 2 unidades de altura: 3,6 = 7,2 m de busto. Vagando, o alto
-    // da cabeça fica a ~5,6 m da água; perto do jogador ele sobe até ~6,5 m (o
-    // teto das Poolrooms fica a 8,4 m, theme.wallHeight).
-    scale: { type: 'number', default: 3.6 },
-    // Largura (x e z): um pouco mais estreito que alto, para os ombros
-    // (±0,97 do modelo = ±2,7 m) caberem nas piscinas abertas sem entrar nas paredes.
-    width: { type: 'number', default: 2.8 },
+    // O busto tem 2 unidades de altura: 2,8 = 5,6 m de busto. Vagando numa
+    // piscina, o alto da cabeça fica a ~4,3 m da água; perto do jogador, ~5 m.
+    scale: { type: 'number', default: 2.8 },
+    // Largura (x e z): ombros (±0,97 do modelo) = ±1,9 m, cabem nas piscinas
+    // abertas; a cabeça (±0,37) = ±0,74 m, cabe num corredor de 1,8 m.
+    width: { type: 'number', default: 2 },
   },
 
   init() {
     this.water = new Set();
-    // Onde ele pode nadar: só a água com folga de uma célula em volta (piscinas
-    // abertas), ver computeRoam().
+    // Onde ele pode nadar (toda a água) e onde os ombros cabem (open), ver computeRoam().
     this.roam = new Set();
+    this.open = new Set();
+    this.narrow = 0;
     this.mainPool = new Set();
     this.bridges = new Set();
     this.cell = null;
@@ -146,13 +151,15 @@ AFRAME.registerComponent('water-monster', {
     return window.quantumPlayer?.mapTheme === 'poolrooms' && this.roam.size > 0 && Boolean(window.quantumWorld);
   },
 
-  // Ele é mais largo que um corredor (1,8 m): só nada nas células de água cujo
-  // quadrado 3 x 3 em volta é todo livre (parede a pelo menos 2,7 m do centro).
-  // pools = as piscinas abertas conectadas com 4+ células (onde ele pode nascer).
+  // roam = toda a água; open = as células cujo quadrado 3 x 3 em volta é todo
+  // livre (parede a pelo menos 2,7 m do centro): lá os ombros (±1,9 m) cabem
+  // para fora da água. Fora delas ele nada afundado até o pescoço.
+  // pools = piscinas abertas conectadas com 4+ células (onde ele nasce);
+  // poolOf = de cada célula, a água conectada a ela (até onde ele alcança).
   computeRoam() {
     const maze = window.quantumWorld?.maze;
-    this.roam = new Set();
-    this.mainPool = new Set();
+    this.roam = new Set(this.water);
+    this.open = new Set();
     this.pools = [];
     this.poolOf = new Map();
     if (!maze) return;
@@ -162,29 +169,36 @@ AFRAME.registerComponent('water-monster', {
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) if (!free(x + dx, z + dz)) return;
       }
-      this.roam.add(k);
+      this.open.add(k);
     });
-    const seen = new Set();
-    this.roam.forEach((start) => {
-      if (seen.has(start)) return;
-      const pool = new Set([start]);
-      const queue = [start];
-      seen.add(start);
-      while (queue.length) {
-        const [x, z] = queue.pop().split(',').map(Number);
-        MONSTER_N4.forEach(([dx, dz]) => {
-          const k = `${x + dx},${z + dz}`;
-          if (!this.roam.has(k) || seen.has(k)) return;
-          seen.add(k);
-          pool.add(k);
-          queue.push(k);
-        });
-      }
-      pool.forEach((k) => this.poolOf.set(k, pool));
-      if (pool.size > this.mainPool.size) this.mainPool = pool;
-      if (pool.size >= 4) this.pools.push(pool);
-    });
-    if (!this.pools.length && this.mainPool.size) this.pools.push(this.mainPool);
+    const components = (cells) => {
+      const seen = new Set();
+      const out = [];
+      cells.forEach((start) => {
+        if (seen.has(start)) return;
+        const group = new Set([start]);
+        const queue = [start];
+        seen.add(start);
+        while (queue.length) {
+          const [x, z] = queue.pop().split(',').map(Number);
+          MONSTER_N4.forEach(([dx, dz]) => {
+            const k = `${x + dx},${z + dz}`;
+            if (!cells.has(k) || seen.has(k)) return;
+            seen.add(k);
+            group.add(k);
+            queue.push(k);
+          });
+        }
+        out.push(group);
+      });
+      return out;
+    };
+    components(this.roam).forEach((group) => group.forEach((k) => this.poolOf.set(k, group)));
+    const open = components(this.open).sort((a, b) => b.size - a.size);
+    this.pools = open.filter((pool) => pool.size >= 4);
+    if (!this.pools.length && open.length) this.pools.push(open[0]);
+    // Andar sem nenhuma piscina aberta: nasce em qualquer água.
+    if (!this.pools.length && this.roam.size) this.pools.push(this.roam);
   },
 
   key(cell) {
@@ -206,7 +220,7 @@ AFRAME.registerComponent('water-monster', {
       return;
     }
     // Andar novo: nasce do lado oposto ao do jogador (que começa em 1,1).
-    // Se a água mudar e a célula dele secar, vai para a piscina aberta mais próxima.
+    // Se a água mudar e a célula dele secar, vai para a água mais próxima.
     if (!this.cell) this.spawnFar([{ x: 1, z: 1 }, this.playerCell()]);
     else if (!this.roam.has(this.key(this.cell))) {
       const from = this.cell;
@@ -308,9 +322,9 @@ AFRAME.registerComponent('water-monster', {
 
     if (!this.target) this.target = this.chooseNext(hunting, player);
     const position = this.el.object3D.position;
-    // Gigante: para a ~3,5 m do jogador (mais perto, a câmera entraria no corpo).
+    // Para logo antes de entrar na câmera (ele já encostou, ver touchRadius).
     const reach = Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z);
-    const near = hunting && reach < 3.5;
+    const near = hunting && reach < this.data.stopRadius;
     // Com o jogador a menos de 10 m ele só olha para o jogador (abaixo).
     const watching = hunting && reach < 10;
     if (this.target && !near) {
@@ -335,16 +349,15 @@ AFRAME.registerComponent('water-monster', {
     // Distância real (m) até a cabeça do jogador, no plano.
     const gap = Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z);
     if (hunting && gap < 10) this.turnTo(Math.atan2(this.headPosition.x - position.x, this.headPosition.z - position.z), dt);
-    // Sobe mais um pouco quando o jogador está a menos de ~8 m.
-    const wantRise = hunting ? Math.min(1, Math.max(0, (8 - gap) / 3)) : 0;
+    // Sobe mais um pouco quando o jogador está a menos de ~5 m.
+    const wantRise = hunting ? Math.min(1, Math.max(0, (5 - gap) / 2)) : 0;
     this.rise += (wantRise - this.rise) * Math.min(1, dt * 1.8);
     // Debaixo de ponte: mergulha (some sob a laje) e volta do outro lado.
     const underBridge = this.bridges.has(this.key(this.cell)) || (this.target && this.bridges.has(this.key(this.target)));
-    // Perdeu o jogador (por 5 s ele ficou fora do alcance da piscina: num
-    // corredor ou em outra piscina) ou o jogador deu um salto de fase: mergulha
-    // e reaparece do lado oposto do mapa.
-    // Quão perto do jogador a piscina dele chega (células): se o jogador está
-    // longe dela (num corredor ou em outra piscina), ele "perdeu" o jogador.
+    // Perdeu o jogador (por 5 s o jogador ficou numa ilha seca fora do alcance
+    // da água dele, ou por 8 s a mais de 14 m: fugiu nadando) ou o jogador deu
+    // um salto de fase: mergulha e reaparece do lado oposto do mapa.
+    // Quão perto do jogador a água dele chega (células).
     const pool = this.poolOf?.get(this.key(this.cell));
     let reachGap = 0;
     if (pool) {
@@ -358,8 +371,9 @@ AFRAME.registerComponent('water-monster', {
     // Só conta depois de ele ter chegado perto (menos de 8 m) do jogador.
     if (playing && gap < 8) this.engaged = true;
     const outOfReach = playing && this.engaged && reachGap > 2.5;
-    this.lostFor = outOfReach ? (this.lostFor || 0) + dt : 0;
-    if (!this.leaving && this.lostFor > 5) this.leaving = true;
+    const outran = playing && this.engaged && gap > 14;
+    this.lostFor = (outOfReach || outran) ? (this.lostFor || 0) + dt : 0;
+    if (!this.leaving && this.lostFor > (outOfReach ? 5 : 8)) this.leaving = true;
     this.dive += ((underBridge || this.leaving ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
     if (this.leaving && this.dive > 0.97) {
       this.leaving = false;
@@ -368,20 +382,27 @@ AFRAME.registerComponent('water-monster', {
     const s = this.data.scale;
     const bob = Math.sin(time / 900) * 0.12;
     // Linha d'água no modelo (y de -1 a 1; olhos em ~0,45, ombros em ~-0,3):
-    // no peito vagando (cabeça e ombros para fora) e um pouco mais baixa quando
-    // ele chega perto do jogador. Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
-    const waterline = -0.5 - 0.25 * this.rise + 1.7 * this.dive;
+    // na piscina aberta, no peito (cabeça e ombros para fora) e um pouco mais
+    // baixa quando ele chega perto do jogador; no corredor estreito (ou indo
+    // para um), no pescoço (y -0,1: só a cabeça, ±0,74 m, fica para fora).
+    // Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
+    const narrowCell = !this.open.has(this.key(this.cell)) || (this.target && !this.open.has(this.key(this.target)));
+    this.narrow += ((narrowCell ? 1 : 0) - this.narrow) * Math.min(1, dt * 3);
+    const open = -0.5 - 0.25 * this.rise;
+    const waterline = open + (-0.1 - open) * this.narrow + 1.7 * this.dive;
     position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
 
-    // Relâmpagos com ele a menos de ~20 m (a cada 7 a 16 s).
-    if (hunting && gap < 20 && time > this.nextFlash) {
+    // Relâmpagos com ele a menos de ~15 m (a cada 7 a 16 s).
+    if (hunting && gap < 15 && time > this.nextFlash) {
       if (this.nextFlash) this.flash();
       this.nextFlash = time + 7000 + Math.random() * 9000;
     }
 
     if (window.quantumPlayer) {
-      window.quantumPlayer.waterMonster = playing ? { distance: gap, risen: Math.max(0, this.rise - this.dive) } : null;
+      // touching: encostou no jogador (e não está mergulhando para sumir).
+      const touching = gap < this.data.touchRadius && this.dive < 0.5;
+      window.quantumPlayer.waterMonster = playing ? { distance: gap, risen: Math.max(0, this.rise - this.dive), touching } : null;
     }
   },
 

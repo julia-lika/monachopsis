@@ -93,9 +93,10 @@ const SURVIVAL_TICK_MS = 100;
 const FOG_BASE_DENSITY = 0.085;
 const FOG_ENRAGED_COLOR = '#2a0204';
 // Monstro da água das Poolrooms: raio (m) e queda de sanidade por segundo.
-// O umibozu tem ~5,4 m de ombro a ombro e para a 3,5 m do jogador: tira
-// sanidade até 5 m (nadando para longe, sai do alcance em ~1 s).
-const WATER_MONSTER = { radius: 5, drainPerSecond: 9 };
+// O umibozu só tira sanidade quando encosta no jogador (water-monster touching,
+// a menos de 1,7 m): 15 por segundo, ~7 s encostado esvaziam a sanidade.
+// radius = até onde a tela já escurece com ele chegando.
+const WATER_MONSTER = { radius: 5, drainPerSecond: 15 };
 let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
@@ -983,15 +984,15 @@ function updateSurvival() {
   }
   // Poolrooms: o monstro da água (water-monster.js) emergido perto da borda.
   const monster = window.quantumPlayer.waterMonster;
-  const monsterNear = Boolean(monster && monster.risen > 0.45 && monster.distance < WATER_MONSTER.radius);
+  const monsterNear = Boolean(monster?.touching);
+  // Aviso na primeira vez que ele chega perto (antes de encostar).
+  if (monster && monster.distance < WATER_MONSTER.radius && !monsterWarned) {
+    monsterWarned = true;
+    elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#00262a', duration: 900, peak: 0.6 });
+    setHint('TEM ALGO NA ÁGUA — Nade para longe ou suba numa ilha seca. Se ele encostar em você, tira sua sanidade.');
+  }
   if (monsterNear) {
-    const strength = 1 - monster.distance / WATER_MONSTER.radius;
-    setSanity(game.current.sanity - WATER_MONSTER.drainPerSecond * (0.4 + strength) * (SURVIVAL_TICK_MS / 1000));
-    if (!monsterWarned) {
-      monsterWarned = true;
-      elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#00262a', duration: 900, peak: 0.6 });
-      setHint('TEM ALGO NA ÁGUA — Nade para longe ou suba numa ilha seca. De perto, ele tira sua sanidade.');
-    }
+    setSanity(game.current.sanity - WATER_MONSTER.drainPerSecond * (SURVIVAL_TICK_MS / 1000));
     if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
   }
   document.body.classList.toggle(
@@ -1003,7 +1004,7 @@ function updateSurvival() {
   window.quantumPlayer.effects = {
     contact: ghost.distance <= SURVIVAL.ghostContactRadiusCells
       ? 1
-      : Math.max(0, 1 - ghost.distance / 3, monsterNear ? 1 - monster.distance / WATER_MONSTER.radius : 0),
+      : Math.max(0, 1 - ghost.distance / 3, monster && monster.distance < WATER_MONSTER.radius ? 1 - monster.distance / WATER_MONSTER.radius : 0),
     visor: survival.visor,
     madness: 1 - game.current.sanity / 100,
   };

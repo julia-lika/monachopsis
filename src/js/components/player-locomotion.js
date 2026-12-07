@@ -21,6 +21,9 @@ const TURN_KEYS = {};
 // Placa de boas-vindas do lobby (painel solto à frente do spawn, em lobby-content.js).
 const LOBBY_WELCOME_CELL = { x: 3.15, z: 1.35 };
 
+// Velocidade máxima nadando nas Poolrooms (teclado, braçadas no VR e analógico).
+const SWIM_SPEED = 3;
+
 AFRAME.registerComponent('player-locomotion', {
   schema: {
     keyboardSpeed: { type: 'number', default: 2.2 },
@@ -219,8 +222,8 @@ AFRAME.registerComponent('player-locomotion', {
     // Nadando (Poolrooms, swim-controller.js): mais devagar e sem correr.
     const swimming = Boolean(window.quantumPlayer?.swimming);
     const run = this.running && !tracker.inVr && !swimming ? this.data.runMultiplier : 1;
-    // 2,2 x 0,75 = 1,65 m/s: mais rápido que o umibozu caçando (0,9 m/s).
-    const water = swimming ? 0.75 : 1;
+    // Nadando: 3 m/s (bem mais rápido que o umibozu caçando, 1,35 m/s).
+    const water = swimming ? SWIM_SPEED / this.data.keyboardSpeed : 1;
     if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * water * dt);
 
     if (tracker.inVr && swimming) {
@@ -230,11 +233,11 @@ AFRAME.registerComponent('player-locomotion', {
       const arms = tracked.length
         ? tracked.reduce((total, side) => total + hands[side].velocity.clone().sub(head.velocity).length(), 0) / tracked.length
         : 0;
-      const target = Math.min(2, Math.max(0, arms - this.data.swingDeadzone) * 1.2);
+      const target = Math.min(SWIM_SPEED, Math.max(0, arms - this.data.swingDeadzone) * 1.8);
       this.swingSpeed += (target - this.swingSpeed) * Math.min(1, dt * 3);
       move.addScaledVector(this.forward, this.swingSpeed * dt);
       const stickY = tracker.hands.left.thumbstick.y;
-      if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.6 * dt);
+      if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * SWIM_SPEED * dt);
     } else if (tracker.inVr) {
       move.addScaledVector(this.forward, this.computeSwingSpeed(dt) * dt);
 
