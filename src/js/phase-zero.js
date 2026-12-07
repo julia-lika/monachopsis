@@ -820,7 +820,7 @@ function loseSanity() {
         renderTelemetry();
         // Voltou para onde caiu, e o monstro ainda está por perto.
         setHint('SAIA DE PERTO DO MONSTRO IMEDIATAMENTE — Ele continua onde você caiu. Corra!');
-        flash('sanity-lost', 700);
+        elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 900, peak: 0.55 });
       },
       fail: () => {
         inLimbo = false;

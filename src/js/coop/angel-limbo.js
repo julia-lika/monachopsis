@@ -349,7 +349,7 @@ class AngelLimbo {
     dark.position.z = -0.05;
     this.gameOver.object3D.add(dark);
     const words = document.createElement('a-entity');
-    words.setAttribute('canvas-text', 'value: GAME OVER; style: horror; color: #ff2b3d; width: 1.4');
+    words.setAttribute('canvas-text', 'value: FIM DE JOGO; style: horror; color: #ff2b3d; width: 1.4');
     words.object3D.scale.setScalar(2.6);
     this.gameOver.appendChild(words);
     $('head')?.appendChild(this.gameOver);
