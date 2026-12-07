@@ -11,8 +11,8 @@ AFRAME.registerComponent('water-monster', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
     // Velocidade em m/s vagando e caçando.
-    // Persegue quase na velocidade do jogador nadando (desktop 1,65 m/s, VR até
-    // 2 m/s): ainda dá para fugir, mas não dá para parar.
+    // Persegue sem parar, mas o jogador nada a 3 m/s (player-locomotion SWIM_SPEED):
+    // dá para fugir.
     speed: { type: 'number', default: 0.6 },
     huntSpeed: { type: 'number', default: 1.35 },
     // Encostou: a menos disto (m, do centro dele até a cabeça do jogador) ele
