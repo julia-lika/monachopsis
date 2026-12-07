@@ -31,6 +31,7 @@ import {
   isHardFloor,
 } from './campaign.js?v=20261127-2';
 import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
+import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -76,6 +77,11 @@ const coop = () => (window.quantumCoop?.active && window.quantumCoop.role === 'e
 // normal, mas não desce de andar e não mexe no save do solo.
 const operatorMode = () => Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
 let coopRequest = false;
+// Exploração livre (free-roam.js): id do mapa liberado que está sendo explorado
+// (backrooms, poolrooms ou coop). Nada aqui mexe no save do solo; as criaturas
+// ficam paralisadas e a sanidade não cai.
+let freeRoam = null;
+const exploring = () => Boolean(freeRoam) && !coop() && !operatorMode();
 // Duo: no limbo do anjo (angel-limbo.js) o jogo do labirinto fica parado.
 let inLimbo = false;
 const LIMBO_SANITY = 40;
@@ -157,8 +163,8 @@ function localBitstring() {
 }
 
 function persistProgress() {
-  // O cooperativo não mexe no save do jogo solo.
-  if (coop() || operatorMode()) return;
+  // O cooperativo e a exploração livre não mexem no save do jogo solo.
+  if (coop() || operatorMode() || freeRoam) return;
   try {
     saveGameState(game.current);
   } catch {
@@ -265,6 +271,7 @@ function isActive() {
 }
 
 function objectiveText() {
+  if (exploring()) return 'EXPLORAÇÃO LIVRE: AS CRIATURAS ESTÃO PARALISADAS';
   if (coop()) {
     if (transitioning) return 'AGUARDANDO O OPERADOR';
     return 'OUÇA O OPERADOR: ELE VÊ A PORTA E A IA';
@@ -290,6 +297,11 @@ function objectiveText() {
 // avermelhada até o andar 10. Passar a porta do 10 = escapar.
 // O duo não entra na campanha (o operador é dono do andar).
 function soloCampaign() {
+  return !coop() && !operatorMode() && !freeRoam;
+}
+
+// Mundo do solo (campanha ou exploração livre): mapa escolhido, sons do mapa.
+function soloWorld() {
   return !coop() && !operatorMode();
 }
 
@@ -302,10 +314,14 @@ function syncCampaign() {
   const floor = game.current.floor;
   const pace = difficulty(solo ? floor : 0, solo && game.current.agentFound);
   window.quantumPlayer.difficulty = pace;
+  const free = exploring();
   window.quantumPlayer.agent = {
-    show: solo && floor === CAMPAIGN.agentFloor,
-    found: Boolean(game.current.agentFound),
+    // Exploração livre: o corpo continua no andar 5, já encontrado (não dispara nada).
+    show: free ? Boolean(FREE_ROAM_MAPS[freeRoam].agent) && floor === CAMPAIGN.agentFloor : solo && floor === CAMPAIGN.agentFloor,
+    found: free || Boolean(game.current.agentFound),
   };
+  // Criaturas paralisadas (quantum-ghost.js e water-monster.js leem isto).
+  window.quantumPlayer.frozen = free;
   document.body.classList.toggle('enraged', pace.enraged);
   // A porta do último andar vira a SAÍDA (placa e luz branca, quantum-map.js).
   window.quantumPlayer.finalExit = solo && isFinalFloor(floor);
@@ -351,6 +367,10 @@ function showScare(message, { color = '#ff3b30', duration = 7000, credits = fals
 
 function enterFloorHint() {
   const floor = game.current.floor;
+  if (exploring()) {
+    const map = FREE_ROAM_MAPS[freeRoam];
+    return `EXPLORAÇÃO LIVRE — ${map.label}, ${map.unit} ${floor} DE ${map.floors}. As criaturas estão paralisadas: ande à vontade. A porta leva ao próximo. Esc volta ao menu.`;
+  }
   if (soloCampaign() && floor === CAMPAIGN.agentFloor && !game.current.agentFound) {
     return `${floorLabel()} — Um sinal fraco no Q-LINK: a agente desaparecida está aqui. A porta não abre sem ela.`;
   }
@@ -431,6 +451,9 @@ function playEndingMusic(totalMs) {
 function escapeBackrooms() {
   transitioning = true;
   window.quantumPlayer.active = false;
+  // Venceu: o mapa jogado fica liberado para a exploração livre (menu inicial).
+  const wonMap = normalizeMapId(game.current.map);
+  unlockFreeRoam(wonMap);
   game.current = markStairsReached(game.current);
   persistProgress();
   const scene = elements['backrooms-scene'];
@@ -459,7 +482,7 @@ function escapeBackrooms() {
     persistProgress();
     document.body.classList.remove('ending');
     elements['desktop-hint'].object3D.visible = true;
-    setHint('DE VOLTA AO LOBBY — Você sobreviveu aos 10 andares. A porta amarela começa tudo de novo.');
+    setHint(`DE VOLTA AO LOBBY — Você sobreviveu aos 10 andares. EXPLORAÇÃO LIVRE DAS ${FREE_ROAM_MAPS[wonMap].label} LIBERADA no menu inicial (Esc).`);
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
@@ -487,6 +510,7 @@ function syncAtmosphere() {
 
 // Backrooms ou Poolrooms: só o modo solo fora do lobby usa o mapa escolhido.
 function currentTheme() {
+  if (exploring()) return themeForFloor({ map: FREE_ROAM_MAPS[freeRoam].theme, floor: game.current.floor, solo: true });
   return themeForFloor({ map: game.current.map, floor: game.current.floor, solo: soloCampaign() });
 }
 
@@ -604,7 +628,7 @@ function renderTelemetry() {
   const lobby = game.current.floor === LOBBY_FLOOR;
   elements['hud-floor'].textContent = lobby
     ? 'MONACHOPSIS // LOBBY'
-    : `MONACHOPSIS // ${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
+    : `MONACHOPSIS // ${exploring() ? 'EXPLORAÇÃO LIVRE // ' : ''}${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
   elements['hud-bits'].textContent = formatBits(game.current.currentBitstring);
   elements['hud-origin'].textContent = floorOrigin();
   drawCircuit();
@@ -720,6 +744,27 @@ function transitionToNextFloor() {
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
+  // Exploração livre: a porta já está aberta e leva ao próximo andar (do
+  // último volta ao primeiro). Sem agente, sem saída final.
+  if (exploring()) {
+    if (transitioning) return;
+    transitioning = true;
+    window.quantumPlayer.active = false;
+    setHint('DESCENDO — Preparando o próximo andar...');
+    document.body.classList.add('floor-transition');
+    elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 });
+    window.setTimeout(() => {
+      try {
+        enterFreeRoamFloor(nextFreeRoamFloor(freeRoam, game.current.floor));
+      } finally {
+        document.body.classList.remove('floor-transition');
+        transitioning = false;
+        window.quantumPlayer.active = isActive();
+        document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
+      }
+    }, 900);
+    return;
+  }
   // Cooperativo: o operador confere a porta e manda a próxima fase.
   if (coop()) {
     if (coop().kind === 'arrival') {
@@ -805,7 +850,7 @@ function playSanitySound() {
 }
 
 function loseSanity() {
-  if (transitioning || inLimbo) return;
+  if (transitioning || inLimbo || exploring()) return;
   if (coop()) {
     // O operador recomeça o andar 1 e manda de volta (enterCoopFloor).
     if (coopRequest) return;
@@ -889,6 +934,29 @@ function drainOperatorPower(events) {
 }
 
 function updateSurvival() {
+  // Exploração livre: nada tira sanidade (criaturas paralisadas), o visor não
+  // gasta energia e a porta já está medida. O Q-LINK continua mostrando o andar.
+  if (exploring() && isActive()) {
+    document.body.classList.remove('ghost-contact');
+    window.quantumPlayer.effects = { contact: 0, visor: survival.visor, madness: 0 };
+    window.quantumPlayer.ghost = { distance: Infinity, inView: false, hunting: false };
+    window.quantumPlayer.waterMonster = null;
+    if (game.current.sanity < 100) setSanity(100);
+    survival = { ...survival, energy: 100 };
+    const now = performance.now();
+    if (now - lastWristUpdate > 250) {
+      lastWristUpdate = now;
+      elements['backrooms-scene'].emit('survival-updated', {
+        floor: game.current.floor,
+        sanity: game.current.sanity,
+        energy: survival.energy,
+        visor: survival.visor,
+        objective: objectiveText(),
+      });
+      renderTelemetry();
+    }
+    return;
+  }
   if (!isActive()) {
     document.body.classList.remove('ghost-contact');
     window.quantumPlayer.effects = { contact: 0, visor: survival.visor, madness: 0 };
@@ -977,10 +1045,14 @@ function bindGameEvents() {
   // acima da tela inicial. Entrar em VR também precisa iniciar o jogo, senão
   // `quantumPlayer.active` fica falso: a entidade não anda e o QPS não pode ser pego.
   // ENTRAR (ou entrar em VR) = lobby; CONTINUAR = retoma o andar salvo.
-  function beginGame(mode = 'lobby') {
+  function beginGame(mode = 'lobby', exploreId = null) {
     if (started) return;
     if (coop()) {
       beginCoopGame();
+      return;
+    }
+    if (mode === 'explore') {
+      startFreeRoam(exploreId);
       return;
     }
     started = true;
@@ -1054,6 +1126,8 @@ function bindGameEvents() {
     // Duo: Esc só solta o mouse. Voltar ao menu tirava o explorador (ou o
     // operador) do jogo sem botão para voltar, e nada mais era pego com E/Q.
     if (window.quantumCoop?.active) return;
+    // Exploração livre: volta ao jogo salvo do solo (que ela nunca tocou).
+    if (freeRoam) leaveFreeRoam();
     persistProgress();
     started = false;
     paused = false;
@@ -1068,6 +1142,13 @@ function bindGameEvents() {
   showContinue(resumableFloor);
   continueButton?.addEventListener('click', () => beginGame('continue'));
   document.getElementById('start-game').addEventListener('click', () => beginGame('lobby'));
+  // Exploração livre: cada botão do passo EXPLORAÇÃO LIVRE do menu (start-menu.js).
+  document.querySelectorAll('#menu-explore [data-explore]').forEach((button) => button.addEventListener('click', () => {
+    if (button.disabled || !isFreeRoamId(button.dataset.explore)) return;
+    document.getElementById('start-screen').hidden = true;
+    document.getElementById('hud').hidden = false;
+    beginGame('explore', button.dataset.explore);
+  }));
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Escape' && !event.repeat) returnToMenu();
   });
@@ -1111,6 +1192,10 @@ function bindGameEvents() {
   });
   // Poolrooms: afundou e ficou sem ar (swim-controller.js).
   scene.addEventListener('player-drowned', () => {
+    if (exploring()) {
+      setHint('SEM AR — Na exploração livre ninguém se afoga, mas mexa os braços (ESPAÇO no PC) para boiar.');
+      return;
+    }
     if (!isActive() || transitioning) return;
     setSanity(0);
     loseSanity();
@@ -1158,7 +1243,7 @@ function bindGameEvents() {
   });
 
   window.addEventListener('quantum-measured', ({ detail }) => {
-    if (coop()) return;
+    if (coop() || exploring()) return;
     state.current = collapseQuantumState(
       state.current,
       `${detail.result.bitstring}${detail.result.bitstring}`,
@@ -1218,6 +1303,79 @@ function bindGameEvents() {
 
   elements['backrooms-scene'].addEventListener('stairs-reached', transitionToNextFloor);
   elements['backrooms-scene'].addEventListener('agent-found', onAgentFound);
+}
+
+// ---------- Exploração livre (pós-jogo, free-roam.js) ----------
+// Começa no andar/fase 1 do mapa liberado, com os três instrumentos na mão (sem
+// mexer nos equipamentos salvos do solo). A porta de cada andar já nasce medida.
+function startFreeRoam(id) {
+  if (!isFreeRoamId(id)) return;
+  freeRoam = id;
+  started = true;
+  playedThisSession = true;
+  paused = false;
+  window.quantumPlayer.gear = { qlink: true, visor: true, qps: true };
+  window.quantumPlayer.hasQps = true;
+  setVisor(createSurvivalState());
+  elements['phase-telemetry'].hidden = false;
+  enterFreeRoamFloor(1);
+  window.quantumPlayer.active = isActive();
+}
+
+function enterFreeRoamFloor(floor) {
+  const map = FREE_ROAM_MAPS[freeRoam];
+  const bits = window.drawFloorBitstring?.(floor) || initialBits;
+  game.current = createGameState(bits, floor, map.theme);
+  state.current = createPhaseState(bits);
+  resetPlayerPosition();
+  syncMap();
+  revealFreeRoamDoor();
+  syncAtmosphere();
+  setHint(enterFloorHint());
+  renderTelemetry();
+}
+
+// A porta não fica em superposição: sorteia uma das posições possíveis.
+function revealFreeRoamDoor() {
+  const candidates = doorCandidates();
+  const index = candidates.length ? Math.floor(Math.random() * candidates.length) : -1;
+  const stairs = candidates[index] || window.generateQuantumMap?.(game.current.currentBitstring)?.stairs;
+  if (!stairs) return;
+  game.current = recordMeasurement(game.current, { bitstring: game.current.currentBitstring, qps: null, stairs });
+  window.quantumMeasureStats = {
+    count: (window.quantumMeasureStats?.count ?? 0) + 1,
+    bitstring: game.current.currentBitstring,
+    source: 'exploração livre',
+    stairs,
+    door: index >= 0 ? `${index + 1}/${candidates.length}` : '1/1',
+  };
+  syncMap();
+}
+
+// Sai da exploração livre: devolve o jogo salvo do solo e os equipamentos salvos.
+function leaveFreeRoam() {
+  freeRoam = null;
+  let saved = null;
+  try {
+    saved = loadGameState();
+  } catch {
+    saved = null;
+  }
+  game.current = saved || createGameState(initialBits, LOBBY_FLOOR);
+  state.current = createPhaseState(game.current.currentBitstring);
+  let gear = { qlink: false, visor: false, qps: false };
+  try {
+    const stored = JSON.parse(localStorage.getItem(GEAR_STORAGE_KEY) || '{}');
+    gear = { qlink: Boolean(stored.qlink), visor: Boolean(stored.visor), qps: Boolean(stored.qps) };
+  } catch {
+    // Sem armazenamento: começa sem equipamento.
+  }
+  window.quantumPlayer.gear = gear;
+  window.quantumPlayer.hasQps = gear.qps;
+  setVisor(createSurvivalState());
+  resetPlayerPosition();
+  syncMap();
+  syncAtmosphere();
 }
 
 // ---------- Modo cooperativo (explorador) ----------
@@ -1433,11 +1591,11 @@ function syncMusic() {
   const floor = game.current.floor;
   // Andares das Poolrooms: sem as músicas das Backrooms (o som da piscina
   // e o de nado tocam no lugar, ver syncPoolSound).
-  const pool = soloCampaign() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
+  const pool = soloWorld() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
   // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
   const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
-  const calm = soloCampaign() && floor <= 5 && isActive() && !pool && !late;
+  const calm = ((soloCampaign() && floor <= 5) || exploring()) && isActive() && !pool && !late;
   if (calm && !soloAmbience) {
     soloAmbience = new SeamlessLoop('assets/audio/operator-ambience.mp3', 0.4);
   }
@@ -1469,7 +1627,7 @@ function fadeLoop(loop, target, full) {
   else if (loop.volume === 0 && !loop.paused) loop.pause();
 }
 function syncPoolSound() {
-  const pool = soloCampaign() && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
+  const pool = soloWorld() && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
   const swimming = pool && Boolean(window.quantumPlayer?.swimming);
   if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
   if (swimming && !poolSwimSound) poolSwimSound = new SeamlessLoop('assets/audio/poolrooms-swimming.mp3', 0);

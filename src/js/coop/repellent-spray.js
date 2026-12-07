@@ -5,6 +5,8 @@
 //     gatilho), apontando para eles. A lata passa para a mão que borrifou.
 //   - Desktop: F (a lata fica no canto da tela).
 // Acertou (perto e mirando): avisa o operador, o bando foge e a porta abre.
+import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre1';
+
 const MODEL = 'url(assets/models/smiler-repellent.glb)';
 const COOLDOWN_MS = 450;
 const RANGE = 7;
@@ -216,6 +218,8 @@ AFRAME.registerComponent('repellent-spray', {
       return;
     }
     coop.sprayed = true;
+    // Venceram o duo: o labirinto das fases fica liberado na exploração livre.
+    unlockFreeRoam('coop');
     coop.send?.({ t: 'spray' });
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#fff5d6', duration: 700, peak: 0.25 });
     hint('FUNCIONOU — Os partygoers fugiram. Entre pela porta e encontre o operador.');

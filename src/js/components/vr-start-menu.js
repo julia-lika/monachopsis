@@ -1,7 +1,7 @@
 // Menu inicial dentro do VR. A tela inicial em HTML some no headset, então este
 // painel 3D a espelha passo a passo enquanto ela estiver aberta: COMO VOCÊ QUER
-// JOGAR (um jogador ou cooperativo), o mapa do solo (ENTRAR NO LOBBY e
-// CONTINUAR) e o papel no duo (operador ou explorador, com teclado de letras
+// JOGAR (um jogador, cooperativo ou exploração livre), o mapa do solo (ENTRAR
+// NO LOBBY e CONTINUAR), os mapas liberados para explorar e o papel no duo (operador ou explorador, com teclado de letras
 // para o código da sala). O passo é o mesmo do HTML (#start-screen[data-step]).
 //
 // Cada botão só clica no botão HTML correspondente, então a lógica do jogo é a
@@ -175,6 +175,27 @@ AFRAME.registerComponent('vr-start-menu', {
       add('mode-coop', 'COOPERATIVO', 538, 226, 458, 300, () => $('coop-open')?.click(), {
         card: true, desc: $('coop-open')?.querySelector('.mode-desc')?.textContent || '',
       });
+      // Exploração livre (pós-jogo): bloqueada até a primeira vitória.
+      const explore = $('mode-explore');
+      const exploreOpen = explore?.getAttribute('aria-disabled') === 'false';
+      const exploreNote = $('mode-explore-desc')?.textContent || '';
+      add('mode-explore', 'EXPLORAÇÃO LIVRE', 60, 546, 936, 104, () => explore?.click(), {
+        disabled: !exploreOpen,
+        sub: exploreOpen ? exploreNote.replace(/^.*Liberado:\s*/, 'LIBERADO: ').replace(/\.$/, '') : 'BLOQUEADA — VENÇA O SOLO OU O COOPERATIVO',
+      });
+      return buttons;
+    }
+
+    if (step === 'explore') {
+      let y = 222;
+      document.querySelectorAll('#menu-explore [data-explore]').forEach((mapButton) => {
+        const label = mapButton.firstChild?.textContent?.trim() || mapButton.dataset.explore.toUpperCase();
+        add(`explore-${mapButton.dataset.explore}`, label, 178, y, 700, 104, () => mapButton.click(), {
+          primary: !mapButton.disabled, disabled: mapButton.disabled, sub: mapButton.querySelector('small')?.textContent || '',
+        });
+        y += 120;
+      });
+      add('back', '← VOLTAR', 378, y + 8, 300, 70, () => $('menu-explore')?.querySelector('[data-menu-back]')?.click(), { quiet: true });
       return buttons;
     }
 
@@ -311,6 +332,7 @@ AFRAME.registerComponent('vr-start-menu', {
     const step = this.step();
     const label = step === 'mode' ? 'COMO VOCÊ QUER JOGAR?'
       : (step === 'solo' ? 'ESCOLHA O MAPA'
+        : step === 'explore' ? 'EXPLORAÇÃO LIVRE — AS CRIATURAS ESTÃO PARALISADAS'
         : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : 'COOPERATIVO — ESCOLHA SEU PAPEL'));
     ctx.fillStyle = INK;
     ctx.font = `34px ${MONO}`;

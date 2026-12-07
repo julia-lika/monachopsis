@@ -9,6 +9,8 @@ const HUNT_RADIUS_CELLS = 5;
 const ENRAGED_HOLD_MS = 3500;
 const MAX_GHOST_MESH_EXTENT = 30;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
+// Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
+const FROZEN_SPAWN_CELLS = 8;
 
 AFRAME.registerComponent('quantum-ghost', {
   schema: {
@@ -62,7 +64,13 @@ AFRAME.registerComponent('quantum-ghost', {
     this.el.appendChild(this.body);
     this.gait = window.creepyGait?.create(0);
 
-    this.onWorldUpdated = () => this.spawnFarFromPlayer();
+    // Exploração livre (window.quantumPlayer.frozen): ela nasce a meio caminho,
+    // para o jogador cruzar com ela parada no corredor.
+    this.respawn = () => {
+      if (window.quantumPlayer?.frozen) this.spawnNearPlayer(FROZEN_SPAWN_CELLS);
+      else this.spawnFarFromPlayer();
+    };
+    this.onWorldUpdated = () => this.respawn();
     this.onStrike = () => this.spawnFarFromPlayer();
     // Achar a agente acorda a entidade a uma distância média: perto o bastante
     // para assustar, longe o bastante para dar tempo de correr. Ela fica parada
@@ -81,7 +89,7 @@ AFRAME.registerComponent('quantum-ghost', {
       const position = this.el.object3D.position;
       if (!world) return;
       const cell = window.quantumPhysics.worldToCell(world, position.x, position.z);
-      if (world.maze[cell.z]?.[cell.x] !== '.') this.spawnFarFromPlayer();
+      if (world.maze[cell.z]?.[cell.x] !== '.') this.respawn();
     };
     this.el.sceneEl.addEventListener('maze-region-shifted', this.onShift);
   },
@@ -198,8 +206,16 @@ AFRAME.registerComponent('quantum-ghost', {
       shared.ghost = { distance: Infinity, inView: false, hunting: false };
       return;
     }
-    if (!this.cell) this.spawnFarFromPlayer();
+    if (!this.cell) this.respawn();
     if (!this.cell) return;
+
+    // Exploração livre: paralisada onde está, sem andar, sem animar e sem
+    // tirar sanidade (para o jogo ela está infinitamente longe).
+    if (shared.frozen) {
+      shared.ghost = { distance: Infinity, inView: false, hunting: false };
+      this.updateLook(time, shared.visor, Infinity);
+      return;
+    }
 
     // Campanha solo: depois que a agente morta é achada a entidade fica furiosa
     // (anda mais rápido e caça de mais longe). phase-zero.js define o ritmo.

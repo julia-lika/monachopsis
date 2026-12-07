@@ -4,6 +4,7 @@
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
 import { COOP, createCoopWorld } from './coop-world.js?v=20261207-ia2';
+import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre1';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 
@@ -260,6 +261,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'spray':
         if (!host.sprayed && world.state.kind === 'arrival') {
           host.sprayed = true;
+          // Venceram o duo: o operador também ganha a exploração livre do labirinto.
+          unlockFreeRoam('coop');
           record('spray', {});
           log('O explorador borrifou o repelente: os partygoers fugiram!');
         }

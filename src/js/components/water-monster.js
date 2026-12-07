@@ -279,6 +279,25 @@ AFRAME.registerComponent('water-monster', {
 
   tick(time, delta) {
     if (!this.el.object3D.visible || !this.cell || !this.active()) return;
+    // Exploração livre: paralisado no meio da piscina, cabeça e ombros para
+    // fora da água, sem nadar, sem relâmpagos e sem tirar sanidade.
+    if (window.quantumPlayer?.frozen) {
+      this.target = null;
+      this.rise = 0.5;
+      this.dive = 0;
+      this.leaving = false;
+      // Só uma vez por lugar: fica virado para onde o jogador estava ao nascer.
+      if (this.frozenAt !== this.key(this.cell)) {
+        this.frozenAt = this.key(this.cell);
+        this.data.player.object3D.getWorldPosition(this.headPosition);
+        const p = this.el.object3D.position;
+        this.yaw = Math.atan2(this.headPosition.x - p.x, this.headPosition.z - p.z);
+      }
+      this.el.object3D.position.y = 0.15 - (-0.5 - 0.25 * this.rise) * this.data.scale;
+      this.el.object3D.rotation.y = this.yaw;
+      window.quantumPlayer.waterMonster = null;
+      return;
+    }
     const dt = Math.min(delta || 16, 100) / 1000;
     const world = window.quantumWorld;
     const physics = window.quantumPhysics;

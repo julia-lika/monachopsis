@@ -80,7 +80,8 @@ test('o jogo carrega o corpo da agente e liga a campanha só no modo solo', () =
   assert.match(html, /id="scare-overlay"/);
 
   const phase = read('src/js/phase-zero.js');
-  assert.match(phase, /function soloCampaign\(\) \{\s*return !coop\(\) && !operatorMode\(\);/);
+  // A exploração livre (free-roam.js) também fica fora da campanha.
+  assert.match(phase, /function soloCampaign\(\) \{\s*return !coop\(\) && !operatorMode\(\) && !freeRoam;/);
   assert.match(read('src/js/components/quantum-ghost.js'), /shared\.difficulty/);
   assert.match(read('src/js/components/vr-effects.js'), /difficulty\?\.enraged/);
 });

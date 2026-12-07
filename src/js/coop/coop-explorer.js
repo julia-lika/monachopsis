@@ -4,7 +4,7 @@
 import { createCoopLink, normalizeRoomCode, prepareIceServers, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
-import './repellent-spray.js?v=20261204-spray1';
+import './repellent-spray.js?v=20261207-livre1';
 import './angel-limbo.js?v=20261207-ptbr1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 
