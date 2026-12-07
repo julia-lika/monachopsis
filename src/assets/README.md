@@ -231,3 +231,8 @@ simplificados: a simplificação abria costuras de UV visíveis.
 
 O carregamento em tempo de execução fica em `js/vr-performance.js` (cache de
 modelos, pré-aquecimento de shaders e texturas e orçamento de luzes).
+
+## Fontes do menu (`assets/fonts/`)
+
+- `vt323.woff2` — VT323, de Peter Hull (Google Fonts), licença SIL Open Font License 1.1.
+- `special-elite.woff2` — Special Elite, da Astigmatic (Google Fonts), licença Apache 2.0.
