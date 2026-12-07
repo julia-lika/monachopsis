@@ -8,8 +8,8 @@ const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
 const TV_WALK_SPEED = 0.9;
 const TV_CORRIDOR = { near: -1.2, far: -11 };
-// Poolrooms: o umibozu na névoa de um mar à noite, com relâmpagos. Um ciclo:
-// sobe da água ao longe, os olhos acendem, fica olhando e afunda de novo.
+// Poolrooms: o umibozu na piscina de um salão das Poolrooms. Um ciclo: sobe da
+// água no fundo do salão, os olhos acendem, fica olhando e afunda de novo.
 const POOL_CYCLE_MS = 26000;
 const POOL_SCALE = { width: 2.8, height: 3.6 };
 
@@ -111,40 +111,96 @@ AFRAME.registerComponent('entity-tv', {
     this.camera.lookAt(-0.1, 1.0, -6);
   },
 
-  // Mar escuro com névoa, o umibozu gigante ao fundo e relâmpagos.
+  // Salão das Poolrooms visto por uma câmera alta num canto: paredes de
+  // azulejo de 8,4 m, teto com luminárias frias, deck em volta e uma piscina
+  // funda no meio. O umibozu sobe da água no fundo do salão até os ombros
+  // ficarem para fora, os olhos acendem, ele fica olhando e afunda de novo.
+  // De tempos em tempos a luz estoura duas vezes (o relâmpago do jogo).
   buildPoolScene() {
     if (this.pool) return;
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color('#56667e');
-    scene.background = skyColor.clone();
-    scene.fog = new THREE.FogExp2('#5e6d84', 0.055);
-    const ambient = new THREE.AmbientLight('#6f86a8', 0.35);
-    const moon = new THREE.DirectionalLight('#9fb4d8', 0.35);
-    moon.position.set(-4, 8, -10);
-    scene.add(ambient, moon);
+    const fogColor = new THREE.Color('#0f2a2e');
+    scene.background = fogColor.clone();
+    scene.fog = new THREE.FogExp2(fogColor.clone(), 0.03);
+    const ambient = new THREE.AmbientLight('#bfe3ea', 0.55);
+    const hemisphere = new THREE.HemisphereLight('#e4f6ff', '#0f3634', 0.5);
+    scene.add(ambient, hemisphere);
 
-    // Água: malha baixa com ondas mexidas a cada quadro.
-    const waterGeometry = new THREE.PlaneGeometry(80, 60, 40, 30);
+    const HALL = { x: 7, near: 2, far: -34, height: 8.4 };
+    const POOL = { x: 5.2, near: -2, far: -31, depth: 6 };
+    const DECK_Y = 0.35;
+    const plane = new THREE.PlaneGeometry(1, 1);
+    this.disposables.push(plane);
+    const tile = (rx, ry, color = '#d7e4e2') => {
+      const material = new THREE.MeshLambertMaterial({ map: tvTextureFrom('#pool-tile-texture', rx, ry), color });
+      this.disposables.push(material);
+      return material;
+    };
+    const add = (material, sx, sy, position, rotation) => {
+      const mesh = new THREE.Mesh(plane, material);
+      mesh.scale.set(sx, sy, 1);
+      mesh.position.set(...position);
+      mesh.rotation.set(...rotation);
+      scene.add(mesh);
+      return mesh;
+    };
+    const length = HALL.near - HALL.far;
+    const midZ = (HALL.near + HALL.far) / 2;
+    // Paredes, teto e fundo (1 repetição da textura por metro).
+    add(tile(length, HALL.height), length, HALL.height, [-HALL.x, HALL.height / 2, midZ], [0, Math.PI / 2, 0]);
+    add(tile(length, HALL.height), length, HALL.height, [HALL.x, HALL.height / 2, midZ], [0, -Math.PI / 2, 0]);
+    add(tile(HALL.x * 2, HALL.height), HALL.x * 2, HALL.height, [0, HALL.height / 2, HALL.far], [0, 0, 0]);
+    add(tile(HALL.x * 2, HALL.height), HALL.x * 2, HALL.height, [0, HALL.height / 2, HALL.near], [0, Math.PI, 0]);
+    add(tile(HALL.x * 2, length, '#c9d8d6'), HALL.x * 2, length, [0, HALL.height, midZ], [Math.PI / 2, 0, 0]);
+    // Deck de azulejo em volta da piscina.
+    const deckSide = HALL.x - POOL.x;
+    add(tile(deckSide, length), deckSide, length, [-(POOL.x + deckSide / 2), DECK_Y, midZ], [-Math.PI / 2, 0, 0]);
+    add(tile(deckSide, length), deckSide, length, [POOL.x + deckSide / 2, DECK_Y, midZ], [-Math.PI / 2, 0, 0]);
+    add(tile(POOL.x * 2, HALL.near - POOL.near), POOL.x * 2, HALL.near - POOL.near, [0, DECK_Y, (HALL.near + POOL.near) / 2], [-Math.PI / 2, 0, 0]);
+    add(tile(POOL.x * 2, POOL.far - HALL.far), POOL.x * 2, POOL.far - HALL.far, [0, DECK_Y, (POOL.far + HALL.far) / 2], [-Math.PI / 2, 0, 0]);
+    // Paredes e fundo da piscina (azulejo azulado, escurece com a névoa).
+    const poolLength = POOL.near - POOL.far;
+    const poolMid = (POOL.near + POOL.far) / 2;
+    const deep = DECK_Y + POOL.depth;
+    add(tile(poolLength, deep, '#7fb7bd'), poolLength, deep, [-POOL.x, DECK_Y - deep / 2, poolMid], [0, Math.PI / 2, 0]);
+    add(tile(poolLength, deep, '#7fb7bd'), poolLength, deep, [POOL.x, DECK_Y - deep / 2, poolMid], [0, -Math.PI / 2, 0]);
+    add(tile(POOL.x * 2, deep, '#7fb7bd'), POOL.x * 2, deep, [0, DECK_Y - deep / 2, POOL.far], [0, 0, 0]);
+    add(tile(POOL.x * 2, deep, '#7fb7bd'), POOL.x * 2, deep, [0, DECK_Y - deep / 2, POOL.near], [0, Math.PI, 0]);
+    add(tile(POOL.x * 2, poolLength, '#5f9aa2'), POOL.x * 2, poolLength, [0, -POOL.depth, poolMid], [-Math.PI / 2, 0, 0]);
+
+    // Luminárias frias no teto, em duas fileiras, e poucas luzes de verdade.
+    const panelMaterial = new THREE.MeshBasicMaterial({ color: '#eef9ff' });
+    this.disposables.push(panelMaterial);
+    for (let z = -2; z > HALL.far; z -= 6) {
+      [-3.4, 3.4].forEach((x) => add(panelMaterial, 2.4, 1.3, [x, HALL.height - 0.02, z], [Math.PI / 2, 0, 0]));
+    }
+    const lights = [-4, -14, -24].map((z) => {
+      const light = new THREE.PointLight('#e6f6ff', 2.2, 26, 1.2);
+      light.position.set(0, HALL.height - 0.6, z);
+      scene.add(light);
+      return light;
+    });
+
+    // Água: malha baixa com ondinhas, um pouco transparente e com brilho.
+    const waterGeometry = new THREE.PlaneGeometry(POOL.x * 2, poolLength, 24, 40);
     waterGeometry.rotateX(-Math.PI / 2);
-    const water = new THREE.Mesh(waterGeometry, new THREE.MeshLambertMaterial({ color: '#1d2a36', flatShading: true }));
-    water.position.z = -24;
+    const water = new THREE.Mesh(waterGeometry, new THREE.MeshPhongMaterial({
+      color: '#2e8f98', specular: '#cfefff', shininess: 70, transparent: true, opacity: 0.8, depthWrite: false,
+    }));
+    water.position.set(0, 0, poolMid);
+    water.renderOrder = 2;
     scene.add(water);
     this.disposables.push(waterGeometry, water.material);
 
-    // Relâmpago: uma linha em zigue-zague, refeita a cada raio.
-    const boltGeometry = new THREE.BufferGeometry();
-    boltGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 40), 3));
-    const bolt = new THREE.LineSegments(boltGeometry, new THREE.LineBasicMaterial({ color: '#e8eeff', fog: false, transparent: true }));
-    bolt.visible = false;
-    bolt.frustumCulled = false;
-    scene.add(bolt);
-    this.disposables.push(boltGeometry, bolt.material);
+    // Câmera de segurança alta, no canto do deck, olhando o salão.
+    const camera = new THREE.PerspectiveCamera(60, TV_RENDER_SIZE.width / TV_RENDER_SIZE.height, 0.1, 80);
+    camera.position.set(5.8, 6.6, 1.4);
+    camera.lookAt(-0.6, 2.6, -15);
 
-    const camera = new THREE.PerspectiveCamera(58, TV_RENDER_SIZE.width / TV_RENDER_SIZE.height, 0.1, 80);
-    camera.position.set(0, 1.4, 0);
-    camera.lookAt(0, 2.6, -12);
-
-    this.pool = { scene, camera, water, waterBase: Float32Array.from(waterGeometry.attributes.position.array), bolt, ambient, skyColor, monster: null, eyes: [], flashUntil: 0, nextStrike: 0, strikes: [] };
+    this.pool = {
+      scene, camera, water, waterBase: Float32Array.from(waterGeometry.attributes.position.array),
+      ambient, hemisphere, lights, fogColor, monster: null, eyes: [], nextStrike: 0, strikes: [],
+    };
 
     const src = document.getElementById('water-monster-model')?.getAttribute('src') || 'assets/models/water-monster.glb';
     new THREE.GLTFLoader().load(src, (gltf) => {
@@ -153,8 +209,8 @@ AFRAME.registerComponent('entity-tv', {
       gltf.scene.traverse((object) => {
         if (!object.isMesh) return;
         object.frustumCulled = false;
-        // Só a silhueta: quase preta, a névoa e os relâmpagos fazem o resto.
-        object.material = new THREE.MeshLambertMaterial({ color: '#10151b' });
+        // Silhueta escura (como no jogo): a forma aparece contra o azulejo claro.
+        object.material = new THREE.MeshLambertMaterial({ color: '#1b2328' });
         this.disposables.push(object.material);
       });
       group.add(gltf.scene);
@@ -179,7 +235,8 @@ AFRAME.registerComponent('entity-tv', {
         this.disposables.push(material);
         const sprite = new THREE.Sprite(material);
         sprite.position.set(x, y, z);
-        sprite.scale.set(0.2, 0.2 * (POOL_SCALE.width / POOL_SCALE.height), 1);
+        sprite.scale.set(0.16, 0.16 * (POOL_SCALE.width / POOL_SCALE.height), 1);
+        sprite.renderOrder = 3;
         group.add(sprite);
         return sprite;
       });
@@ -188,64 +245,47 @@ AFRAME.registerComponent('entity-tv', {
     });
   },
 
-  strikeBolt(time) {
-    const pool = this.pool;
-    const positions = pool.bolt.geometry.attributes.position;
-    let x = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 9);
-    let y = 16;
-    const z = -20 - Math.random() * 8;
-    let count = 0;
-    while (y > 0 && count < 19) {
-      const nx = x + (Math.random() - 0.5) * 2.2;
-      const ny = y - 0.7 - Math.random() * 1.2;
-      positions.setXYZ(count * 2, x, y, z);
-      positions.setXYZ(count * 2 + 1, nx, Math.max(0, ny), z);
-      x = nx;
-      y = ny;
-      count += 1;
-    }
-    pool.bolt.geometry.setDrawRange(0, count * 2);
-    positions.needsUpdate = true;
-    // Dois estouros seguidos, como no jogo.
-    pool.strikes = [[time, time + 110], [time + 230, time + 330]];
-    pool.nextStrike = time + 3500 + Math.random() * 6000;
-  },
-
   updatePool(time) {
     const pool = this.pool;
-    // Ondas.
+    // Ondinhas (mais fortes quando ele está subindo ou afundando).
+    const t = (time % POOL_CYCLE_MS) / POOL_CYCLE_MS;
+    const stir = t < 0.3 || t > 0.8 ? 1 : 0.4;
     const positions = pool.water.geometry.attributes.position;
     for (let i = 0; i < positions.count; i += 1) {
       const bx = pool.waterBase[i * 3];
       const bz = pool.waterBase[i * 3 + 2];
-      positions.setY(i, Math.sin(bx * 0.45 + time * 0.0011) * 0.18 + Math.cos(bz * 0.6 + time * 0.0014) * 0.14);
+      positions.setY(i, (Math.sin(bx * 0.9 + time * 0.0017) * 0.05 + Math.cos(bz * 0.7 + time * 0.0013) * 0.05) * stir);
     }
     positions.needsUpdate = true;
     pool.water.geometry.computeVertexNormals();
 
-    // Umibozu: sobe devagar, acende os olhos, fica, afunda.
-    const t = (time % POOL_CYCLE_MS) / POOL_CYCLE_MS;
+    // Umibozu: sobe devagar até os ombros saírem da água, acende os olhos, fica, afunda.
     const ease = (v) => v * v * (3 - 2 * v);
     let rise;
     if (t < 0.3) rise = ease(t / 0.3);
     else if (t < 0.8) rise = 1;
     else rise = 1 - ease((t - 0.8) / 0.2);
     if (pool.monster) {
-      pool.monster.position.set(Math.sin(time * 0.00017) * 1.6, -4.4 + rise * 4.6 + Math.sin(time * 0.0013) * 0.08, -12);
-      pool.monster.rotation.y = Math.sin(time * 0.0004) * 0.12;
-      const eyes = t < 0.32 ? 0 : (t < 0.4 ? (t - 0.32) / 0.08 : (t < 0.78 ? 1 : Math.max(0, 1 - (t - 0.78) / 0.04)));
+      // Em cima: o alto da cabeça a ~6,6 m da água (como no jogo quando ele chega
+      // perto), com os ombros bem para fora.
+      pool.monster.position.set(Math.sin(time * 0.00017) * 0.9, -7.6 + rise * 10.6 + Math.sin(time * 0.0013) * 0.06, -18);
+      pool.monster.rotation.y = Math.sin(time * 0.0004) * 0.18 + 0.12;
+      const eyes = t < 0.3 ? 0 : (t < 0.38 ? (t - 0.3) / 0.08 : (t < 0.78 ? 1 : Math.max(0, 1 - (t - 0.78) / 0.04)));
       pool.eyes.forEach((sprite) => { sprite.material.opacity = eyes; sprite.visible = eyes > 0.01; });
     }
 
-    // Relâmpagos.
-    if (!pool.nextStrike) pool.nextStrike = time + 1500;
-    if (time > pool.nextStrike) this.strikeBolt(time);
+    // Relâmpago: a luz do salão estoura duas vezes seguidas.
+    if (!pool.nextStrike) pool.nextStrike = time + 2500;
+    if (time > pool.nextStrike) {
+      pool.strikes = [[time, time + 110], [time + 230, time + 330]];
+      pool.nextStrike = time + 4500 + Math.random() * 6000;
+    }
     const lit = pool.strikes.some(([a, b]) => time >= a && time <= b);
-    pool.bolt.visible = lit;
-    pool.ambient.intensity = lit ? 2.6 : 0.5;
-    pool.scene.background.copy(pool.skyColor);
-    if (lit) pool.scene.background.lerp(new THREE.Color('#9aa8c4'), 0.6);
-    pool.scene.fog.color.copy(lit ? new THREE.Color('#7f8ca6') : new THREE.Color('#5e6d84'));
+    pool.ambient.intensity = lit ? 2.4 : 0.55;
+    pool.hemisphere.intensity = lit ? 1.6 : 0.5;
+    pool.scene.fog.color.copy(pool.fogColor);
+    if (lit) pool.scene.fog.color.lerp(new THREE.Color('#bfe3ea'), 0.5);
+    pool.scene.background.copy(pool.scene.fog.color);
   },
 
   loadEntity() {
