@@ -71,6 +71,12 @@ AFRAME.registerComponent('player-locomotion', {
     this.onKeyUp = (event) => {
       this.running = event.shiftKey;
       this.keys.delete(event.code);
+      // No Mac, com Cmd apertado o navegador não manda o "soltar" das outras
+      // teclas: soltar o Cmd limpa tudo para o jogador não sair andando sozinho.
+      if (event.key === 'Meta') this.keys.clear();
+    };
+    this.onHidden = () => {
+      if (document.hidden) this.onBlur();
     };
     this.onBlur = () => {
       this.keys.clear();
@@ -93,6 +99,9 @@ AFRAME.registerComponent('player-locomotion', {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    // O menu do botão direito engole o "soltar" da tecla.
+    window.addEventListener('contextmenu', this.onBlur);
+    document.addEventListener('visibilitychange', this.onHidden);
     this.el.sceneEl.addEventListener('phase-shift-request', this.onPhaseRequest);
     this.el.sceneEl.addEventListener('phase-shift-resolved', this.onPhaseResolved);
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorldUpdated);
@@ -126,6 +135,8 @@ AFRAME.registerComponent('player-locomotion', {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('contextmenu', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onHidden);
     this.el.sceneEl.removeEventListener('phase-shift-request', this.onPhaseRequest);
     this.el.sceneEl.removeEventListener('phase-shift-resolved', this.onPhaseResolved);
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorldUpdated);

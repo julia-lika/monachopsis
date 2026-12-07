@@ -1131,7 +1131,7 @@
     <script type="module" src="js/phase-zero.js?v=20261207-esc2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=20261207-gearE"></script>
-    <script src="js/components/player-locomotion.js?v=20261207-limbo1"></script>
+    <script src="js/components/player-locomotion.js?v=20261207-mouse1"></script>
     <script src="js/components/swim-controller.js?v=20261207-hands2"></script>
     <script src="js/components/canvas-text.js?v=20261203-hide10"></script>
     <script src="js/components/terminal-panel.js?v=20261207-img1"></script>
@@ -1148,6 +1148,7 @@
     <script src="js/components/entity-tv.js?v=20261207-cctv1"></script>
     <script src="js/components/vr-effects.js?v=20261127-campaign1"></script>
     <script src="js/components/stairs-compass.js?v=20261202-duo1"></script>
+    <script src="js/components/mouse-look-guard.js?v=20261207-mouse1"></script>
     <script src="js/components/quantum-ghost.js?v=20261207-swim2"></script>
     <script src="js/components/dead-agent.js?v=20261207-swim1"></script>
     <script src="js/components/superposed-wall.js?v=20261127-1"></script>
@@ -1311,7 +1312,7 @@
         player-locomotion
         swim-controller
       >
-        <a-entity id="head" camera position="0 1.6 0" look-controls vr-effects stairs-compass>
+        <a-entity id="head" camera position="0 1.6 0" look-controls mouse-look-guard vr-effects stairs-compass>
           <a-entity
             id="desktop-hint"
             position="0 -0.36 -1.1"
