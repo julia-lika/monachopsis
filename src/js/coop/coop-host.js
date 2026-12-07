@@ -4,7 +4,7 @@
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
 import { COOP, createCoopWorld } from './coop-world.js?v=20261207-ia2';
-import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre1';
+import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay4';
 

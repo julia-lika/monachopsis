@@ -44,7 +44,9 @@ test('a porta do último andar volta para o primeiro', () => {
   assert.equal(FREE_ROAM_MAPS.coop.floors, 5);
   assert.equal(nextFreeRoamFloor('backrooms', 1), 2);
   assert.equal(nextFreeRoamFloor('backrooms', 10), 1);
-  assert.equal(nextFreeRoamFloor('coop', 5), 1);
+  // Duo: a fase 5 leva ao corredor do operador (andar 0), que volta à fase 1.
+  assert.equal(nextFreeRoamFloor('coop', 5), 0);
+  assert.equal(nextFreeRoamFloor('coop', 0), 1);
 });
 
 test('as vitórias do solo e do duo liberam a exploração e as criaturas ficam paralisadas', () => {
@@ -58,4 +60,8 @@ test('as vitórias do solo e do duo liberam a exploração e as criaturas ficam 
   const html = read('src/index.html');
   ['backrooms', 'poolrooms', 'coop'].forEach((id) => assert.match(html, new RegExp(`data-explore="${id}"`)));
   assert.match(read('src/js/components/vr-start-menu.js'), /step === 'explore'/);
+  // Corredor do operador na exploração do duo: partygoers paralisados.
+  assert.match(phaseZero, /'operator-corridor', 'guest: true; frozen: true'/);
+  assert.match(read('src/js/coop/operator-corridor.js'), /if \(this\.data\.frozen\) return \{ arrival: true, sprayed: false \}/);
+  assert.match(read('src/js/components/quantum-map.js'), /window\.quantumPlayer\?\.freeRoamCorridor/);
 });

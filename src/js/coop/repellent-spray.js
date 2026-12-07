@@ -5,7 +5,7 @@
 //     gatilho), apontando para eles. A lata passa para a mão que borrifou.
 //   - Desktop: F (a lata fica no canto da tela).
 // Acertou (perto e mirando): avisa o operador, o bando foge e a porta abre.
-import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre1';
+import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 
 const MODEL = 'url(assets/models/smiler-repellent.glb)';
 const COOLDOWN_MS = 450;

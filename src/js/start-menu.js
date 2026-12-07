@@ -6,7 +6,7 @@
 // (?operador): este script só acompanha qual passo aparece. Os botões da
 // exploração livre ([data-explore]) começam o jogo em phase-zero.js.
 // O passo vai em #start-screen[data-step] (o CSS do fundo temático usa).
-import { FREE_ROAM_MAPS, anyUnlocked, readUnlocks } from './free-roam.js?v=20261207-livre1';
+import { FREE_ROAM_MAPS, anyUnlocked, readUnlocks } from './free-roam.js?v=20261207-livre2';
 
 const $ = (id) => document.getElementById(id);
 const screen = $('start-screen');

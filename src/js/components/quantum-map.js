@@ -123,7 +123,8 @@ AFRAME.registerComponent('quantum-map', {
     // O corredor do operador: no lobby dele e, quando o explorador chega à sala
     // do operador, no lobby do explorador também (os dois ficam na mesma sala).
     const coop = window.quantumCoop;
-    const corridor = Boolean(coop?.active && (coop.role === 'operator' || (coop.role === 'explorer' && (coop.floor?.kind === 'arrival' || coop.kind === 'arrival'))));
+    // Exploração livre do duo (phase-zero.js): a porta da fase 5 leva ao corredor do operador.
+    const corridor = Boolean(window.quantumPlayer?.freeRoamCorridor) || Boolean(coop?.active && (coop.role === 'operator' || (coop.role === 'explorer' && (coop.floor?.kind === 'arrival' || coop.kind === 'arrival'))));
     const map = lobby ? window.generateLobbyMap(undefined, { corridor }) : window.generateQuantumMap(this.data.bitstring);
     // Poolrooms: células maiores (salas mais amplas); lobby e Backrooms, 1,05 m.
     const cellSize = (!lobby && this.theme?.cellSize) || physics.CELL_SIZE;

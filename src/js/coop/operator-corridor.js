@@ -117,7 +117,9 @@ function wallMaterial(width, height) {
 AFRAME.registerComponent('operator-corridor', {
   // guest: o explorador que chegou à sala do operador vê a mesma porta e o
   // mesmo corredor, mas o painel é do operador (porta e luz vêm dele pela rede).
-  schema: { guest: { default: false } },
+  // frozen: exploração livre do duo (free-roam.js), sem rede: o bando de
+  // partygoers fica paralisado na porta, as luzes acesas e a porta aberta.
+  schema: { guest: { default: false }, frozen: { default: false } },
 
   init() {
     this.doorClosed = false;
@@ -1102,6 +1104,14 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   syncGuest() {
+    if (this.data.frozen) {
+      if (this.lightsOn && !this.doorClosed) return;
+      this.doorClosed = false;
+      this.lightsOn = true;
+      this.applyLights();
+      this.updateLamps();
+      return;
+    }
     const power = window.quantumCoop?.operatorPower || {};
     const door = Boolean(power.door);
     const light = Boolean(power.light);
@@ -1250,6 +1260,7 @@ AFRAME.registerComponent('operator-corridor', {
 
   // ---------- final do duo ----------
   finaleState() {
+    if (this.data.frozen) return { arrival: true, sprayed: false };
     if (this.data.guest) return { arrival: window.quantumCoop?.kind === 'arrival', sprayed: Boolean(window.quantumCoop?.sprayed) };
     const host = window.coopOperator;
     return { arrival: host?.world?.state?.kind === 'arrival', sprayed: Boolean(host?.sprayed) };
@@ -1272,7 +1283,7 @@ AFRAME.registerComponent('operator-corridor', {
 
   // Centro do bando (mundo), para o spray saber se mirou neles.
   crowdCenter() {
-    if (!this.crowd || this.crowdState !== 'blocking' || !this.finaleGeo) return null;
+    if (this.data.frozen || !this.crowd || this.crowdState !== 'blocking' || !this.finaleGeo) return null;
     return { x: this.finaleGeo.doorX + 1.7, z: this.finaleGeo.hallZ };
   },
 
@@ -1308,6 +1319,13 @@ AFRAME.registerComponent('operator-corridor', {
           });
         }, 700);
       }
+    }
+    // Exploração livre: o vão da porta fica aberto (dá para passar entre os
+    // partygoers paralisados e entrar na sala) e eles não se mexem.
+    if (this.data.frozen) {
+      const maze = window.quantumWorld?.maze;
+      if (maze?.[geo.wallZ] && maze[geo.wallZ][geo.doorCell] !== '.') maze[geo.wallZ][geo.doorCell] = '.';
+      return;
     }
     if (sprayed && this.crowdState === 'blocking') {
       this.crowdState = 'fleeing';

@@ -23,7 +23,10 @@ export const FREE_ROAM_MAPS = {
   },
   coop: {
     label: 'LABIRINTO DO DUO', theme: 'backrooms', floors: 5, agent: false, unit: 'FASE',
-    sub: 'FASES 1 A 5', lock: 'VENÇA O COOPERATIVO',
+    sub: 'FASES 1 A 5 E O CORREDOR DO OPERADOR', lock: 'VENÇA O COOPERATIVO',
+    // Depois da fase 5 vem o corredor do operador (andar 0), com os partygoers
+    // paralisados na porta; a porta da sala volta para a fase 1.
+    finale: 'corridor',
   },
 };
 
@@ -75,9 +78,13 @@ export function unlockFreeRoam(id, storage = globalThis.localStorage) {
   return unlocks;
 }
 
-// Depois do último andar (ou fase), a porta volta para o primeiro.
+// Depois do último andar (ou fase), a porta volta para o primeiro. No duo, a
+// fase 5 leva antes ao corredor do operador (andar 0) e de lá volta à fase 1.
+export const FREE_ROAM_FINALE_FLOOR = 0;
 export function nextFreeRoamFloor(id, floor) {
-  const total = FREE_ROAM_MAPS[id]?.floors ?? 1;
+  const map = FREE_ROAM_MAPS[id];
+  const total = map?.floors ?? 1;
   const current = Number.isFinite(floor) ? Math.floor(floor) : 0;
-  return current >= total || current < 1 ? 1 : current + 1;
+  if (current >= total) return map?.finale ? FREE_ROAM_FINALE_FLOOR : 1;
+  return current < 1 ? 1 : current + 1;
 }

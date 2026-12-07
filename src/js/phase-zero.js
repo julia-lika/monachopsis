@@ -31,7 +31,7 @@ import {
   isHardFloor,
 } from './campaign.js?v=20261127-2';
 import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
-import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre1';
+import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -1158,6 +1158,8 @@ function bindGameEvents() {
 
   // Cada estação do lobby habilita um equipamento, que fica com o agente.
   scene.addEventListener('gear-collected', ({ detail }) => {
+    // Exploração livre: os instrumentos já estão com o jogador (e o save fica intacto).
+    if (exploring()) return;
     const gear = detail?.gear;
     if (!GEAR_LABELS[gear]) return;
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
@@ -1177,6 +1179,7 @@ function bindGameEvents() {
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
   scene.addEventListener('lobby-briefing-opened', () => {
+    if (exploring()) return;
     if (coop()) {
       setHint(coop().kind === 'arrival'
         ? 'OPERADOR LOCALIZADO — Ele está aqui com você.'
@@ -1325,15 +1328,38 @@ function startFreeRoam(id) {
 
 function enterFreeRoamFloor(floor) {
   const map = FREE_ROAM_MAPS[freeRoam];
-  const bits = window.drawFloorBitstring?.(floor) || initialBits;
+  // Duo: depois da fase 5, o corredor do operador (lobby com o corredor).
+  const corridor = Boolean(map.finale) && floor === LOBBY_FLOOR;
+  const bits = corridor ? initialBits : (window.drawFloorBitstring?.(floor) || initialBits);
   game.current = createGameState(bits, floor, map.theme);
+  if (corridor) game.current = { ...game.current, measured: true };
   state.current = createPhaseState(bits);
+  window.quantumPlayer.freeRoamCorridor = corridor;
   resetPlayerPosition();
   syncMap();
-  revealFreeRoamDoor();
+  syncFreeRoamRoom(corridor);
+  if (!corridor) revealFreeRoamDoor();
   syncAtmosphere();
-  setHint(enterFloorHint());
+  setHint(corridor
+    ? 'EXPLORAÇÃO LIVRE — CORREDOR DO OPERADOR. Os partygoers estão paralisados na porta: passe entre eles e entre na sala. A porta amarela volta para a fase 1. Esc volta ao menu.'
+    : enterFloorHint());
   renderTelemetry();
+}
+
+// Sala e corredor do operador (os mesmos do final do duo), em modo visita:
+// sem rede, o telão mostra a missão cumprida e o bando fica paralisado.
+function syncFreeRoamRoom(on) {
+  [['operator-lobby', 'guest: true'], ['operator-corridor', 'guest: true; frozen: true']].forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (on && !el) {
+      const entity = document.createElement('a-entity');
+      entity.id = id;
+      entity.setAttribute(id, value);
+      elements['backrooms-scene'].appendChild(entity);
+    } else if (!on && el) {
+      el.parentNode.removeChild(el);
+    }
+  });
 }
 
 // A porta não fica em superposição: sorteia uma das posições possíveis.
@@ -1356,6 +1382,8 @@ function revealFreeRoamDoor() {
 // Sai da exploração livre: devolve o jogo salvo do solo e os equipamentos salvos.
 function leaveFreeRoam() {
   freeRoam = null;
+  window.quantumPlayer.freeRoamCorridor = false;
+  syncFreeRoamRoom(false);
   let saved = null;
   try {
     saved = loadGameState();
