@@ -640,13 +640,42 @@
         to { transform: scale(1.1) translate3d(1.5%, -1%, 0); }
       }
 
-      /* Estética dreamcore das referências (fora do passo "um jogador"): ao
-         fundo, o próprio quarto do limbo (paredes de céu com nuvens, olhos
-         enormes, balões, carpete de estrelas, TV de estática) com cara de fita
-         VHS: tom quente, linhas de varredura, grão e o letreiro PLAY. */
+      /* Estética dreamcore (fora do passo "um jogador"): ao fundo, a porta com
+         "?" no campo verde sob o arco-íris, com cara de fita VHS: linhas de
+         varredura, grão e o letreiro PLAY. */
+      /* A foto é quadrada: inteira à direita, sobre uma cópia borrada que
+         preenche o resto da tela. Em tela de pé, só a foto cobrindo tudo. */
       .map-backdrop.dreamcore {
-        background-image: url("assets/menu/dreamcore.jpg");
-        filter: blur(1px) brightness(0.6) saturate(1.2) sepia(0.2) contrast(1.05);
+        filter: brightness(0.7) saturate(1.1);
+        animation-duration: 48s;
+      }
+
+      .map-backdrop.dreamcore::before,
+      .map-backdrop.dreamcore::after {
+        content: "";
+        position: absolute;
+        background-image: url("assets/menu/dreamcore.jpg?v=porta1");
+        background-repeat: no-repeat;
+      }
+
+      .map-backdrop.dreamcore::before {
+        inset: -40px;
+        background-size: cover;
+        background-position: center 70%;
+        filter: blur(26px) brightness(0.85);
+      }
+
+      .map-backdrop.dreamcore::after {
+        inset: 0;
+        background-size: contain;
+        background-position: 82% center;
+        -webkit-mask-image: radial-gradient(ellipse 40% 70% at 70% 50%, #000 52%, transparent 100%);
+        mask-image: radial-gradient(ellipse 40% 70% at 70% 50%, #000 52%, transparent 100%);
+      }
+
+      @media (max-aspect-ratio: 1/1) {
+        .map-backdrop.dreamcore::before { filter: none; inset: 0; background-position: 62% center; }
+        .map-backdrop.dreamcore::after { display: none; }
       }
 
       #start-screen:not([data-step="solo"]) .map-backdrop.dreamcore { opacity: 1; }
