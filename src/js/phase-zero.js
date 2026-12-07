@@ -364,6 +364,7 @@ function enterFloorHint() {
 function onAgentFound() {
   if (!soloCampaign() || game.current.agentFound || game.current.floor !== CAMPAIGN.agentFloor) return;
   game.current = markAgentFound(game.current);
+  syncMusic();
   syncCampaign();
   syncAtmosphere();
   persistProgress();
@@ -1423,7 +1424,7 @@ function updateMonsterNear() {
   }
 }
 window.setInterval(updateMonsterNear, 150);
-window.setInterval(() => {
+function syncMusic() {
   const floor = game.current.floor;
   // Andares das Poolrooms: ambiente de piscina coberta no lugar das músicas das Backrooms.
   const pool = soloCampaign() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
@@ -1432,7 +1433,10 @@ window.setInterval(() => {
     if (pool && poolAmbience.paused) poolAmbience.play().catch(() => {});
     else if (!pool && !poolAmbience.paused) poolAmbience.pause();
   }
-  const calm = soloCampaign() && floor <= 5 && isActive() && !pool;
+  // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
+  // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
+  const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
+  const calm = soloCampaign() && floor <= 5 && isActive() && !pool && !late;
   if (calm && !soloAmbience) {
     soloAmbience = new SeamlessLoop('assets/audio/operator-ambience.mp3', 0.4);
   }
@@ -1440,11 +1444,12 @@ window.setInterval(() => {
     if (calm && soloAmbience.paused) soloAmbience.play().catch(() => {});
     else if (!calm && !soloAmbience.paused) soloAmbience.pause();
   }
-  const on = soloCampaign() && floor >= 6 && floor <= 10 && isActive() && !pool;
+  const on = late;
   if (on && !lateFloorsMusic) {
     lateFloorsMusic = new SeamlessLoop('assets/audio/solo-floors-6-10.mp3', 0.5);
   }
   if (!lateFloorsMusic) return;
   if (on && lateFloorsMusic.paused) lateFloorsMusic.play().catch(() => {});
   else if (!on && !lateFloorsMusic.paused) lateFloorsMusic.pause();
-}, 500);
+}
+window.setInterval(syncMusic, 500);
