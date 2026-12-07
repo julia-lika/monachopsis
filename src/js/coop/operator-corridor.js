@@ -66,15 +66,15 @@ const FIRST_VISIT = FAST ? [8000, 12000] : [10000, 20000];
 const VISIT_GAP = FAST ? [15000, 35000] : [20000, 50000];
 // Luminárias do teto do corredor (em células, ao longo de X).
 const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
-// Cortinas de escuridão de través no corredor (em células ao longo de X): da
-// porta para a direita e da janela para a esquerda, cada vez mais escuras; as
-// das pontas são pretas (o corredor some no escuro dos dois lados).
-// Com a luz acesa as cortinas perto da porta quase somem, mas as do fundo
-// continuam escuras: o preto chega aos poucos e a ponta nunca parece uma parede.
-const fade = (cells, offFrom, offStep, offMax) => cells.map((cell, index) => {
-  const off = Math.min(offMax, offFrom + index * offStep);
-  return { cell, off, on: off * (0.12 + 0.88 * (index / (cells.length - 1)) ** 1.3) };
-});
+// Escuridão do corredor (js/corridor-dark.js): o preto vai chegando aos
+// poucos ao longo de X, sem planos nem bordas. Em células: da janela para a
+// esquerda até o preto total no fundo; da porta para a direita até quase
+// preto na dobra (de onde vem o partygoer). `base` escurece o corredor todo.
+// Com a luz acesa o meio clareia, mas as pontas continuam escuras.
+const DARK = {
+  off: { base: 0.55, leftFull: -13.9, leftStart: 4.2, leftMax: 1, rightStart: 8.4, rightFull: 17.3, rightMax: 0.95 },
+  on: { base: 0.12, leftFull: -13.9, leftStart: 1.5, leftMax: 1, rightStart: 10, rightFull: 17.8, rightMax: 0.85 },
+};
 // Do lado esquerdo o corredor continua para fora do mapa (CORRIDOR_EXTENSION
 // células a mais, só visual): o fundo fica bem longe, no escuro.
 const CORRIDOR_EXTENSION = 15;
@@ -85,13 +85,6 @@ const ENDING_LINES = [
   ['Cinco andares. Uma voz no escuro.', 'O operador guiou, o explorador chegou.'],
   ['NINGUÉM FICOU PARA TRÁS', 'O sinal está limpo. Por enquanto.'],
   ['MONACHOPSIS', 'obrigado por jogar'],
-];
-const CURTAINS = [
-  // À direita não há cortina preta no fim: o corredor dobra (de onde vem o
-  // partygoer) e a parede do fundo só vai escurecendo.
-  ...fade([8.4, 9.6, 10.8, 12, 13.2, 14.4, 15.5, 16.5, 17.3], 0.16, 0.035, 0.45),
-  ...fade([4.2, 3, 1.8, 0.6, -0.6, -1.8, -3, -4.2, -5.4, -6.6, -7.8, -9, -10.2, -11.4, -12.6], 0.12, 0.02, 0.3),
-  { cell: -13.9, off: 1, on: 1 },
 ];
 
 // Caixa de um nó (só as malhas visíveis), no espaço local de `space`.
@@ -167,12 +160,17 @@ AFRAME.registerComponent('operator-corridor', {
     window.removeEventListener('keydown', this.onKey);
     this.stopApproach();
     this.ambience?.pause();
+    if (window.quantumCorridorDark) window.quantumCorridorDark.corrZ[2] = 0;
   },
 
   // O lobby pode ter sido desenhado antes de virar operador: redesenha com o corredor.
   ensureCorridor() {
     const world = window.quantumWorld;
-    if (window.quantumPlayer?.floor !== 0 || !world || (window.quantumCoop?.role !== 'operator' && !this.data.guest)) return;
+    if (window.quantumPlayer?.floor !== 0 || !world || (window.quantumCoop?.role !== 'operator' && !this.data.guest)) {
+      // Fora do lobby a escuridão do corredor não vale (o mapa é outro).
+      if (window.quantumCorridorDark) window.quantumCorridorDark.corrZ[2] = 0;
+      return;
+    }
     const corridor = window.LOBBY_CORRIDOR;
     if (corridor && world.maze?.[corridor.wallZ]?.[Math.round(corridor.doorCell)] === 'F') {
       this.place(corridor);
@@ -240,30 +238,6 @@ AFRAME.registerComponent('operator-corridor', {
       light.dataset.index = String(index);
       root.appendChild(light);
       return light;
-    });
-
-    // Escuridão: planos pretos semitransparentes. Três paralelos à parede (na
-    // frente e atrás de onde a criatura anda) e alguns de través ao longo do
-    // corredor. Com a luz acesa ficam fracos.
-    this.veils = [
-      { depth: 0.13, off: 0.5, on: 0.1 },
-      { depth: 1.45, off: 0.55, on: 0.14 },
-      { depth: 1.95, off: 0.7, on: 0.25 },
-    ].map((veil) => {
-      const plane = document.createElement('a-plane');
-      plane.setAttribute('material', `shader: flat; color: #000000; transparent: true; opacity: ${veil.off}; depthWrite: false; side: double`);
-      plane.veil = veil;
-      root.appendChild(plane);
-      return plane;
-    });
-    // Para o corredor parecer infinito, as duas pontas somem no preto: várias
-    // cortinas cada vez mais escuras e, na ponta, uma totalmente preta.
-    this.curtains = CURTAINS.map((spec) => {
-      const curtain = document.createElement('a-plane');
-      curtain.setAttribute('material', `shader: flat; color: #000000; transparent: ${spec.off < 1}; opacity: ${spec.off}; depthWrite: false; side: double`);
-      curtain.veil = spec;
-      root.appendChild(curtain);
-      return curtain;
     });
 
     // O partygoer (escondido até a primeira visita).
@@ -637,8 +611,9 @@ AFRAME.registerComponent('operator-corridor', {
 
   renderFeed(renderer, target) {
     const scene = this.el.sceneEl.object3D;
-    const hidden = [...this.veils, ...this.curtains].filter((plane) => plane.object3D.visible);
-    hidden.forEach((plane) => { plane.object3D.visible = false; });
+    const dark = window.quantumCorridorDark;
+    const darkBefore = dark ? dark.corrZ[2] : 0;
+    if (dark) dark.corrZ[2] = 0;
     const ambient = document.getElementById('ambient-light')?.getObject3D('light');
     const ambientBefore = ambient?.intensity;
     if (ambient) ambient.intensity = Math.max(ambientBefore, 1.7);
@@ -649,7 +624,7 @@ AFRAME.registerComponent('operator-corridor', {
     renderer.render(scene, this.feedCamera);
     if (fog && fogBefore !== undefined) fog.density = fogBefore;
     if (ambient) ambient.intensity = ambientBefore;
-    hidden.forEach((plane) => { plane.object3D.visible = true; });
+    if (dark) dark.corrZ[2] = darkBefore;
   },
 
   updateBloom(now, time) {
@@ -866,6 +841,7 @@ AFRAME.registerComponent('operator-corridor', {
     if (!corridor || corridor.wallZ === undefined || !world || !lobby) {
       this.el.object3D.visible = false;
       this.placed = false;
+      if (window.quantumCorridorDark) window.quantumCorridorDark.corrZ[2] = 0;
       return;
     }
     const size = world.cellSize;
@@ -882,21 +858,8 @@ AFRAME.registerComponent('operator-corridor', {
     this.door.object3D.position.set(doorX, 0, z0 + FACADE_DEPTH + 0.03);
     this.buildFacade();
 
-    // Escuridão.
-    const hallFrom = at(0.5 - CORRIDOR_EXTENSION);
-    const hallTo = at(corridor.toX + 0.5);
-    this.veils.forEach((plane) => {
-      plane.setAttribute('width', hallTo - hallFrom);
-      plane.setAttribute('height', height);
-      plane.object3D.position.set((hallFrom + hallTo) / 2, height / 2, z0 + plane.veil.depth);
-    });
-    this.curtains.forEach((curtain, index) => {
-      curtain.setAttribute('width', hallEnd - z0);
-      curtain.setAttribute('height', height);
-      const x = at(curtain.veil.cell);
-      curtain.object3D.position.set(x, height / 2, (z0 + hallEnd) / 2);
-      curtain.object3D.rotation.set(0, Math.PI / 2, 0);
-    });
+    // Escuridão (só dentro do corredor: o lado do lobby fica de fora).
+    this.darkGeo = { zMin: z0 + 0.02, zMax: hallEnd + 0.08, at };
 
     const laneZ = (z0 + hallEnd) / 2 + 0.05;
     this.buildExtension(corridor, world);
@@ -937,6 +900,7 @@ AFRAME.registerComponent('operator-corridor', {
 
     this.el.object3D.visible = true;
     this.placed = true;
+    this.applyDark();
     this.applyDoor(true);
     this.applyLights();
   },
@@ -1150,13 +1114,21 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   applyLights() {
-    [...this.veils, ...this.curtains].forEach((plane) => {
-      plane.setAttribute('material', 'opacity', this.lightsOn ? plane.veil.on : plane.veil.off);
-    });
+    this.applyDark();
     this.lamps.forEach((lamp) => {
       lamp.setAttribute('material', 'color', this.lightsOn ? '#fff4cf' : '#2a2a22');
     });
     if (!this.lightsOn) this.lights.forEach((light) => light.setAttribute('light', 'intensity', 0));
+  },
+
+  applyDark() {
+    const dark = window.quantumCorridorDark;
+    const geo = this.darkGeo;
+    if (!dark || !geo) return;
+    const spec = this.lightsOn ? DARK.on : DARK.off;
+    dark.corrZ.set([geo.zMin, geo.zMax, this.placed ? 1 : 0, spec.base]);
+    dark.corrX.set([geo.at(spec.leftFull), geo.at(spec.leftStart), geo.at(spec.rightStart), geo.at(spec.rightFull)]);
+    dark.corrM.set([spec.leftMax, spec.rightMax, 0, 0]);
   },
 
   applyDoor(instant = false) {
