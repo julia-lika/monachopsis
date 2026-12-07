@@ -42,6 +42,8 @@ const SCARE_MS = 3600;
 const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
+import { buildDreamcoreRoom } from './limbo-decor.js?v=20261207-dream1';
+
 const $ = (id) => document.getElementById(id);
 
 function hint(text) {
@@ -93,74 +95,6 @@ export function touchesWall(maze, u, v, radius) {
     const du = Math.max(u0 - u, 0, u - u1);
     const dv = Math.max(v0 - v, 0, v - v1);
     return du * du + dv * dv < radius * radius;
-  });
-}
-
-function canvasTexture(width, height, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
-  const texture = new THREE.CanvasTexture(canvas);
-  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-// Azulejos claros, meio azulados, de piscina vazia à noite.
-function tileTexture() {
-  const texture = canvasTexture(256, 256, (ctx, w) => {
-    ctx.fillStyle = '#5d6585';
-    ctx.fillRect(0, 0, w, w);
-    const s = w / 4;
-    for (let y = 0; y < 4; y += 1) {
-      for (let x = 0; x < 4; x += 1) {
-        const shade = 150 + Math.floor(Math.random() * 14);
-        ctx.fillStyle = `rgb(${shade - 22}, ${shade - 12}, ${shade + 22})`;
-        ctx.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
-      }
-    }
-  });
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}
-
-function checkerTexture() {
-  const texture = canvasTexture(128, 128, (ctx, w) => {
-    ctx.fillStyle = '#2a2440';
-    ctx.fillRect(0, 0, w, w);
-    ctx.fillStyle = '#8c84ad';
-    ctx.fillRect(0, 0, w / 2, w / 2);
-    ctx.fillRect(w / 2, w / 2, w / 2, w / 2);
-  });
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}
-
-// Céu noturno lilás com nuvens e estrelas, visto pela janela.
-function skyTexture() {
-  return canvasTexture(512, 512, (ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#1b1636');
-    grad.addColorStop(0.55, '#5a4b8c');
-    grad.addColorStop(1, '#e3b9d6');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i += 1) {
-      ctx.fillStyle = `rgba(255, 245, 255, ${0.3 + Math.random() * 0.6})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h * 0.6, 2, 2);
-    }
-    for (let i = 0; i < 14; i += 1) {
-      const x = Math.random() * w;
-      const y = h * (0.45 + Math.random() * 0.5);
-      const r = 40 + Math.random() * 70;
-      const cloud = ctx.createRadialGradient(x, y, 4, x, y, r);
-      cloud.addColorStop(0, 'rgba(255, 236, 248, 0.55)');
-      cloud.addColorStop(1, 'rgba(255, 236, 248, 0)');
-      ctx.fillStyle = cloud;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
   });
 }
 
@@ -273,44 +207,16 @@ class AngelLimbo {
     this.root = root;
     const group = root.object3D;
 
-    const tiles = tileTexture();
-    const wallMat = (repeatX, repeatY) => {
-      const map = tiles.clone();
-      map.needsUpdate = true;
-      map.repeat.set(repeatX, repeatY);
-      return new THREE.MeshLambertMaterial({ map, color: 0xd8d4f0 });
-    };
-    const plane = (w, h, material, x, y, z, ry = 0, rx = 0) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-      mesh.position.set(x, y, z);
-      mesh.rotation.set(rx, ry, 0);
-      group.add(mesh);
-      return mesh;
-    };
-
-    const width = ROOM_HALF_W * 2;
-    const depth = ROOM_BACK - FRONT;
-    const midZ = (ROOM_BACK + FRONT) / 2;
-    const floorMap = checkerTexture();
-    floorMap.repeat.set(width / 0.6, depth / 0.6);
-    plane(width, depth, new THREE.MeshLambertMaterial({ map: floorMap }), 0, 0, midZ, 0, -Math.PI / 2);
-    plane(width, depth, new THREE.MeshLambertMaterial({ color: 0x3a3456 }), 0, ROOM_HEIGHT, midZ, 0, Math.PI / 2);
-    plane(depth, ROOM_HEIGHT, wallMat(depth / 0.8, ROOM_HEIGHT / 0.8), -ROOM_HALF_W, ROOM_HEIGHT / 2, midZ, Math.PI / 2);
-    plane(depth, ROOM_HEIGHT, wallMat(depth / 0.8, ROOM_HEIGHT / 0.8), ROOM_HALF_W, ROOM_HEIGHT / 2, midZ, -Math.PI / 2);
-    plane(width, ROOM_HEIGHT, wallMat(width / 0.8, ROOM_HEIGHT / 0.8), 0, ROOM_HEIGHT / 2, ROOM_BACK, Math.PI);
-
-    // Parede da frente em quatro pedaços, com o vão da janela no meio.
+    // Quarto dreamcore (limbo-decor.js): paredes de céu, olhos, balões etc.
+    this.decor = buildDreamcoreRoom(group, {
+      halfW: ROOM_HALF_W, back: ROOM_BACK, front: FRONT, height: ROOM_HEIGHT, boardY: BOARD_Y, board: BOARD,
+    });
     const half = BOARD / 2 + 0.03;
     const bottom = BOARD_Y - half;
     const top = BOARD_Y + half;
-    const side = ROOM_HALF_W - half;
-    plane(width, bottom, wallMat(width / 0.8, bottom / 0.8), 0, bottom / 2, FRONT);
-    plane(width, ROOM_HEIGHT - top, wallMat(width / 0.8, (ROOM_HEIGHT - top) / 0.8), 0, (ROOM_HEIGHT + top) / 2, FRONT);
-    plane(side, top - bottom, wallMat(side / 0.8, (top - bottom) / 0.8), -(half + side / 2), BOARD_Y, FRONT);
-    plane(side, top - bottom, wallMat(side / 0.8, (top - bottom) / 0.8), half + side / 2, BOARD_Y, FRONT);
 
     // Moldura branca da janela.
-    const frameMat = new THREE.MeshLambertMaterial({ color: 0xf1ecff, emissive: 0x2c2448 });
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x3a3a48 });
     [[0, top, BOARD + 0.12, 0.06], [0, bottom, BOARD + 0.12, 0.06]].forEach(([x, y, w, h]) => {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), frameMat);
       bar.position.set(x, y, FRONT + 0.02);
@@ -322,18 +228,13 @@ class AngelLimbo {
       group.add(bar);
     });
 
-    // Céu atrás da janela (e um chão de nuvens para quem atravessar).
-    this.skyMat = new THREE.MeshBasicMaterial({ map: skyTexture(), fog: false });
-    plane(8, 6, this.skyMat, 0, BOARD_Y + 0.6, FRONT - 3.2);
-    plane(8, 3.2, new THREE.MeshBasicMaterial({ color: 0x2c2650, fog: false }), 0, 0, FRONT - 1.6, 0, -Math.PI / 2);
-
-    // Luzes do quarto: só existem enquanto o limbo está visível.
-    const hemi = new THREE.HemisphereLight(0xe6dcff, 0x2a2240, 0.9);
+    // Luzes do quarto (fluorescente morna): só existem enquanto o limbo está visível.
+    const hemi = new THREE.HemisphereLight(0xfff6e2, 0x5a6aa8, 1.05);
     group.add(hemi);
-    const lamp = new THREE.PointLight(0xffe4f4, 1.4, 6, 1.6);
+    const lamp = new THREE.PointLight(0xfff4dc, 1.4, 7, 1.4);
     lamp.position.set(0, ROOM_HEIGHT - 0.3, 0.6);
     group.add(lamp);
-    this.windowLight = new THREE.PointLight(0xcab8ff, 0.8, 3.5, 1.5);
+    this.windowLight = new THREE.PointLight(0xd4b8ff, 0.8, 3.5, 1.5);
     this.windowLight.position.set(0, BOARD_Y, FRONT + 0.6);
     group.add(this.windowLight);
 
@@ -462,9 +363,9 @@ class AngelLimbo {
       this.root.object3D.visible = true;
       const scene = this.scene();
       this.savedFog = scene.getAttribute('fog');
-      scene.setAttribute('fog', { type: 'exponential', color: '#1a1530', density: 0.05 });
+      scene.setAttribute('fog', { type: 'exponential', color: '#9fc4e8', density: 0.035 });
       this.savedBackground = scene.getAttribute('background');
-      scene.setAttribute('background', 'color: #120d22');
+      scene.setAttribute('background', 'color: #6a4aa8');
       scene.emit('player-teleport', {
         x: this.origin.x,
         z: this.origin.z + 0.25,
@@ -796,6 +697,7 @@ class AngelLimbo {
       });
     }
     if (this.wings) this.wings.scale.y = 1 + Math.sin(time / 45) * 0.18;
+    this.decor?.update(time, head ? this.root.object3D.worldToLocal(this.tmp2.copy(head)) : null);
     this.angelLight.position.copy(angel.position).add({ x: 0, y: 0, z: 0.12 });
 
     const now = performance.now();

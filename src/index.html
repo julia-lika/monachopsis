@@ -640,6 +640,87 @@
         to { transform: scale(1.1) translate3d(1.5%, -1%, 0); }
       }
 
+      /* Estética dreamcore das referências (fora do passo "um jogador"): ao
+         fundo, o próprio quarto do limbo (paredes de céu com nuvens, olhos
+         enormes, balões, carpete de estrelas, TV de estática) com cara de fita
+         VHS: tom quente, linhas de varredura, grão e o letreiro PLAY. */
+      .map-backdrop.dreamcore {
+        background-image: url("assets/menu/dreamcore.jpg");
+        filter: blur(1px) brightness(0.6) saturate(1.2) sepia(0.2) contrast(1.05);
+      }
+
+      #start-screen:not([data-step="solo"]) .map-backdrop.dreamcore { opacity: 1; }
+
+      #start-screen:not([data-step="solo"]) .dream-sun,
+      #start-screen:not([data-step="solo"]) .dream-door,
+      #start-screen:not([data-step="solo"]) .dream-floor {
+        animation: none;
+        opacity: 0;
+      }
+
+      #start-screen:not([data-step="solo"]) .dream-fog { opacity: 0.35; }
+
+      #start-screen:not([data-step="solo"]) {
+        --dream-ink: #f1f7ff;
+        --dream-soft: #bcd6f0;
+        --dream-faint: #8aa3c4;
+        --dream-line: rgba(170, 214, 255, 0.28);
+        --dream-glass: rgba(14, 20, 44, 0.6);
+        --dream-pink: #ff9fcf;
+        --dream-lilac: #b7a0ff;
+        --dream-sky: #8ccbf0;
+        background: #0d1426;
+      }
+
+      .dream-vhs {
+        inset: 0;
+        background:
+          repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+          linear-gradient(180deg, rgba(255, 180, 110, 0.1), rgba(255, 120, 170, 0.08));
+        opacity: 0;
+        transition: opacity 1.2s ease;
+        z-index: 0;
+      }
+
+      .dream-vhs::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 14%;
+        background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.1) 50%, transparent);
+        animation: vhs-roll 7s linear infinite;
+      }
+
+      .vhs-osd {
+        position: absolute;
+        top: 18px;
+        left: 22px;
+        right: 22px;
+        display: flex;
+        justify-content: space-between;
+        color: #f4f1ff;
+        font: 700 0.95rem "Courier New", monospace;
+        letter-spacing: 0.12em;
+        text-shadow: 2px 0 rgba(255, 60, 120, 0.55), -2px 0 rgba(60, 200, 255, 0.55);
+        opacity: 0;
+        transition: opacity 1.2s ease;
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .vhs-osd span:first-child { animation: dream-glow 2.4s steps(2) infinite; }
+
+      #start-screen:not([data-step="solo"]) .dream-vhs,
+      #start-screen:not([data-step="solo"]) .vhs-osd { opacity: 1; }
+
+      #start-screen:not([data-step="solo"]) .dream-grain { opacity: 0.22; }
+
+      @keyframes vhs-roll {
+        from { top: -14%; }
+        to { top: 100%; }
+      }
+
       @keyframes dream-drift {
         from { transform: translate3d(-4%, 1%, 0); }
         to { transform: translate3d(4%, -2%, 0); }
@@ -666,6 +747,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         #start-screen .dream-layer,
+        #start-screen .dream-vhs::after,
         #start-screen .dream-whisper span,
         .start-card h1,
         .start-mark {
@@ -1055,6 +1137,7 @@
     <section id="start-screen" data-map="backrooms" data-step="mode">
       <div class="map-backdrop backrooms" aria-hidden="true"></div>
       <div class="map-backdrop poolrooms" aria-hidden="true"></div>
+      <div class="map-backdrop dreamcore" aria-hidden="true"></div>
       <div class="dream-layer dream-sun" aria-hidden="true"></div>
       <div class="dream-layer dream-door" aria-hidden="true"></div>
       <div class="dream-layer dream-door far" aria-hidden="true"></div>
@@ -1062,6 +1145,8 @@
       <div class="dream-layer dream-fog far" aria-hidden="true"></div>
       <div class="dream-layer dream-fog" aria-hidden="true"></div>
       <div class="dream-layer dream-grain" aria-hidden="true"></div>
+      <div class="dream-layer dream-vhs" aria-hidden="true"></div>
+      <div class="vhs-osd" aria-hidden="true"><span>▶ PLAY</span><span>DEZ. 07 1999 · 03:14</span></div>
       <div class="dream-whisper" aria-hidden="true">
         <span>você já esteve aqui antes</span>
         <span>a luz continua acesa</span>
@@ -1272,7 +1357,7 @@
     </a-scene>
 
     <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
-    <script type="module" src="js/coop/coop-explorer.js?v=20261207-limbo2"></script>
+    <script type="module" src="js/coop/coop-explorer.js?v=20261207-dream1"></script>
     <script type="module" src="js/coop/operator-lobby.js?v=20261207-limbo2"></script>
   </body>
 </html>
