@@ -37,6 +37,7 @@
     fontSize = 30,
     footer = '',
     blink = true,
+    image = null,
   } = {}) {
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
@@ -99,7 +100,28 @@
     ctx.fillStyle = accent;
     ctx.shadowColor = accent;
     ctx.shadowBlur = 6;
-    const lines = wrapText(ctx, body, width - pad * 2);
+    // Com imagem, ela ocupa a coluna da direita e o texto fica mais estreito.
+    const hasImage = image && image.complete && image.naturalWidth > 0;
+    const imageColumn = hasImage ? Math.round(width * 0.34) : 0;
+    if (hasImage) {
+      const boxX = width - pad - imageColumn;
+      const boxY = y;
+      const boxH = height - y - pad - fontSize * 1.4;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(57, 255, 136, 0.06)';
+      ctx.fillRect(boxX, boxY, imageColumn, boxH);
+      ctx.strokeStyle = DIM;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boxX, boxY, imageColumn, boxH);
+      const inner = 12;
+      const scale = Math.min((imageColumn - inner * 2) / image.naturalWidth, (boxH - inner * 2) / image.naturalHeight);
+      const drawW = image.naturalWidth * scale;
+      const drawH = image.naturalHeight * scale;
+      ctx.drawImage(image, boxX + (imageColumn - drawW) / 2, boxY + (boxH - drawH) / 2, drawW, drawH);
+      ctx.fillStyle = accent;
+      ctx.shadowBlur = 6;
+    }
+    const lines = wrapText(ctx, body, width - pad * 2 - (hasImage ? imageColumn + pad * 0.6 : 0));
     lines.forEach((line) => {
       ctx.fillText(line, pad, y);
       y += fontSize * 1.28;
@@ -146,6 +168,8 @@
       resolution: { type: 'number', default: 1024 },
       fontSize: { type: 'number', default: 30 },
       blink: { type: 'boolean', default: false },
+      // Imagem opcional (URL), desenhada na coluna da direita do painel.
+      image: { type: 'string', default: '' },
     },
 
     init() {
@@ -174,13 +198,29 @@
       this.canvas.width = resolution;
       this.canvas.height = canvasHeight;
       this.mesh.scale.set(width, height, 1);
+      this.loadImage();
       this.draw();
+    },
+
+    // Carrega a imagem do painel (com cache) e redesenha quando ela chega.
+    loadImage() {
+      const src = this.data.image;
+      if (!src) { this.image = null; return; }
+      const cache = window.terminalPanelImages || (window.terminalPanelImages = {});
+      if (!cache[src]) {
+        cache[src] = new Image();
+        cache[src].src = src;
+      }
+      this.image = cache[src];
+      if (!this.image.complete) {
+        this.image.addEventListener('load', () => { if (this.data.image === src) this.draw(); }, { once: true });
+      }
     },
 
     draw() {
       // O texto da placa vem com "\n" escrito no atributo; converte para quebra de linha.
       const body = this.data.body.replace(/\\n/g, '\n');
-      drawTerminal(this.canvas, { ...this.data, body });
+      drawTerminal(this.canvas, { ...this.data, body, image: this.image });
       this.texture.needsUpdate = true;
       this.drawn = true;
     },

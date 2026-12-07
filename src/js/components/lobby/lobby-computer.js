@@ -2,6 +2,15 @@
 // mão (VR) abre o arquivo da agente desaparecida.
 // Tempo de sincronização do QPS do operador (tutorial do duo).
 const LINK_MS = 2500;
+// Imagens dos arquivos: renders dos modelos usados no jogo.
+const IMAGES = {
+  agent: 'assets/img/pc/agente-mara.png',
+  repellent: 'assets/img/pc/repelente.png',
+  partygoer: 'assets/img/pc/partygoer.png',
+  bacteria: 'assets/img/pc/bacteria.png',
+  qps: 'assets/img/pc/qps.png',
+  buttons: 'assets/img/pc/botoes-porta.png',
+};
 
 AFRAME.registerComponent('lobby-computer', {
   schema: {
@@ -210,24 +219,23 @@ AFRAME.registerComponent('lobby-computer', {
     const at = order.indexOf(step);
     const mark = (index) => (at > index || step === 'done' ? '[X]' : at === index || (index === 1 && step === 'linking') ? '[>]' : '[ ]');
     const lines = [
-      'O QPS é o chip que mede o labirinto. Conectado a este terminal, ele manda o mapa do EXPLORADOR para o telão. Sem ele, o telão fica em estática.',
+      'O QPS liga o mapa do explorador no telão.',
       '',
-      `${mark(0)} 1. Pegue o QPS na mesa da parede esquerda, aqui perto (desktop: chegue perto; VR: estenda a mão).`,
-      `${mark(1)} 2. Volte aqui e conecte o QPS: clique no computador, aperte E ou encoste a mão (VR).`,
-      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: a estática some e o labirinto do explorador aparece nele.`,
+      `${mark(0)} 1. Pegue o chip na mesa da parede esquerda.`,
+      `${mark(1)} 2. Volte e toque no computador (clique, E ou mão).`,
+      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: o mapa aparece.`,
       '',
-      step === 'done'
-        ? 'Pronto. Guie o explorador pela voz, use a VARREDURA no fundo do salão e vigie a porta do corredor.'
-        : step === 'linking' ? 'Sincronizando... não saia de perto.' : 'Sem o QPS conectado o telão fica em estática.',
+      step === 'done' ? 'Pronto! Guie o explorador pela voz.' : step === 'linking' ? 'Sincronizando... fique perto.' : '',
     ];
     return {
       title: 'TUTORIAL // QPS DO OPERADOR',
       subtitle: step === 'done' ? 'CONCLUÍDO' : `PASSO ${Math.min(3, at === 3 ? 3 : at === 2 ? 2 : at + 1)} DE 3`,
       body: lines.join('\\n'),
       footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
+      image: IMAGES.qps,
       width: 1.4,
-      height: 1.1,
-      fontSize: 25,
+      height: 0.95,
+      fontSize: 29,
       blink: false,
     };
   },
@@ -267,17 +275,17 @@ AFRAME.registerComponent('lobby-computer', {
       title: 'ARQUIVO 0 // CONFIDENCIAL',
       subtitle: 'DIVISÃO Q',
       body: [
-        'AGENTE MARA VIDAL: DESAPARECIDA',
+        'AGENTE MARA VIDAL',
+        'DESAPARECIDA HÁ 72 HORAS',
         '',
-        'Último sinal: 72 horas atrás, no Level 0. Ela desceu para medir uma anomalia quântica e o Q-LINK dela parou de responder.',
+        'Ela desceu ao Level 0 para medir uma anomalia. O Q-LINK dela parou de responder.',
         '',
-        'Sua missão: atravessar os andares e encontrá-la. Siga os QPS, guarde a Água de Amêndoa e não encare a entidade.',
-        '',
-        'Precisamos ir atrás dela.',
+        'Sua missão: descer os andares e encontrá-la.',
       ].join('\\n'),
       footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
-      width: 1.3,
-      height: 0.95,
+      image: IMAGES.agent,
+      width: 1.4,
+      height: 0.9,
       fontSize: 30,
       blink: false,
     };
@@ -295,62 +303,53 @@ AFRAME.registerComponent('lobby-computer', {
   // explorador: a transmissão do operador e o arquivo sobre os partygoers.
   // Duo, operador: tutorial do QPS, da porta e o arquivo sobre a Bactéria.
   filesFor(story) {
-    const panel = (title, subtitle, body, size = {}) => ({
-      title, subtitle, body, footer: '', width: 1.4, height: 1.15, fontSize: 25, blink: false, ...size,
+    const panel = (title, subtitle, body, image, size = {}) => ({
+      title, subtitle, body, image: image || '', footer: '', width: 1.4, height: 0.95, fontSize: 29, blink: false, ...size,
     });
     if (story === 'duo') {
       return [
         panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', [
-          'Se você está lendo isto, conseguiu entrar. Não temos muito tempo.',
+          'Estou preso 5 níveis abaixo, cercado por PARTYGOERS. Seguro a porta enquanto a energia dura.',
           '',
-          'Sou o agente operador. Estou preso num quarto cinco níveis abaixo de você, e ele está cheio de PARTYGOERS: os sorridentes das backrooms. Eles rondam a minha porta. Eu seguro a porta de ferro enquanto a energia aguenta, mas não vou aguentar para sempre.',
+          'Ache o REPELENTE DE SORRISOS na 5ª fase. Sem ele a última porta não abre.',
           '',
-          'Você precisa achar o REPELENTE DE SORRISOS. É uma lata de spray perdida na última fase, a quinta. Só ele afasta os partygoers daqui. A última porta não deixa você passar sem ele.',
+          'Eu vejo o mapa e guio você pela voz.',
+        ].join('\\n'), IMAGES.repellent),
+        panel('ARQUIVO // PARTYGOERS', 'ENTIDADE', [
+          'Altos, amarelos, com um sorriso pintado e às vezes um balão.',
           '',
-          'Daqui eu vejo o labirinto inteiro; você não. E ele aprende com você: quando uma parede tremer em roxo, ela ainda não decidiu se é parede ou passagem.',
+          '• Rondam no escuro e batem nas portas.',
+          '• Luz e porta de ferro seguram por pouco tempo.',
+          '• Só o REPELENTE afasta de vez.',
           '',
-          'Pegue o Visor Zeta na mesa, escute a minha voz e não pare. Leia o próximo arquivo: você precisa saber o que me cerca.',
-        ].join('\\n'), { height: 1.25, fontSize: 24 }),
-        panel('ARQUIVO // PARTYGOERS (SMILERS)', 'CONFIDENCIAL', [
-          'Entidades altas, amarelas, com um sorriso largo pintado no rosto e às vezes um balão na mão. Parecem festeiros. Não são.',
-          '',
-          'Andam devagar pelos corredores escuros e somem quando alguém olha direto. Sempre voltam. Batem nas portas até elas cederem, e o eco das pancadas dura muito depois de pararem.',
-          '',
-          'Luz forte espanta por pouco tempo. Porta de ferro fechada segura por um tempo. O que afasta de vez é o REPELENTE DE SORRISOS: um spray de fórmula desconhecida que eles não suportam.',
-          '',
-          'Se um sorriso aparecer no escuro, não corra na direção dele.',
-        ].join('\\n')),
+          'Viu um sorriso no escuro? Não vá até ele.',
+        ].join('\\n'), IMAGES.partygoer),
       ];
     }
     if (story === 'arrival') {
-      return [panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Tire os olhos da tela e olhe em volta: eu estou aqui.', { width: 1.3, height: 0.8, fontSize: 30 })];
+      return [panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Olhe em volta: eu estou aqui.', '', { width: 1.3, height: 0.8, fontSize: 30 })];
     }
     if (story === 'operator') {
       return [
         this.operatorMessage(),
         panel('TUTORIAL // PORTA DO CORREDOR', 'PARTYGOERS', [
-          'Do outro lado da porta passa um corredor que não acaba. De tempos em tempos um partygoer vem por ele (você vai ouvir os gritos chegando).',
+          'Partygoers vêm pelo corredor. Você ouve os gritos.',
           '',
-          '1. BOTÃO VERMELHO: fecha a porta de ferro. Com ele na porta, segure fechada por 10 segundos seguidos e ele vai embora. Ele vai esmurrar a porta enquanto isso.',
-          '2. BOTÃO BRANCO: acende o corredor. Serve para ver se tem alguém vindo.',
-          '3. ENERGIA: porta fechada e luz acesa gastam a mesma reserva do Visor Zeta do explorador. Se zerar, a porta abre e a luz apaga. Não deixe ligado à toa.',
-          '4. Se ele chegar com a porta aberta, o telão pega interferência (estática) até você fechar a porta pelos 10 segundos.',
+          '• VERMELHO: fecha a porta. Segure 10 s e ele vai embora.',
+          '• BRANCO: acende o corredor.',
+          '• Os dois gastam energia. Zerou, a porta abre.',
           '',
-          'O painel fica na parede direita, perto da porta. Desktop: clique ou E olhando para o botão. VR: encoste a mão.',
+          'Painel na parede direita, perto da porta.',
+        ].join('\\n'), IMAGES.buttons),
+        panel('ARQUIVO // BACTERIA', 'ENTIDADE', [
+          'A caçadora do Level 0: preta, magra, braços compridos.',
           '',
-          'O explorador está atrás do REPELENTE DE SORRISOS, na quinta fase. Quando ele chegar com o spray, os partygoers vão embora de vez.',
-        ].join('\\n'), { height: 1.3, fontSize: 23 }),
-        panel('ARQUIVO // BACKROOMS BACTERIA', 'CONFIDENCIAL', [
-          'ENTIDADE: BACTERIA (BACKROOMS BACTERIA)',
+          '• Segue o explorador pelo caminho mais curto.',
+          '• Encarar tira sanidade: cubra os olhos.',
+          '• Encostar nela é quase fatal.',
           '',
-          'A caçadora do Level 0. Alta e magra, toda preta, com braços e pernas compridos demais e movimentos que travam e saltam como um vídeo corrompido. Dizem que começou como algo minúsculo, uma colônia na umidade do carpete, e cresceu.',
-          '',
-          'Ela anda pelos corredores sem parar e segue o explorador pelo caminho mais curto. Encarar a Bacteria de perto acumula exposição: depois de alguns segundos olhando, a sanidade despenca de uma vez. O explorador deve cobrir os olhos com as duas mãos.',
-          '',
-          'Encostar nela é quase fatal. Água de Amêndoa recupera sanidade e energia.',
-          '',
-          'No telão ela aparece como um ponto vermelho piscando quando chega perto do explorador. Avise pela voz e indique outro caminho.',
-        ].join('\\n')),
+          'No telão é um ponto vermelho. Avise e mande por outro caminho.',
+        ].join('\\n'), IMAGES.bacteria),
       ];
     }
     return [this.soloMessage];
