@@ -8,6 +8,10 @@ const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
 const TV_WALK_SPEED = 0.9;
 const TV_CORRIDOR = { near: -1.2, far: -11 };
+// Poolrooms: o umibozu na névoa de um mar à noite, com relâmpagos. Um ciclo:
+// sobe da água ao longe, os olhos acendem, fica olhando e afunda de novo.
+const POOL_CYCLE_MS = 26000;
+const POOL_SCALE = { width: 2.8, height: 3.6 };
 
 function tvTextureFrom(selector, repeatX, repeatY) {
   const image = document.querySelector(selector);
@@ -20,6 +24,14 @@ function tvTextureFrom(selector, repeatX, repeatY) {
   const update = () => { texture.needsUpdate = true; };
   if (image.complete) update(); else image.addEventListener('load', update, { once: true });
   return texture;
+}
+
+// Jogo solo nas Poolrooms (o lobby é sempre Backrooms; o mapa escolhido fica
+// no menu). No duo a TV mostra o corredor ao vivo.
+function poolroomsSelected() {
+  if (window.quantumCoop?.active) return false;
+  return window.quantumPlayer?.mapTheme === 'poolrooms'
+    || document.getElementById('start-screen')?.dataset.map === 'poolrooms';
 }
 
 AFRAME.registerComponent('entity-tv', {
@@ -97,6 +109,143 @@ AFRAME.registerComponent('entity-tv', {
     this.camera = new THREE.PerspectiveCamera(62, TV_RENDER_SIZE.width / TV_RENDER_SIZE.height, 0.1, 30);
     this.camera.position.set(0.7, 2.45, 0.2);
     this.camera.lookAt(-0.1, 1.0, -6);
+  },
+
+  // Mar escuro com névoa, o umibozu gigante ao fundo e relâmpagos.
+  buildPoolScene() {
+    if (this.pool) return;
+    const scene = new THREE.Scene();
+    const skyColor = new THREE.Color('#56667e');
+    scene.background = skyColor.clone();
+    scene.fog = new THREE.FogExp2('#5e6d84', 0.055);
+    const ambient = new THREE.AmbientLight('#6f86a8', 0.35);
+    const moon = new THREE.DirectionalLight('#9fb4d8', 0.35);
+    moon.position.set(-4, 8, -10);
+    scene.add(ambient, moon);
+
+    // Água: malha baixa com ondas mexidas a cada quadro.
+    const waterGeometry = new THREE.PlaneGeometry(80, 60, 40, 30);
+    waterGeometry.rotateX(-Math.PI / 2);
+    const water = new THREE.Mesh(waterGeometry, new THREE.MeshLambertMaterial({ color: '#1d2a36', flatShading: true }));
+    water.position.z = -24;
+    scene.add(water);
+    this.disposables.push(waterGeometry, water.material);
+
+    // Relâmpago: uma linha em zigue-zague, refeita a cada raio.
+    const boltGeometry = new THREE.BufferGeometry();
+    boltGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 40), 3));
+    const bolt = new THREE.LineSegments(boltGeometry, new THREE.LineBasicMaterial({ color: '#e8eeff', fog: false, transparent: true }));
+    bolt.visible = false;
+    bolt.frustumCulled = false;
+    scene.add(bolt);
+    this.disposables.push(boltGeometry, bolt.material);
+
+    const camera = new THREE.PerspectiveCamera(58, TV_RENDER_SIZE.width / TV_RENDER_SIZE.height, 0.1, 80);
+    camera.position.set(0, 1.4, 0);
+    camera.lookAt(0, 2.6, -12);
+
+    this.pool = { scene, camera, water, waterBase: Float32Array.from(waterGeometry.attributes.position.array), bolt, ambient, skyColor, monster: null, eyes: [], flashUntil: 0, nextStrike: 0, strikes: [] };
+
+    const src = document.getElementById('water-monster-model')?.getAttribute('src') || 'assets/models/water-monster.glb';
+    new THREE.GLTFLoader().load(src, (gltf) => {
+      const group = new THREE.Group();
+      group.scale.set(POOL_SCALE.width, POOL_SCALE.height, POOL_SCALE.width);
+      gltf.scene.traverse((object) => {
+        if (!object.isMesh) return;
+        object.frustumCulled = false;
+        // Só a silhueta: quase preta, a névoa e os relâmpagos fazem o resto.
+        object.material = new THREE.MeshLambertMaterial({ color: '#10151b' });
+        this.disposables.push(object.material);
+      });
+      group.add(gltf.scene);
+      // Olhos: o mesmo halo branco do umibozu do jogo (water-monster.js).
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.3, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.42, 'rgba(225,242,255,0.45)');
+      gradient.addColorStop(1, 'rgba(200,230,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+      const eyeTexture = new THREE.CanvasTexture(canvas);
+      this.disposables.push(eyeTexture);
+      this.pool.eyes = [[-0.196, 0.441, 0.45], [0.169, 0.445, 0.45]].map(([x, y, z]) => {
+        const material = new THREE.SpriteMaterial({
+          map: eyeTexture, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
+        });
+        this.disposables.push(material);
+        const sprite = new THREE.Sprite(material);
+        sprite.position.set(x, y, z);
+        sprite.scale.set(0.2, 0.2 * (POOL_SCALE.width / POOL_SCALE.height), 1);
+        group.add(sprite);
+        return sprite;
+      });
+      scene.add(group);
+      this.pool.monster = group;
+    });
+  },
+
+  strikeBolt(time) {
+    const pool = this.pool;
+    const positions = pool.bolt.geometry.attributes.position;
+    let x = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 9);
+    let y = 16;
+    const z = -20 - Math.random() * 8;
+    let count = 0;
+    while (y > 0 && count < 19) {
+      const nx = x + (Math.random() - 0.5) * 2.2;
+      const ny = y - 0.7 - Math.random() * 1.2;
+      positions.setXYZ(count * 2, x, y, z);
+      positions.setXYZ(count * 2 + 1, nx, Math.max(0, ny), z);
+      x = nx;
+      y = ny;
+      count += 1;
+    }
+    pool.bolt.geometry.setDrawRange(0, count * 2);
+    positions.needsUpdate = true;
+    // Dois estouros seguidos, como no jogo.
+    pool.strikes = [[time, time + 110], [time + 230, time + 330]];
+    pool.nextStrike = time + 3500 + Math.random() * 6000;
+  },
+
+  updatePool(time) {
+    const pool = this.pool;
+    // Ondas.
+    const positions = pool.water.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i += 1) {
+      const bx = pool.waterBase[i * 3];
+      const bz = pool.waterBase[i * 3 + 2];
+      positions.setY(i, Math.sin(bx * 0.45 + time * 0.0011) * 0.18 + Math.cos(bz * 0.6 + time * 0.0014) * 0.14);
+    }
+    positions.needsUpdate = true;
+    pool.water.geometry.computeVertexNormals();
+
+    // Umibozu: sobe devagar, acende os olhos, fica, afunda.
+    const t = (time % POOL_CYCLE_MS) / POOL_CYCLE_MS;
+    const ease = (v) => v * v * (3 - 2 * v);
+    let rise;
+    if (t < 0.3) rise = ease(t / 0.3);
+    else if (t < 0.8) rise = 1;
+    else rise = 1 - ease((t - 0.8) / 0.2);
+    if (pool.monster) {
+      pool.monster.position.set(Math.sin(time * 0.00017) * 1.6, -4.4 + rise * 4.6 + Math.sin(time * 0.0013) * 0.08, -12);
+      pool.monster.rotation.y = Math.sin(time * 0.0004) * 0.12;
+      const eyes = t < 0.32 ? 0 : (t < 0.4 ? (t - 0.32) / 0.08 : (t < 0.78 ? 1 : Math.max(0, 1 - (t - 0.78) / 0.04)));
+      pool.eyes.forEach((sprite) => { sprite.material.opacity = eyes; sprite.visible = eyes > 0.01; });
+    }
+
+    // Relâmpagos.
+    if (!pool.nextStrike) pool.nextStrike = time + 1500;
+    if (time > pool.nextStrike) this.strikeBolt(time);
+    const lit = pool.strikes.some(([a, b]) => time >= a && time <= b);
+    pool.bolt.visible = lit;
+    pool.ambient.intensity = lit ? 2.6 : 0.5;
+    pool.scene.background.copy(pool.skyColor);
+    if (lit) pool.scene.background.lerp(new THREE.Color('#9aa8c4'), 0.6);
+    pool.scene.fog.color.copy(lit ? new THREE.Color('#7f8ca6') : new THREE.Color('#5e6d84'));
   },
 
   loadEntity() {
@@ -181,7 +330,7 @@ AFRAME.registerComponent('entity-tv', {
     this.el.appendChild(glow);
   },
 
-  drawOverlay(time, live = null) {
+  drawOverlay(time, live = null, label = null) {
     const ctx = this.overlayCanvas.getContext('2d');
     const { width, height } = this.overlayCanvas;
     ctx.clearRect(0, 0, width, height);
@@ -206,7 +355,7 @@ AFRAME.registerComponent('entity-tv', {
 
     ctx.font = 'bold 12px "Courier New", monospace';
     ctx.fillStyle = 'rgba(230,255,230,0.85)';
-    ctx.fillText(live ? 'CAM 03 // CORREDOR' : 'CAM 03 // NÍVEL 0', 10, 18);
+    ctx.fillText(label || (live ? 'CAM 03 // CORREDOR' : 'CAM 03 // NÍVEL 0'), 10, 18);
     // Duo, lobby do operador: avisa se o partygoer está vindo pelo corredor.
     if (live) {
       const status = live.feedStatus();
@@ -263,6 +412,13 @@ AFRAME.registerComponent('entity-tv', {
       this.renderLive(live);
       return;
     }
+    if (poolroomsSelected()) {
+      this.buildPoolScene();
+      this.updatePool(time);
+      this.drawOverlay(time, null, 'CAM 07 // POOLROOMS');
+      this.renderFeed(this.pool.scene, this.pool.camera);
+      return;
+    }
     this.drawOverlay(time);
     this.renderFeed();
   },
@@ -277,14 +433,14 @@ AFRAME.registerComponent('entity-tv', {
     renderer.xr.enabled = xrEnabled;
   },
 
-  renderFeed() {
+  renderFeed(scene = this.miniScene, camera = this.camera) {
     const renderer = this.el.sceneEl.renderer;
     const previousTarget = renderer.getRenderTarget();
     const xrEnabled = renderer.xr.enabled;
     // Em VR a renderização fora da sessão precisa do XR desligado por um instante.
     renderer.xr.enabled = false;
     renderer.setRenderTarget(this.target);
-    renderer.render(this.miniScene, this.camera);
+    renderer.render(scene, camera);
     renderer.setRenderTarget(previousTarget);
     renderer.xr.enabled = xrEnabled;
   },
