@@ -5,7 +5,7 @@ import { createCoopLink, normalizeRoomCode, prepareIceServers, requestMicrophone
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261204-spray1';
-import './angel-limbo.js?v=20261207-dream1';
+import './angel-limbo.js?v=20261207-wall1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';

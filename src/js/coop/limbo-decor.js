@@ -2,8 +2,8 @@
 // simples): paredes azul-céu com nuvens pintadas, olhos enormes que seguem o
 // jogador, forro com luminárias fluorescentes, carpete azul com estrelas,
 // balões, escorregador de parquinho, pôster sorridente, TV de tubo com
-// estática, nuvens no chão e, pela janela, um chão quadriculado sob o céu roxo
-// com uma porta acesa ao longe.
+// estática e nuvens no chão. Pela janela fica a parede dreamcore
+// (angel-limbo.js, models/limbo-wall.glb).
 
 function canvasTexture(width, height, draw, repeat = false) {
   const canvas = document.createElement('canvas');
@@ -107,36 +107,6 @@ export function ceilingTexture() {
     ctx.lineWidth = 4;
     ctx.strokeRect(0, 0, w, w);
   }, true);
-}
-
-function checkerTexture() {
-  return canvasTexture(128, 128, (ctx, w) => {
-    ctx.fillStyle = '#f4f0ff';
-    ctx.fillRect(0, 0, w, w);
-    ctx.fillStyle = '#1a1424';
-    ctx.fillRect(0, 0, w / 2, w / 2);
-    ctx.fillRect(w / 2, w / 2, w / 2, w / 2);
-  }, true);
-}
-
-// Céu roxo com nuvens, visto pela janela.
-export function purpleSkyTexture() {
-  return canvasTexture(512, 512, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2b1660');
-    g.addColorStop(0.45, '#7a4fc4');
-    g.addColorStop(0.8, '#d9a4e8');
-    g.addColorStop(1, '#ffd6ec');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i += 1) {
-      ctx.fillStyle = `rgba(255, 245, 255, ${0.3 + Math.random() * 0.6})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h * 0.4, 2, 2);
-    }
-    for (let i = 0; i < 9; i += 1) {
-      cloud(ctx, Math.random() * w, h * (0.45 + Math.random() * 0.45), 50 + Math.random() * 60, 0.55);
-    }
-  });
 }
 
 function smileyTexture() {
@@ -473,24 +443,9 @@ export function buildDreamcoreRoom(group, dims) {
   tvLight.position.set(0, 0, 0.4);
   tv.add(tvLight);
 
-  // Pela janela: chão quadriculado sem fim sob o céu roxo, e uma porta acesa.
-  const skyMat = new THREE.MeshBasicMaterial({ map: purpleSkyTexture(), fog: false });
-  plane(14, 7, skyMat, 0, boardY + 1, front - 6);
-  const checker = checkerTexture();
-  checker.repeat.set(10, 7);
-  plane(14, 6, new THREE.MeshBasicMaterial({ map: checker, fog: false, color: 0xd8c8ff }), 0, 0.001, front - 3, 0, -Math.PI / 2);
-  const doorFrame = new THREE.MeshBasicMaterial({ color: 0xfaf6ff, fog: false });
-  const doorX = 0.7;
-  const doorZ = front - 4.2;
-  plane(0.9, 1.9, new THREE.MeshBasicMaterial({ color: 0xfff1c4, fog: false }), doorX, 0.95, doorZ);
-  plane(0.1, 2.0, doorFrame, doorX - 0.5, 1.0, doorZ + 0.01);
-  plane(0.1, 2.0, doorFrame, doorX + 0.5, 1.0, doorZ + 0.01);
-  plane(1.1, 0.1, doorFrame, doorX, 1.95, doorZ + 0.01);
-
   const tmp = new THREE.Vector3();
   let staticAt = 0;
   return {
-    skyMat,
     update(time, headLocal) {
       const now = performance.now();
       // Estática da TV.

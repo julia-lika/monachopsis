@@ -13,6 +13,19 @@
 const ANGEL_MODEL = 'url(assets/models/limbo-angel.glb)';
 const FLOWER_MODEL = 'url(assets/models/limbo-flower.glb)';
 const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
+const MUSIC = 'assets/audio/limbo-dreamcore.mp3';
+const MUSIC_VOLUME = 0.5;
+// Saída da segunda chance (models/limbo-wall.glb, "wall-dreamcore"): depois da
+// janela, um campo escuro sobe até uma fresta de céu numa parede preta. O modelo
+// olha para +X (a fresta fica em x = 15,2 m, z de 0,1 a 3); aqui ele é girado
+// para a fresta ficar à frente da janela, em escala WALL_SCALE.
+const WALL_MODEL = 'url(assets/models/limbo-wall.glb)';
+const WALL_SCALE = 0.55;
+const WALL_X0 = 0; // ponto do modelo (em x) que fica rente à janela
+const WALL_SLIT = { x: 15.2, z: 1.55, halfW: 1.45, bottom: 5.9, top: 13.7 };
+const WALL_FINISH_X = 14.3;
+// Altura do chão do modelo ao longo do caminho até a fresta (x = -4 a 15, de 1 em 1 m).
+const WALL_PROFILE = [-0.23, -0.36, -0.44, -0.32, -0.02, 0.44, 1.03, 1.65, 2.05, 2.33, 2.52, 2.61, 2.65, 3.01, 3.81, 4.55, 4.9, 5.07, 5.08, 5.08];
 
 // O quarto fica longe do labirinto do jogo, fora do mapa.
 const ROOM_OFFSET = 220;
@@ -42,7 +55,21 @@ const SCARE_MS = 3600;
 const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
-import { buildDreamcoreRoom } from './limbo-decor.js?v=20261207-dream1';
+import { buildDreamcoreRoom } from './limbo-decor.js?v=20261207-wall1';
+
+function groundAt(x) {
+  const t = Math.max(0, Math.min(WALL_PROFILE.length - 1.001, x + 4));
+  const i = Math.floor(t);
+  return WALL_PROFILE[i] + (WALL_PROFILE[i + 1] - WALL_PROFILE[i]) * (t - i);
+}
+
+// Do z local (depois da janela) para o x do modelo e a altura do chão.
+function wallX(localZ) {
+  return WALL_X0 + (FRONT - localZ) / WALL_SCALE;
+}
+function wallFloor(localZ) {
+  return Math.max(0, WALL_SCALE * (groundAt(wallX(localZ)) - groundAt(WALL_X0)));
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -238,6 +265,31 @@ class AngelLimbo {
     this.windowLight.position.set(0, BOARD_Y, FRONT + 0.6);
     group.add(this.windowLight);
 
+    // Além da janela: a parede dreamcore (o modelo girado 90°: +X do modelo
+    // vira -Z do quarto) e um céu claro atrás da fresta.
+    const wall = document.createElement('a-entity');
+    wall.setAttribute('gltf-model', WALL_MODEL);
+    wall.object3D.scale.setScalar(WALL_SCALE);
+    wall.object3D.rotation.set(0, Math.PI / 2, 0);
+    wall.object3D.position.set(-WALL_SCALE * WALL_SLIT.z, -WALL_SCALE * groundAt(WALL_X0), FRONT - 0.02 + WALL_SCALE * WALL_X0);
+    wall.addEventListener('model-loaded', () => {
+      wall.getObject3D('mesh')?.traverse((node) => {
+        if (node.isMesh) node.frustumCulled = false;
+      });
+    });
+    root.appendChild(wall);
+    this.wallModel = wall;
+    const slitZ = FRONT - WALL_SCALE * (WALL_SLIT.x - WALL_X0);
+    const slitBottom = WALL_SCALE * (WALL_SLIT.bottom - groundAt(WALL_X0));
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(8, 9), new THREE.MeshBasicMaterial({ color: 0x9fd4f5, fog: false }));
+    sky.position.set(0, slitBottom + 3, slitZ - 3.2);
+    group.add(sky);
+    // Luz da fresta, para o campo não ficar todo preto.
+    const slitLight = new THREE.PointLight(0xdff2ff, 1.2, 12, 1.2);
+    slitLight.position.set(0, slitBottom + 1.2, slitZ + 0.8);
+    group.add(slitLight);
+    this.slitZ = slitZ;
+
     // Paredes do labirinto (recriadas a cada ida ao limbo).
     this.mazeGroup = new THREE.Group();
     this.mazeGroup.position.set(-BOARD / 2, BOARD_Y - BOARD / 2, FRONT);
@@ -371,6 +423,7 @@ class AngelLimbo {
         z: this.origin.z + 0.25,
         face: { x: this.origin.x, z: this.origin.z + FRONT - 2 },
       });
+      this.playMusic();
       this.state = 'playing';
       this.startAt = performance.now();
       this.nextBeat = this.startAt + 1200;
@@ -383,7 +436,20 @@ class AngelLimbo {
     return true;
   }
 
+  playMusic() {
+    if (!this.music) {
+      this.music = new Audio(MUSIC);
+      this.music.loop = true;
+    }
+    this.music.volume = MUSIC_VOLUME;
+    this.music.currentTime = 0;
+    this.music.play().catch(() => {});
+  }
+
   restoreScene() {
+    this.music?.pause();
+    const rig = $('player')?.object3D;
+    if (rig) rig.position.y = 0;
     const scene = this.scene();
     if (this.savedFog) scene.setAttribute('fog', this.savedFog);
     if (this.savedBackground) scene.setAttribute('background', this.savedBackground);
@@ -544,6 +610,7 @@ class AngelLimbo {
   }
 
   scare(byChaser = false) {
+    if (this.music) this.music.volume = MUSIC_VOLUME * 0.25;
     this.state = 'scare';
     this.held = false;
     this.scareAt = performance.now();
@@ -622,7 +689,10 @@ class AngelLimbo {
     let z = from.z + delta.z;
     x = Math.min(ox + ROOM_HALF_W - 0.25, Math.max(ox - ROOM_HALF_W + 0.25, x));
     const throughWindow = this.state === 'open' && Math.abs(x - ox) < BOARD / 2 - 0.12;
-    z = Math.min(oz + ROOM_BACK - 0.25, Math.max(oz + (throughWindow ? FRONT - 1.4 : FRONT + 0.25), z));
+    // Já do lado de fora: um caminho até a fresta, da largura da janela.
+    if (this.state === 'open' && from.z < oz + FRONT) x = Math.min(ox + BOARD / 2 - 0.15, Math.max(ox - BOARD / 2 + 0.15, x));
+    const farZ = FRONT - WALL_SCALE * (WALL_SLIT.x - 0.3 - WALL_X0);
+    z = Math.min(oz + ROOM_BACK - 0.25, Math.max(oz + (throughWindow ? farZ : FRONT + 0.25), z));
     return { x, z };
   }
 
@@ -675,7 +745,10 @@ class AngelLimbo {
       angel.position.copy(this.boardPoint(this.maze.goal.u, this.maze.goal.v + 0.45 + t * 0.6));
       if (head) {
         const local = this.root.object3D.worldToLocal(this.tmp2.copy(head));
-        if (local.z < FRONT - 0.15 && !this.leaving) {
+        // Subindo o campo: o jogador acompanha a altura do chão do modelo.
+        const rig = $('player')?.object3D;
+        if (rig) rig.position.y = local.z < FRONT ? wallFloor(local.z) : 0;
+        if (wallX(local.z) > WALL_FINISH_X && !this.leaving) {
           this.leaving = true;
           effect({ type: 'fade', color: '#f4e6ff', duration: 1600 });
           window.setTimeout(() => {

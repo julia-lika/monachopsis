@@ -817,6 +817,9 @@ function loseSanity() {
         window.quantumPlayer.active = isActive();
         syncAtmosphere();
         renderTelemetry();
+        // Voltou para onde caiu, e o monstro ainda está por perto.
+        setHint('SAIA DE PERTO DO MONSTRO IMEDIATAMENTE — Ele continua onde você caiu. Corra!');
+        flash('sanity-lost', 700);
       },
       fail: () => {
         inLimbo = false;

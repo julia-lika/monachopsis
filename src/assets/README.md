@@ -190,9 +190,16 @@ in the finale. The node `cap` is hidden after the first spray.
 `models/limbo-flower.glb` (flower with an eye) are Lika's own models. They are
 the ANGEL and the FLOWER of the duo limbo (`js/coop/angel-limbo.js`): when the
 explorer's sanity runs out, they guide the angel through the maze window to the
-flower. The dreamcore room and the maze are built in code, inspired by
-"wall-dreamcore" by CatLoveCheese and "Maze" by theannoyingdoggo on Sketchfab
-(CC BY 4.0); no geometry from those models is included.
+flower. The dreamcore room and the maze are built in code, inspired by "Maze" by
+theannoyingdoggo on Sketchfab (CC BY 4.0).
+
+`models/limbo-wall.glb` is "wall-dreamcore" by CatLoveCheese on Sketchfab (CC BY
+4.0), sent by Lika. Reduced with gltf-transform for Quest: grass cards, 3D texts,
+sky sphere, camera and light removed, the ground simplified (~53k → 3.6k tris)
+and textures resized to 512 px (47 MB → 1 MB). It is the second-chance exit of the
+limbo: past the window, a dark field rises to a slit of sky in a black wall.
+
+`audio/limbo-dreamcore.mp3` was sent by Lika for the limbo ambience (loop).
 
 `models/hazmat-agent.glb` is "Backrooms Rigged Hazmat" by Loco, licensed CC BY 4.0.
 Textures were resized to 512 px with gltf-transform (3.2 MB → 2.4 MB). In duo it is
