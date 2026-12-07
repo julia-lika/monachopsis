@@ -1,7 +1,8 @@
 // Menu inicial dentro do VR. A tela inicial em HTML some no headset, então este
-// painel 3D a espelha enquanto ela estiver aberta: escolha do mapa do solo
-// (Backrooms ou Poolrooms), ENTRAR NO LOBBY, CONTINUAR e MODO COOPERATIVO (com
-// teclado de letras para o código da sala).
+// painel 3D a espelha passo a passo enquanto ela estiver aberta: COMO VOCÊ QUER
+// JOGAR (um jogador ou cooperativo), o mapa do solo (ENTRAR NO LOBBY e
+// CONTINUAR) e o papel no duo (operador ou explorador, com teclado de letras
+// para o código da sala). O passo é o mesmo do HTML (#start-screen[data-step]).
 //
 // Cada botão só clica no botão HTML correspondente, então a lógica do jogo é a
 // mesma do desktop. Para escolher: aponte (raio do controle ou da mão) e aperte
@@ -20,8 +21,9 @@ const ACCENT = '#c79be0';
 const INK = '#ece0f6';
 const INK_SOFT = 'rgba(214, 198, 232, 0.62)';
 const INK_FAINT = 'rgba(214, 198, 232, 0.16)';
-const MONO = '"Courier New", ui-monospace, monospace';
-const SERIF = 'Georgia, "Times New Roman", serif';
+// As mesmas fontes do menu em HTML (assets/fonts): letreiro VHS e máquina de escrever.
+const MONO = 'VT323, "Courier New", ui-monospace, monospace';
+const SERIF = '"Special Elite", "Courier New", monospace';
 // Toque: a palma a menos de POKE_DEPTH do painel (na frente) aperta; precisa se
 // afastar POKE_RELEASE antes de apertar de novo.
 const POKE_DEPTH = 0.035;
@@ -47,7 +49,7 @@ AFRAME.registerComponent('vr-start-menu', {
   },
 
   init() {
-    this.page = 'main';
+    this.keypad = false;
     this.buttons = [];
     this.hover = { left: null, right: null };
     this.poked = { left: false, right: false };
@@ -105,6 +107,9 @@ AFRAME.registerComponent('vr-start-menu', {
       if (button) this.press(button);
     };
     this.data.player?.addEventListener('hand-pinchstart', this.onPinch);
+    // O canvas só usa a fonte depois de carregada: redesenha quando chegar.
+    Promise.all(['48px VT323', '24px "Special Elite"'].map((font) => document.fonts?.load(font)))
+      .then(() => { this.signature = ''; }).catch(() => {});
   },
 
   remove() {
@@ -141,48 +146,75 @@ AFRAME.registerComponent('vr-start-menu', {
   },
 
   press(button) {
-    if (button.disabled) return;
+    if (button.disabled || !button.action) return;
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: ACCENT, duration: 160, peak: 0.12 });
     button.action();
     this.signature = '';
   },
 
-  // Botões da página atual, em pixels do canvas.
+  step() {
+    return $('start-screen')?.dataset.step || 'mode';
+  },
+
+  // Botões do passo atual, em pixels do canvas.
   layout() {
     const buttons = [];
     const add = (id, label, x, y, w, h, action, extra = {}) => buttons.push({ id, label, x, y, w, h, action, ...extra });
     const startButton = $('start-game');
     const continueButton = $('continue-game');
     const coop = window.quantumCoop;
+    const step = this.step();
+    if (step !== 'coop') this.keypad = false;
 
-    if (this.page === 'main') {
-      // Mapa do modo solo: dois botões lado a lado; o escolhido fica aceso.
-      document.querySelectorAll('#map-select [data-map]').forEach((mapButton, index) => {
-        const label = `${mapButton.dataset.map === 'poolrooms' ? 'POOLROOMS' : 'BACKROOMS'}`;
-        add(`map-${mapButton.dataset.map}`, label, 178 + index * 358, 178, 342, 68, () => mapButton.click(), {
-          primary: mapButton.getAttribute('aria-pressed') === 'true', small: true,
-        });
+    if (step === 'mode') {
+      const save = $('mode-solo-save');
+      add('mode-solo', 'UM JOGADOR', 60, 226, 458, 300, () => $('mode-solo')?.click(), {
+        card: true, desc: $('mode-solo')?.querySelector('.mode-desc')?.textContent || '',
+        note: save && !save.hidden ? save.textContent : '',
       });
-      let y = 270;
-      add('start', startButton?.textContent || 'ENTRAR NO LOBBY', 178, y, 700, 104, () => startButton?.click(), { primary: true });
-      y += 128;
-      if (continueButton && !continueButton.hidden) {
-        add('continue', continueButton.textContent, 178, y, 700, 92, () => continueButton.click());
-        y += 116;
-      }
-      add('coop', 'MODO COOPERATIVO (2 JOGADORES)', 178, y, 700, 92, () => {
-        if ($('coop-panel')?.hidden) $('coop-open')?.click();
-        this.page = 'coop';
+      add('mode-coop', 'COOPERATIVO', 538, 226, 458, 300, () => $('coop-open')?.click(), {
+        card: true, desc: $('coop-open')?.querySelector('.mode-desc')?.textContent || '',
       });
-      y += 116;
-      add('operator', $('coop-host')?.disabled ? 'ABRINDO A SALA... PERMITA O MICROFONE' : 'SER O OPERADOR (FICA NO LOBBY)', 178, y, 700, 92, () => {
-        if ($('coop-panel')?.hidden) $('coop-open')?.click();
-        $('coop-host')?.click();
-      }, { disabled: Boolean(coop?.active) || $('coop-host')?.disabled });
       return buttons;
     }
 
-    // Página do cooperativo: teclado com as letras do código da sala.
+    if (step === 'solo') {
+      document.querySelectorAll('#map-select [data-map]').forEach((mapButton, index) => {
+        const label = mapButton.dataset.map === 'poolrooms' ? 'POOLROOMS' : 'BACKROOMS';
+        add(`map-${mapButton.dataset.map}`, label, 178 + index * 358, 226, 342, 100, () => mapButton.click(), {
+          primary: mapButton.getAttribute('aria-pressed') === 'true', sub: 'NÍVEL 0',
+        });
+      });
+      let y = 356;
+      add('start', startButton?.textContent || 'ENTRAR NO LOBBY', 178, y, 700, 104, () => startButton?.click(), { primary: true });
+      y += 124;
+      if (continueButton && !continueButton.hidden) {
+        add('continue', continueButton.textContent, 178, y, 700, 88, () => continueButton.click());
+        y += 108;
+      }
+      add('back', '← VOLTAR', 378, y, 300, 70, () => $('menu-solo')?.querySelector('[data-menu-back]')?.click(), { quiet: true });
+      return buttons;
+    }
+
+    // Cooperativo, primeira tela: os dois papéis lado a lado.
+    if (!this.keypad) {
+      const hostBusy = Boolean($('coop-host')?.disabled);
+      const desc = [...document.querySelectorAll('#coop-panel .role-desc')].map((el) => el.textContent);
+      add('role-operator', 'OPERADOR', 60, 214, 458, 400, null, { card: true, panel: true, desc: desc[0] || '', small: 'DESKTOP OU VR' });
+      add('role-explorer', 'EXPLORADOR', 538, 214, 458, 400, null, { card: true, panel: true, desc: desc[1] || '', small: 'VR OU DESKTOP' });
+      add('operator', hostBusy ? 'ABRINDO A SALA...' : 'SER O OPERADOR', 84, 520, 410, 74, () => $('coop-host')?.click(), {
+        primary: true, disabled: Boolean(coop?.active) || hostBusy,
+      });
+      const connected = coop?.active && coop.role !== 'operator' && coop.floor;
+      add('explorer', connected ? 'ENTRAR COMO EXPLORADOR' : 'DIGITAR O CÓDIGO', 562, 520, 410, 74, () => {
+        if (connected) this.enterAsExplorer();
+        else this.keypad = true;
+      }, { primary: true, disabled: coop?.active && coop.role === 'operator' });
+      add('back', '← VOLTAR', 378, 702, 300, 56, () => $('coop-panel')?.querySelector('[data-menu-back]')?.click(), { quiet: true });
+      return buttons;
+    }
+
+    // Cooperativo, explorador: teclado com as letras do código da sala.
     const cols = 8;
     const keyW = 104;
     const keyH = 74;
@@ -195,14 +227,14 @@ AFRAME.registerComponent('vr-start-menu', {
     });
     const rowY = 300 + 3 * (keyH + gap) + 14;
     const code = $('coop-code')?.value || '';
-    add('back', 'VOLTAR', left, rowY, 200, 84, () => { this.page = 'main'; });
+    add('back', 'VOLTAR', left, rowY, 200, 84, () => { this.keypad = false; });
     add('erase', 'APAGAR', left + 214, rowY, 200, 84, () => {
       const input = $('coop-code');
       if (input) input.value = input.value.slice(0, -1);
     });
     if (coop?.active && coop.floor) {
-      add('start', startButton?.textContent || 'ENTRAR COMO EXPLORADOR', left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
-        () => startButton?.click(), { primary: true });
+      add('start', 'ENTRAR COMO EXPLORADOR', left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
+        () => this.enterAsExplorer(), { primary: true });
     } else {
       const failed = /^ERRO|FALHOU/.test($('coop-status')?.textContent || '');
       const busy = Boolean($('coop-connect')?.disabled);
@@ -211,6 +243,27 @@ AFRAME.registerComponent('vr-start-menu', {
         () => $('coop-connect')?.click(), { primary: true, disabled: code.length !== 4 || busy });
     }
     return buttons;
+  },
+
+  enterAsExplorer() {
+    const enter = $('coop-enter');
+    if (enter && !enter.hidden) enter.click();
+    else $('start-game')?.click();
+  },
+
+  // Quebra um texto em linhas que cabem em `width` pixels.
+  wrap(ctx, text, width) {
+    const lines = [];
+    let line = '';
+    String(text || '').split(/\s+/).filter(Boolean).forEach((word) => {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > width && line) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    });
+    if (line) lines.push(line);
+    return lines;
   },
 
   typeLetter(letter) {
@@ -246,76 +299,119 @@ AFRAME.registerComponent('vr-start-menu', {
     ctx.shadowColor = 'rgba(190, 160, 255, 0.8)';
     ctx.fillStyle = INK;
     ctx.shadowBlur = 22;
-    ctx.font = `italic 68px ${SERIF}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '14px';
-    ctx.fillText('monachopsis', W / 2, 92);
+    ctx.font = `92px ${MONO}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '12px';
+    ctx.fillText('monachopsis', W / 2, 80);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.shadowBlur = 0;
     ctx.fillStyle = INK_SOFT;
-    ctx.font = `24px ${MONO}`;
-    ctx.fillText(this.page === 'main' ? 'MAPA DO MODO SOLO:' : 'MODO COOPERATIVO — EXPLORADOR', W / 2, 146);
+    ctx.font = `22px ${SERIF}`;
+    ctx.fillText('um experimento de incerteza espacial', W / 2, 142);
 
-    if (this.page === 'coop') {
-      ctx.font = `20px ${MONO}`;
-      ctx.fillText('DIGITE O CÓDIGO DA SALA QUE APARECE NO MONITOR DO OPERADOR', W / 2, 184);
+    const step = this.step();
+    const label = step === 'mode' ? 'COMO VOCÊ QUER JOGAR?'
+      : (step === 'solo' ? 'ESCOLHA O MAPA'
+        : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : 'COOPERATIVO — ESCOLHA SEU PAPEL'));
+    ctx.fillStyle = INK;
+    ctx.font = `34px ${MONO}`;
+    ctx.fillText(label, W / 2, 186);
+
+    if (step === 'coop' && this.keypad) {
       const code = ($('coop-code')?.value || '').toUpperCase();
       for (let index = 0; index < 4; index += 1) {
         const x = W / 2 - 2 * 86 + index * 86 + 8;
-        roundRect(ctx, x, 208, 70, 70, 8);
+        roundRect(ctx, x, 212, 70, 70, 8);
         ctx.strokeStyle = index === code.length ? INK : INK_SOFT;
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.fillStyle = INK;
-        ctx.font = `bold 46px ${MONO}`;
-        ctx.fillText(code[index] || '', x + 35, 245);
+        ctx.font = `58px ${MONO}`;
+        ctx.fillText(code[index] || '', x + 35, 249);
       }
     }
 
     this.buttons.forEach((button) => {
-      const hovered = this.hover.left === button || this.hover.right === button;
-      roundRect(ctx, button.x, button.y, button.w, button.h, button.key ? 8 : 12);
-      ctx.fillStyle = hovered && !button.disabled
-        ? 'rgba(199, 155, 224, 0.38)'
-        : (button.primary && !button.disabled ? 'rgba(166, 152, 214, 0.26)' : 'rgba(255, 255, 255, 0.05)');
-      ctx.fill();
-      ctx.lineWidth = hovered ? 4 : 2;
-      ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(220, 200, 255, 0.35)');
-      ctx.stroke();
+      const hovered = !button.panel && (this.hover.left === button || this.hover.right === button);
+      roundRect(ctx, button.x, button.y, button.w, button.h, button.key ? 8 : (button.card ? 20 : 12));
+      if (button.quiet) {
+        ctx.fillStyle = hovered ? 'rgba(199, 155, 224, 0.2)' : 'rgba(0, 0, 0, 0)';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = hovered && !button.disabled
+          ? 'rgba(199, 155, 224, 0.34)'
+          : (button.panel ? 'rgba(255, 255, 255, 0.03)'
+            : (button.primary && !button.disabled ? 'rgba(166, 152, 214, 0.26)' : 'rgba(255, 255, 255, 0.05)'));
+        ctx.fill();
+        ctx.lineWidth = hovered ? 4 : 2;
+        ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(220, 200, 255, 0.35)');
+        ctx.stroke();
+      }
       ctx.fillStyle = button.disabled ? INK_SOFT : INK;
-      ctx.font = `bold ${button.key ? 38 : (button.small ? 28 : 32)}px ${MONO}`;
-      ctx.fillText(button.label, button.x + button.w / 2, button.y + button.h / 2 + 2);
+      if (button.card) {
+        // Cartão: título, descrição em máquina de escrever e (opcional) nota.
+        ctx.textAlign = 'left';
+        const x = button.x + 30;
+        ctx.font = `48px ${MONO}`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+        ctx.fillText(button.label, x, button.y + 48);
+        if (button.small) {
+          const titleW = ctx.measureText(button.label).width;
+          ctx.fillStyle = INK_SOFT;
+          if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+          ctx.font = `22px ${MONO}`;
+          ctx.fillText(button.small, x + titleW + 14, button.y + 54);
+        }
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+        ctx.fillStyle = INK_SOFT;
+        ctx.font = `${button.panel ? 20 : 23}px ${SERIF}`;
+        const lines = this.wrap(ctx, button.desc, button.w - 60).slice(0, button.panel ? 9 : 8);
+        const lineH = button.panel ? 29 : 34;
+        lines.forEach((text, index) => ctx.fillText(text, x, button.y + 100 + index * lineH));
+        if (button.note) {
+          ctx.fillStyle = '#9fc8f0';
+          ctx.font = `28px ${MONO}`;
+          this.wrap(ctx, button.note, button.w - 60).slice(0, 2)
+            .forEach((text, index) => ctx.fillText(text, x, button.y + 110 + lines.length * lineH + index * 30));
+        }
+        ctx.textAlign = 'center';
+        return;
+      }
+      const big = button.key ? 50 : (button.quiet ? 32 : 40);
+      ctx.font = `${big}px ${MONO}`;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = button.key ? '0px' : '3px';
+      const midY = button.y + button.h / 2 + 2;
+      if (button.sub) {
+        ctx.fillText(button.label, button.x + button.w / 2, midY - 14);
+        ctx.font = `26px ${MONO}`;
+        ctx.fillStyle = INK_SOFT;
+        ctx.fillText(button.sub, button.x + button.w / 2, midY + 22);
+      } else {
+        ctx.fillText(button.label, button.x + button.w / 2, midY);
+      }
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     });
 
-    ctx.font = `20px ${MONO}`;
-    ctx.fillStyle = INK_SOFT;
-    if (this.page === 'coop') {
-      // Status inteiro, em até 3 linhas (antes cortava no meio e parecia travado).
+    if (step === 'coop') {
+      // Status inteiro, em até 2 ou 3 linhas (antes cortava no meio e parecia travado).
       const status = $('coop-status')?.textContent || '';
       const failed = /^ERRO|FALHOU/.test(status);
-      ctx.font = `bold 22px ${MONO}`;
+      ctx.font = `26px ${MONO}`;
       ctx.fillStyle = failed ? '#ff8fb0' : INK;
-      const words = status.split(/\s+/);
-      const lines = [];
-      let line = '';
-      words.forEach((word) => {
-        const next = line ? `${line} ${word}` : word;
-        if (ctx.measureText(next).width > W - 90 && line) {
-          lines.push(line);
-          line = word;
-        } else line = next;
-      });
-      if (line) lines.push(line);
-      const shown = lines.slice(0, 3);
-      if (lines.length > 3) shown[2] = `${shown[2].slice(0, -3)}...`;
-      shown.forEach((text, index) => ctx.fillText(text, W / 2, 668 + index * 26));
-      ctx.font = `18px ${MONO}`;
-      ctx.fillStyle = INK_SOFT;
-      ctx.fillText($('coop-voice')?.textContent || '', W / 2, 668 + shown.length * 26 + 4);
-      ctx.font = `20px ${MONO}`;
+      const lines = this.wrap(ctx, status, W - 90);
+      const max = this.keypad ? 3 : 2;
+      const shown = lines.slice(0, max);
+      if (lines.length > max) shown[max - 1] = `${shown[max - 1].slice(0, -3)}...`;
+      const top = this.keypad ? 664 : 640;
+      shown.forEach((text, index) => ctx.fillText(text, W / 2, top + index * 28));
+      if (this.keypad) {
+        ctx.font = `22px ${MONO}`;
+        ctx.fillStyle = INK_SOFT;
+        ctx.fillText($('coop-voice')?.textContent || '', W / 2, top + shown.length * 28 + 4);
+      }
     }
-    ctx.font = `18px ${MONO}`;
+    ctx.font = `24px ${MONO}`;
     ctx.fillStyle = INK_SOFT;
-    ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 22);
+    ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 20);
 
     this.texture.needsUpdate = true;
   },
@@ -324,7 +420,7 @@ AFRAME.registerComponent('vr-start-menu', {
   buttonAt(x, y) {
     const px = (x / MENU_WIDTH + 0.5) * CANVAS_W;
     const py = (0.5 - y / MENU_HEIGHT) * CANVAS_H;
-    return this.buttons.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null;
+    return this.buttons.find((b) => b.action && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null;
   },
 
   updateHand(side, tracker) {
@@ -390,7 +486,7 @@ AFRAME.registerComponent('vr-start-menu', {
         hint.object3D.visible = true;
       }
       if (show) {
-        this.page = window.quantumCoop?.active && window.quantumCoop.role !== 'operator' ? 'coop' : 'main';
+        this.keypad = Boolean(window.quantumCoop?.active && window.quantumCoop.role !== 'operator');
         this.placeInFront(tracker.head);
         this.signature = '';
       } else {
@@ -417,7 +513,7 @@ AFRAME.registerComponent('vr-start-menu', {
     });
 
     const signature = [
-      this.page, this.hover.left?.id, this.hover.right?.id, this.buttons.map((b) => `${b.label}${b.disabled ? '!' : ''}${b.primary ? '*' : ''}`).join('|'),
+      this.step(), this.keypad, this.hover.left?.id, this.hover.right?.id, this.buttons.map((b) => `${b.label}${b.disabled ? '!' : ''}${b.primary ? '*' : ''}`).join('|'),
       $('coop-code')?.value, $('coop-status')?.textContent, $('coop-voice')?.textContent,
     ].join('#');
     if (signature !== this.signature || time - this.lastDraw > 1000) {

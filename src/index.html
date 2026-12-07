@@ -1097,6 +1097,75 @@
         0%, 100% { opacity: 0; }
         28%, 76% { opacity: 1; }
       }
+
+      /* Fontes do menu: VT323 (letreiro de fita VHS / terminal velho) nos
+         títulos e botões, Special Elite (máquina de escrever, como um
+         relatório achado no Nível 0) nos textos. Arquivos em assets/fonts. */
+      @font-face {
+        font-family: "VT323";
+        src: url("assets/fonts/vt323.woff2") format("woff2");
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Special Elite";
+        src: url("assets/fonts/special-elite.woff2") format("woff2");
+        font-display: swap;
+      }
+      #start-screen,
+      #start-screen button,
+      #start-screen input {
+        font-family: "Special Elite", "Courier New", monospace;
+      }
+      #start-screen .start-card h1 {
+        font-family: "VT323", "Courier New", monospace;
+        font-style: normal;
+        font-size: clamp(2.2rem, 6.2vw, 3.7rem);
+        letter-spacing: 0.12em;
+        line-height: 1;
+      }
+      #start-screen .start-card > p:first-of-type,
+      #start-screen .dream-whisper {
+        font-family: "Special Elite", "Courier New", monospace;
+        font-style: normal;
+      }
+      #start-screen .menu-label,
+      #start-screen #map-select,
+      #start-screen .mode-title,
+      #start-screen .role-title,
+      #start-screen .mode-save,
+      #start-screen #start-game,
+      #start-screen #continue-game,
+      #start-screen #map-select button,
+      #start-screen #coop-host,
+      #start-screen #coop-connect,
+      #start-screen #coop-enter,
+      #start-screen #coop-study,
+      #start-screen #coop-status,
+      #start-screen #coop-voice,
+      #start-screen #coop-code,
+      #start-screen .menu-back,
+      #start-screen .vhs-osd {
+        font-family: "VT323", "Courier New", monospace;
+        font-weight: 400;
+      }
+      #start-screen .mode-title { font-size: 1.25rem; }
+      #start-screen .role-title { font-size: 1.15rem; }
+      #start-screen .mode-save { font-size: 0.9rem; }
+      #start-screen .menu-label,
+      #start-screen #map-select { font-size: 1.05rem; }
+      #start-screen .menu-back { font-size: 0.95rem; }
+      #start-screen .vhs-osd { font-size: 1.3rem; }
+      #start-screen #coop-status,
+      #start-screen #coop-voice { font-size: 0.95rem; }
+      #start-screen #coop-code { font-size: 1.3rem; }
+      #start-screen #start-game,
+      #start-screen #continue-game { font-size: 1.3rem; }
+      #start-screen #map-select button { font-size: 1.15rem; }
+      #start-screen #map-select button small { font-size: 0.8em; }
+      #start-screen #coop-host,
+      #start-screen #coop-connect,
+      #start-screen #coop-enter,
+      #start-screen #coop-study { font-size: 1.05rem; }
     </style>
     <script src="js/debug-overlay.js"></script>
     <script src="js/sfx.js?v=20261203-sanity1"></script>
@@ -1119,7 +1188,7 @@
     <script src="js/components/wrist-hud.js?v=20261207-swim1"></script>
     <script src="js/components/qps-map.js?v=20261203-keys1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=20261204-night1"></script>
+    <script src="js/components/vr-start-menu.js?v=20261207-passos1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261202-duo1"></script>
     <script src="js/components/lobby/lobby-computer.js?v=20261207-arquivos1"></script>
