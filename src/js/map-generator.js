@@ -207,6 +207,10 @@ export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
       maze[hallZ][x] = '.';
     }
     turn.forEach(([x, cz]) => { if (x < size - 1 && cz < size - 1) maze[cz][x] = '.'; });
+    // A ponta esquerda não tem parede: o corredor continua (só visual) para fora
+    // do mapa e some no escuro (operator-corridor.js). 'F' bloqueia a passagem.
+    maze[wallZ][0] = 'F';
+    maze[hallZ][0] = 'F';
   } else {
     for (let z = room.minZ; z <= room.maxZ; z += 1) {
       for (let x = room.minX; x <= room.maxX; x += 1) maze[z][x] = '.';

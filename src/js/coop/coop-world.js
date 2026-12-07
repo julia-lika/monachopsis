@@ -22,11 +22,12 @@ export const COOP = {
   // Fases do labirinto (depois da última vem a sala do operador).
   phases: 5,
   // Primeira jogada da IA depois que o explorador entra na fase.
-  firstMoveMs: 15000,
-  // Intervalo entre jogadas: começa folgado e aperta a cada fase.
-  moveMinGapMs: 22000,
-  moveGapStepMs: 2500,
-  moveGapSpreadMs: 7000,
+  firstMoveMs: 8000,
+  // Intervalo entre jogadas: aperta a cada fase (IA invasiva: o operador
+  // precisa varrer com frequência).
+  moveMinGapMs: 13000,
+  moveGapStepMs: 1500,
+  moveGapSpreadMs: 5000,
   // Jaula: some sozinha depois deste tempo (o explorador do duo não tem Salto de Fase).
   cageLifeMs: 14000,
   // Tempo esperado por fase (s): base + por fase. Passar muito disso faz a IA aliviar.
@@ -37,13 +38,13 @@ export const COOP = {
   // Aviso antes de um cerco (jaula em volta do explorador).
   cageWarnMs: 7000,
   // A cada quantas jogadas a IA tenta um cerco.
-  cageEvery: 3,
+  cageEvery: 2,
   // Paredes da IA se desfazem sozinhas depois de um tempo (o andar não trava).
   wallLifeMs: 45000,
   // Onde a IA corta o caminho: entre estes passos à frente do explorador.
   cutMinSteps: 3,
   cutMaxSteps: 9,
-  scanCooldownMs: 20000,
+  scanCooldownMs: 14000,
   // IA adaptativa: quanto a dupla está indo bem (0 = começo, até skillMax).
   // Sobe quando a dupla passa rápido de fase com sanidade alta e desce quando
   // sofre. Com mais habilidade: jogadas mais frequentes, aviso mais curto para
@@ -52,7 +53,7 @@ export const COOP = {
   skillMax: 1.5,
   skillUp: 0.35,
   skillDown: 0.3,
-  counterAfterScanMs: 5000,
+  counterAfterScanMs: 3500,
   // Quanto tempo o explorador precisa ficar fora da jaula para ela sumir.
   escapeReleaseMs: 1500,
   // Na hora de descer, o explorador precisa estar perto da porta.
@@ -212,7 +213,7 @@ export function createCoopWorld({
 
   function gap() {
     const phase = Math.max(1, world.floor);
-    const min = Math.max(9000, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
+    const min = Math.max(7000, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
     return (min + random() * COOP.moveGapSpreadMs) * (1 - 0.3 * Math.min(1, pressure()));
   }
 

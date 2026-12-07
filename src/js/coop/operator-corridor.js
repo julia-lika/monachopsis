@@ -20,6 +20,7 @@
 // corredor acendem). Ele borrifa o repelente de sorrisos (repellent-spray.js),
 // os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
+import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
@@ -68,11 +69,29 @@ const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
 // Cortinas de escuridão de través no corredor (em células ao longo de X): da
 // porta para a direita e da janela para a esquerda, cada vez mais escuras; as
 // das pontas são pretas (o corredor some no escuro dos dois lados).
+// Com a luz acesa as cortinas perto da porta quase somem, mas as do fundo
+// continuam escuras: o preto chega aos poucos e a ponta nunca parece uma parede.
+const fade = (cells, offFrom, offStep, offMax) => cells.map((cell, index) => {
+  const off = Math.min(offMax, offFrom + index * offStep);
+  return { cell, off, on: off * (0.12 + 0.88 * (index / (cells.length - 1)) ** 1.3) };
+});
+// Do lado esquerdo o corredor continua para fora do mapa (CORRIDOR_EXTENSION
+// células a mais, só visual): o fundo fica bem longe, no escuro.
+const CORRIDOR_EXTENSION = 15;
+// Créditos quando os dois se encontram (um quadro a cada ENDING_LINE_S).
+const ENDING_LINE_S = 3.6;
+const ENDING_LINES = [
+  ['VOCÊS SE ENCONTRARAM', ''],
+  ['Cinco andares. Uma voz no escuro.', 'O operador guiou, o explorador chegou.'],
+  ['NINGUÉM FICOU PARA TRÁS', 'O sinal está limpo. Por enquanto.'],
+  ['MONACHOPSIS', 'obrigado por jogar'],
+];
 const CURTAINS = [
-  ...[8.4, 9.8, 11.2, 12.6, 14, 15.4, 16.6].map((cell, index) => ({ cell, off: 0.24 + index * 0.03, on: 0.05 + index * 0.02 })),
-  { cell: 17.5, off: 1, on: 1 },
-  ...[4.2, 3.2, 2.3, 1.5].map((cell, index) => ({ cell, off: 0.22 + index * 0.08, on: 0.05 + index * 0.05 })),
-  { cell: 0.75, off: 1, on: 1 },
+  // À direita não há cortina preta no fim: o corredor dobra (de onde vem o
+  // partygoer) e a parede do fundo só vai escurecendo.
+  ...fade([8.4, 9.6, 10.8, 12, 13.2, 14.4, 15.5, 16.5, 17.3], 0.16, 0.035, 0.45),
+  ...fade([4.2, 3, 1.8, 0.6, -0.6, -1.8, -3, -4.2, -5.4, -6.6, -7.8, -9, -10.2, -11.4, -12.6], 0.12, 0.02, 0.3),
+  { cell: -13.9, off: 1, on: 1 },
 ];
 
 // Caixa de um nó (só as malhas visíveis), no espaço local de `space`.
@@ -814,6 +833,33 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   // Põe tudo no lugar a partir do corredor do mapa atual.
+  // Corredor comprido: do lado esquerdo ele segue para fora do mapa (a célula 0
+  // é 'F' no map-generator: bloqueia, mas não tem parede desenhada). Aqui só se
+  // desenham as duas paredes e o fundo, com o mesmo material do mapa; o chão e
+  // o teto já cobrem essa área.
+  buildExtension(corridor, world) {
+    const map = document.getElementById('quantum-map')?.components['quantum-map'];
+    if (!map?.materials || map.el.getObject3D('corridor-ext-walls')) return;
+    const n = CORRIDOR_EXTENSION;
+    const rows = corridor.hallZ - corridor.wallZ + 3;
+    const maze = Array.from({ length: rows }, (_, z) => Array.from({ length: n }, (__, x) => (
+      z === 0 || z === rows - 1 || x === 0 ? '#' : '.'
+    )));
+    const size = world.cellSize;
+    const height = window.quantumPhysics?.WALL_HEIGHT ?? 2.8;
+    const { walls, baseboards } = buildWallGeometry(maze, { origin: 0, cellSize: size, height, tile: map.theme?.wallTile ?? 1 });
+    const dx = world.origin - n * size;
+    const dz = world.origin + (corridor.wallZ - 1) * size;
+    [walls, baseboards].forEach((buffers) => {
+      for (let i = 0; i < buffers.positions.length; i += 3) {
+        buffers.positions[i] += dx;
+        buffers.positions[i + 2] += dz;
+      }
+    });
+    map.addStaticMesh('corridor-ext-walls', walls, map.materials.wall);
+    map.addStaticMesh('corridor-ext-baseboards', baseboards, map.materials.baseboard);
+  },
+
   place(corridor) {
     const world = window.quantumWorld;
     const lobby = window.quantumPlayer?.floor === 0;
@@ -837,7 +883,7 @@ AFRAME.registerComponent('operator-corridor', {
     this.buildFacade();
 
     // Escuridão.
-    const hallFrom = at(corridor.fromX - 0.5);
+    const hallFrom = at(0.5 - CORRIDOR_EXTENSION);
     const hallTo = at(corridor.toX + 0.5);
     this.veils.forEach((plane) => {
       plane.setAttribute('width', hallTo - hallFrom);
@@ -853,7 +899,9 @@ AFRAME.registerComponent('operator-corridor', {
     });
 
     const laneZ = (z0 + hallEnd) / 2 + 0.05;
-    this.finaleGeo = { doorX, hallZ: at(corridor.hallZ), farX: at(corridor.fromX), wallZ: corridor.wallZ, doorCell: Math.round(corridor.doorCell) };
+    this.buildExtension(corridor, world);
+    // Os partygoers fogem para o fundo escuro do corredor e somem lá.
+    this.finaleGeo = { doorX, hallZ: at(corridor.hallZ), farX: at(-7), wallZ: corridor.wallZ, doorCell: Math.round(corridor.doorCell) };
     this.lamps.forEach((lamp, index) => {
       lamp.setAttribute('width', 0.9);
       lamp.setAttribute('height', 0.5);
@@ -1317,6 +1365,94 @@ AFRAME.registerComponent('operator-corridor', {
       });
       if (!left) this.crowdState = 'gone';
     }
+    if (this.crowdState !== 'blocking') this.checkMeeting(now);
+  },
+
+  // Os dois agentes frente a frente (a menos de 1,6 m): créditos finais.
+  checkMeeting(now) {
+    if (this.ending) {
+      this.updateEnding(now);
+      return;
+    }
+    const partner = [...document.querySelectorAll('[hazmat-avatar]')].find((el) => el.object3D.visible);
+    const head = document.getElementById('head');
+    if (!partner || !head) return;
+    partner.object3D.getWorldPosition(this.world);
+    head.object3D.getWorldPosition(this.toTarget);
+    if (Math.hypot(this.world.x - this.toTarget.x, this.world.z - this.toTarget.z) > 1.6) return;
+    this.startEnding(now);
+  },
+
+  startEnding(now) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const texture = new THREE.CanvasTexture(canvas);
+    if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.2, 0.6),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false }),
+    );
+    mesh.renderOrder = 999;
+    mesh.position.set(0, 0, -0.85);
+    document.getElementById('head')?.object3D.add(mesh);
+    this.ending = { start: now, canvas, texture, mesh, drawn: -1 };
+    this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#ffffff', duration: 1400, peak: 0.6 });
+  },
+
+  updateEnding(now) {
+    const ending = this.ending;
+    if (ending.done) return;
+    const t = (now - ending.start) / 1000;
+    const total = ENDING_LINES.length * ENDING_LINE_S;
+    if (t > total + 1.5) {
+      ending.mesh.parent?.remove(ending.mesh);
+      ending.mesh.geometry.dispose();
+      ending.mesh.material.dispose();
+      ending.texture.dispose();
+      ending.done = true;
+      return;
+    }
+    // Redesenha a ~20 quadros por segundo (só o fade muda).
+    const frame = Math.floor(t * 20);
+    if (frame === ending.drawn) return;
+    ending.drawn = frame;
+    const index = Math.min(ENDING_LINES.length - 1, Math.floor(t / ENDING_LINE_S));
+    const local = t - index * ENDING_LINE_S;
+    const last = index === ENDING_LINES.length - 1;
+    let alpha = Math.min(1, local / 0.8);
+    if (!last) alpha = Math.min(alpha, (ENDING_LINE_S - local) / 0.6);
+    else alpha = Math.min(alpha, (total + 1.5 - t) / 1.5);
+    alpha = Math.max(0, alpha);
+    const back = Math.max(0, Math.min(1, t / 0.8, (total + 1.5 - t) / 1.5));
+    const ctx = ending.canvas.getContext('2d');
+    ctx.clearRect(0, 0, 1024, 512);
+    // Fundo escuro em elipse, sumindo antes das bordas do quadro.
+    ctx.save();
+    ctx.translate(512, 256);
+    ctx.scale(2, 1);
+    const grad = ctx.createRadialGradient(0, 0, 20, 0, 0, 250);
+    grad.addColorStop(0, `rgba(4, 4, 3, ${0.88 * back})`);
+    grad.addColorStop(0.6, `rgba(4, 4, 3, ${0.6 * back})`);
+    grad.addColorStop(1, 'rgba(4, 4, 3, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-256, -256, 512, 512);
+    ctx.restore();
+    const [title, sub] = ENDING_LINES[index];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(255, 230, 155, 0.6)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = `rgba(255, 230, 155, ${alpha})`;
+    ctx.font = 'bold 64px Georgia, "Times New Roman", serif';
+    ctx.fillText(title, 512, sub ? 220 : 256);
+    if (sub) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(216, 188, 117, ${alpha})`;
+      ctx.font = 'italic 34px Georgia, "Times New Roman", serif';
+      ctx.fillText(sub, 512, 300);
+    }
+    ending.texture.needsUpdate = true;
   },
 
   updateHands() {
