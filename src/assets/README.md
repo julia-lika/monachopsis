@@ -114,16 +114,15 @@ Created by Cenji.
 
 ## Water monster (Poolrooms)
 
-`models/water-monster.glb` is the polished monster model provided by the
-project owner (monstro_polido.glb: a textured bust with painted eyes,
-originally 90 MB with 2.7M triangles and a 4096 PNG texture). It was reduced
-for the Quest with meshoptimizer's attribute-aware simplifier
-(`simplifyWithAttributes` with the `Permissive` flag, so it can collapse
-across the many UV seams without breaking the shape): 60k triangles, smooth
-normals baked from welded positions, a 2048 JPEG texture, plus a small
-emissive mask with a small glow at the center of each eye (triangles within
-4.5 cm of the eye center, fading out) so they glow in the dark. Positions are quantized
-with gltf-transform (1.8 MB).
+`models/water-monster.glb` is the monster model provided by the project owner
+(monstro_olhos_brilhantes_1.glb: a textured bust with its own emissive map for
+the glowing eyes, originally 70 MB with 2.7M triangles and two 4096 PNG
+textures). It was reduced for the Quest with meshoptimizer's attribute-aware
+simplifier (`simplifyWithAttributes` with the `Permissive` flag, so it can
+collapse across the many UV seams without breaking the shape): 60k triangles,
+smooth normals baked from welded positions, a 2048 JPEG color texture and the
+original eye glow as a 2048 PNG. Positions are quantized with gltf-transform
+(1.8 MB).
 
 ## Operator corridor door and buttons (duo)
 
