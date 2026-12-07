@@ -119,11 +119,11 @@ AFRAME.registerComponent('entity-tv', {
   buildPoolScene() {
     if (this.pool) return;
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color('#0f2a2e');
+    const fogColor = new THREE.Color('#081a1d');
     scene.background = fogColor.clone();
-    scene.fog = new THREE.FogExp2(fogColor.clone(), 0.03);
-    const ambient = new THREE.AmbientLight('#bfe3ea', 0.55);
-    const hemisphere = new THREE.HemisphereLight('#e4f6ff', '#0f3634', 0.5);
+    scene.fog = new THREE.FogExp2(fogColor.clone(), 0.04);
+    const ambient = new THREE.AmbientLight('#bfe3ea', 0.3);
+    const hemisphere = new THREE.HemisphereLight('#e4f6ff', '#0f3634', 0.25);
     scene.add(ambient, hemisphere);
 
     const HALL = { x: 7, near: 2, far: -34, height: 8.4 };
@@ -169,13 +169,16 @@ AFRAME.registerComponent('entity-tv', {
     add(tile(POOL.x * 2, poolLength, '#5f9aa2'), POOL.x * 2, poolLength, [0, -POOL.depth, poolMid], [-Math.PI / 2, 0, 0]);
 
     // Luminárias frias no teto, em duas fileiras, e poucas luzes de verdade.
-    const panelMaterial = new THREE.MeshBasicMaterial({ color: '#eef9ff' });
-    this.disposables.push(panelMaterial);
+    // Cada fileira de luminárias tem o próprio material, para piscar sozinha.
+    const panelMaterials = [];
     for (let z = -2; z > HALL.far; z -= 6) {
+      const panelMaterial = new THREE.MeshBasicMaterial({ color: '#c9dde4' });
+      this.disposables.push(panelMaterial);
+      panelMaterials.push(panelMaterial);
       [-3.4, 3.4].forEach((x) => add(panelMaterial, 2.4, 1.3, [x, HALL.height - 0.02, z], [Math.PI / 2, 0, 0]));
     }
     const lights = [-4, -14, -24].map((z) => {
-      const light = new THREE.PointLight('#e6f6ff', 2.2, 26, 1.2);
+      const light = new THREE.PointLight('#e6f6ff', 1.3, 22, 1.4);
       light.position.set(0, HALL.height - 0.6, z);
       scene.add(light);
       return light;
@@ -199,7 +202,7 @@ AFRAME.registerComponent('entity-tv', {
 
     this.pool = {
       scene, camera, water, waterBase: Float32Array.from(waterGeometry.attributes.position.array),
-      ambient, hemisphere, lights, fogColor, monster: null, eyes: [], nextStrike: 0, strikes: [],
+      ambient, hemisphere, lights, panelMaterials, fogColor, flicker: lights.map(() => ({ until: 0, next: 0 })), monster: null, eyes: [], nextStrike: 0, strikes: [],
     };
 
     const src = document.getElementById('water-monster-model')?.getAttribute('src') || 'assets/models/water-monster.glb';
@@ -281,8 +284,22 @@ AFRAME.registerComponent('entity-tv', {
       pool.nextStrike = time + 4500 + Math.random() * 6000;
     }
     const lit = pool.strikes.some(([a, b]) => time >= a && time <= b);
-    pool.ambient.intensity = lit ? 2.4 : 0.55;
-    pool.hemisphere.intensity = lit ? 1.6 : 0.5;
+    pool.ambient.intensity = lit ? 2.2 : 0.3;
+    pool.hemisphere.intensity = lit ? 1.4 : 0.25;
+    // Luzes piscando: cada uma, de vez em quando, falha por um instante
+    // (às vezes em rajada); a do meio é a mais defeituosa.
+    pool.lights.forEach((light, index) => {
+      const state = pool.flicker[index];
+      if (time > state.next) {
+        state.until = time + 60 + Math.random() * (index === 1 ? 420 : 180);
+        state.next = time + (index === 1 ? 300 : 900) + Math.random() * (index === 1 ? 1400 : 3500);
+      }
+      const off = time < state.until && Math.sin(time * 0.09 + index) > -0.3;
+      const level = off ? 0.08 : 0.85 + Math.sin(time * 0.031 + index * 2) * 0.15;
+      light.intensity = 1.3 * level;
+      const panels = pool.panelMaterials.filter((_, row) => Math.min(2, Math.floor(row / 2)) === index);
+      panels.forEach((material) => material.color.setRGB(0.79 * level, 0.87 * level, 0.89 * level));
+    });
     pool.scene.fog.color.copy(pool.fogColor);
     if (lit) pool.scene.fog.color.lerp(new THREE.Color('#bfe3ea'), 0.5);
     pool.scene.background.copy(pool.scene.fog.color);
