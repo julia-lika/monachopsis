@@ -102,7 +102,7 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
     ctx.setLineDash([]);
   });
 
-  // Itens do andar: Água de Amêndoa em azul (como no QPS do explorador) e o
+  // Itens do andar: Água de Amêndoa em ciano e o
   // REPELENTE DE SORRISOS em laranja, maior e pulsando.
   items.forEach((item) => {
     const cx = px(item.x);
@@ -119,10 +119,19 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
       ctx.arc(cx, cz, cell * 0.34, 0, Math.PI * 2);
       ctx.fill();
     } else if (item.type === 'almond-water') {
-      ctx.fillStyle = 'rgb(70, 130, 255)';
+      // Ciano forte, com contorno e um halo pulsando: tem que aparecer no telão.
+      const pulse = 0.5 + 0.5 * Math.sin(now / 300 + cx);
+      ctx.strokeStyle = `rgba(63, 232, 255, ${0.25 + 0.45 * pulse})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cz, cell * 0.28, 0, Math.PI * 2);
+      ctx.arc(cx, cz, cell * (0.42 + 0.14 * pulse), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#3fe8ff';
+      ctx.strokeStyle = '#03181c';
+      ctx.beginPath();
+      ctx.arc(cx, cz, cell * 0.34, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
   });
 

@@ -4,7 +4,7 @@
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
 import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261207-livre2';
-import { drawOperatorMap } from './operator-map.js?v=20261207-limbo2';
+import { drawOperatorMap } from './operator-map.js?v=20261207-itens1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261207-ia2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
@@ -640,6 +640,19 @@ AFRAME.registerComponent('operator-lobby', {
     y += 32;
     ctx.fillStyle = '#5ff2ff';
     ctx.fillText(`Saída em ${door ? regionOf(state, door) : '--'}`, x, y);
+    y += 32;
+    // Itens deste andar (mandados pelo explorador), com a região de cada um.
+    if (state.kind === 'phase') {
+      const items = host.items || [];
+      const water = items.filter((item) => item.type === 'almond-water');
+      const spray = items.find((item) => item.type === 'repellent');
+      ctx.fillStyle = '#3fe8ff';
+      ctx.fillText(water.length ? `Água em ${water.map((item) => regionOf(state, item)).join(', ')}` : 'Água: nenhuma neste andar', x, y);
+      y += 32;
+      ctx.fillStyle = '#ff9628';
+      const phases = state.phases ?? COOP.phases;
+      ctx.fillText(spray ? `Repelente em ${regionOf(state, spray)}` : (host.repellent ? 'Repelente: já está com ele' : `Repelente: só na fase ${phases}`), x, y);
+    }
     y += 46;
 
     // Avisos: o que o explorador não vê.
@@ -869,7 +882,7 @@ function limboDetail(limbo) {
 const LEGEND = [
   ['arrow', '#39ff88', 'Explorador'],
   ['ring', '#44ffcc', 'Saída'],
-  ['dot', 'rgb(70, 130, 255)', 'Água de amêndoa'],
+  ['dot', '#3fe8ff', 'Água de amêndoa'],
   ['dot', '#ff9628', 'Repelente'],
   ['dot', '#ff3c50', 'Entidade'],
   ['dash', '#c45cff', 'Parede vai fechar'],
