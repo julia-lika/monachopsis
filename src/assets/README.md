@@ -121,8 +121,8 @@ for the Quest with meshoptimizer's attribute-aware simplifier
 (`simplifyWithAttributes` with the `Permissive` flag, so it can collapse
 across the many UV seams without breaking the shape): 60k triangles, smooth
 normals baked from welded positions, a 2048 JPEG texture, plus a small
-emissive mask with only the painted eyes (made from the triangles around the
-eyes, bright texels only) so they glow in the dark. Positions are quantized
+emissive mask with a small glow at the center of each eye (triangles within
+4.5 cm of the eye center, fading out) so they glow in the dark. Positions are quantized
 with gltf-transform (1.8 MB).
 
 ## Operator corridor door and buttons (duo)
