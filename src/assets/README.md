@@ -162,8 +162,9 @@ Provided by the project owner (original file names kept as reference):
   Plays during the single-player ending.
 - `audio/operator-ambience.mp3` also loops in the single-player lobby and on floors 1 to 5.
 - `audio/poolrooms-ambience.mp3`: "indoor swimming pool ambience" (alex_jauk,
-  221717), re-encoded to 128 kbps mono. Loops on the Poolrooms floors in place
-  of the Backrooms ambience and music.
+  221717), re-encoded to 128 kbps mono. Loops while the player swims in the deep water
+  of the Poolrooms (fades in and out); those floors don't play the Backrooms
+  ambience.
 - `audio/solo-floors-6-10.mp3`: "voltage element" (moodmode, 217820). Loops on
   floors 6 to 10 of the single-player campaign.
 - `audio/door-opening.mp3`: "door opening" (dragon-studio, 454242). Plays when

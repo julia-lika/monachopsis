@@ -1429,13 +1429,9 @@ function updateMonsterNear() {
 window.setInterval(updateMonsterNear, 150);
 function syncMusic() {
   const floor = game.current.floor;
-  // Andares das Poolrooms: ambiente de piscina coberta no lugar das músicas das Backrooms.
+  // Andares das Poolrooms: sem as músicas das Backrooms (o som da piscina
+  // toca enquanto o jogador nada, ver syncPoolSound).
   const pool = soloCampaign() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
-  if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0.55);
-  if (poolAmbience) {
-    if (pool && poolAmbience.paused) poolAmbience.play().catch(() => {});
-    else if (!pool && !poolAmbience.paused) poolAmbience.pause();
-  }
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
   // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
   const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
@@ -1456,3 +1452,19 @@ function syncMusic() {
   else if (!on && !lateFloorsMusic.paused) lateFloorsMusic.pause();
 }
 window.setInterval(syncMusic, 500);
+
+// Som de piscina coberta: só enquanto o jogador nada na água funda das
+// Poolrooms (swim-controller.js); entra e sai num fade curto.
+const POOL_SOUND_VOLUME = 0.55;
+function syncPoolSound() {
+  const swimming = soloCampaign() && isActive() && currentTheme() === 'poolrooms' && Boolean(window.quantumPlayer?.swimming);
+  if (swimming && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
+  if (!poolAmbience) return;
+  const target = swimming ? POOL_SOUND_VOLUME : 0;
+  const step = POOL_SOUND_VOLUME / 8;
+  const volume = poolAmbience.volume + Math.max(-step, Math.min(step, target - poolAmbience.volume));
+  poolAmbience.volume = Math.max(0, Math.min(1, volume));
+  if (poolAmbience.volume > 0 && poolAmbience.paused) poolAmbience.play().catch(() => {});
+  else if (poolAmbience.volume === 0 && !poolAmbience.paused) poolAmbience.pause();
+}
+window.setInterval(syncPoolSound, 100);
