@@ -268,9 +268,7 @@
       }
 
       #continue-game:hover,
-      #continue-game:focus-visible,
-      #coop-open:hover,
-      #coop-open:focus-visible {
+      #continue-game:focus-visible {
         outline: none;
         border-color: rgba(230, 215, 255, 0.7);
         background: rgba(200, 180, 255, 0.12);
@@ -321,19 +319,6 @@
         background: rgba(160, 216, 226, 0.13);
         color: #cdf2f6;
         box-shadow: 0 0 16px rgba(160, 216, 226, 0.25);
-      }
-
-      #coop-open {
-        display: block;
-        margin: 0 auto 12px;
-        padding: 8px 22px;
-        border: 1px dashed rgba(220, 200, 245, 0.32);
-        background: transparent;
-        color: var(--dream-soft);
-        cursor: pointer;
-        font: inherit;
-        font-size: 0.7rem;
-        letter-spacing: 0.14em;
       }
 
       #coop-panel {
@@ -446,6 +431,116 @@
         letter-spacing: 0.12em;
       }
 
+      /* Menu em passos: modo (um jogador ou cooperativo) → mapa ou papel. */
+      .menu-step[hidden] { display: none; }
+
+      .menu-label {
+        margin: 14px 0 10px;
+        font-size: 0.62rem;
+        letter-spacing: 0.16em;
+        color: var(--dream-soft);
+      }
+
+      .mode-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      #start-screen .mode-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 18px 14px;
+        border: 1px solid var(--dream-line);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--dream-ink);
+        cursor: pointer;
+        font: inherit;
+        text-align: left;
+      }
+
+      #start-screen .mode-card:hover,
+      #start-screen .mode-card:focus-visible {
+        outline: none;
+        border-color: rgba(230, 215, 255, 0.7);
+        background: rgba(200, 180, 255, 0.12);
+        box-shadow: 0 0 22px rgba(180, 150, 240, 0.35);
+        transform: translateY(-2px);
+      }
+
+      .mode-title {
+        font-size: 0.82rem;
+        font-weight: bold;
+        letter-spacing: 0.2em;
+      }
+
+      .mode-desc,
+      .role-desc,
+      .role-hint {
+        font-size: 0.6rem;
+        line-height: 1.7;
+        letter-spacing: 0.06em;
+        color: var(--dream-soft);
+      }
+
+      .mode-save {
+        font-size: 0.58rem;
+        letter-spacing: 0.12em;
+        color: var(--dream-sky);
+      }
+
+      .mode-save[hidden] { display: none; }
+
+      .role-card {
+        margin: 0 0 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--dream-line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .role-title {
+        font-size: 0.78rem;
+        font-weight: bold;
+        letter-spacing: 0.18em;
+        color: var(--dream-ink);
+      }
+
+      .role-title small {
+        margin-left: 8px;
+        font-size: 0.75em;
+        font-weight: normal;
+        opacity: 0.7;
+      }
+
+      .role-desc { margin: 6px 0 4px; }
+      .role-hint { margin: 6px 0 0; opacity: 0.8; }
+
+      #start-screen .menu-back {
+        display: block;
+        margin: 10px auto 0;
+        padding: 6px 18px;
+        border: none;
+        background: transparent;
+        color: var(--dream-faint);
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.62rem;
+        letter-spacing: 0.16em;
+      }
+
+      #start-screen .menu-back:hover,
+      #start-screen .menu-back:focus-visible {
+        outline: none;
+        color: var(--dream-ink);
+      }
+
+      @media (max-width: 520px) {
+        .mode-options { grid-template-columns: 1fr; }
+      }
+
       @media (max-width: 720px) {
         .dream-door { display: none; }
         .start-card { max-height: calc(100vh - 64px); margin-bottom: 28px; }
@@ -494,8 +589,8 @@
       .map-backdrop.backrooms { background-image: url("assets/menu/backrooms.jpg"); }
       .map-backdrop.poolrooms { background-image: url("assets/menu/poolrooms.jpg"); }
 
-      #start-screen[data-map="backrooms"] .map-backdrop.backrooms,
-      #start-screen[data-map="poolrooms"] .map-backdrop.poolrooms {
+      #start-screen[data-step="solo"][data-map="backrooms"] .map-backdrop.backrooms,
+      #start-screen[data-step="solo"][data-map="poolrooms"] .map-backdrop.poolrooms {
         opacity: 1;
       }
 
@@ -505,18 +600,18 @@
         transition: opacity 1.2s ease;
       }
 
-      #start-screen[data-map] .dream-sun,
-      #start-screen[data-map] .dream-door,
-      #start-screen[data-map] .dream-floor {
+      #start-screen[data-step="solo"][data-map] .dream-sun,
+      #start-screen[data-step="solo"][data-map] .dream-door,
+      #start-screen[data-step="solo"][data-map] .dream-floor {
         animation: none;
         opacity: 0;
       }
 
-      #start-screen[data-map] .dream-fog {
+      #start-screen[data-step="solo"][data-map] .dream-fog {
         opacity: 0.45;
       }
 
-      #start-screen[data-map="backrooms"] {
+      #start-screen[data-step="solo"][data-map="backrooms"] {
         --dream-ink: #f4e9c6;
         --dream-soft: #d6c591;
         --dream-faint: #a08f5e;
@@ -528,7 +623,7 @@
         background: #15110a;
       }
 
-      #start-screen[data-map="poolrooms"] {
+      #start-screen[data-step="solo"][data-map="poolrooms"] {
         --dream-ink: #e8fbff;
         --dream-soft: #acd8de;
         --dream-faint: #72a0a6;
@@ -921,6 +1016,7 @@
     <script type="module" src="js/map-generator.js?v=20261207-cctv1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
+    <script type="module" src="js/start-menu.js?v=20261207-menu1"></script>
     <script type="module" src="js/phase-zero.js?v=20261207-menu2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=20261203-hud1"></script>
@@ -956,7 +1052,7 @@
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
   </head>
   <body>
-    <section id="start-screen" data-map="backrooms">
+    <section id="start-screen" data-map="backrooms" data-step="mode">
       <div class="map-backdrop backrooms" aria-hidden="true"></div>
       <div class="map-backdrop poolrooms" aria-hidden="true"></div>
       <div class="dream-layer dream-sun" aria-hidden="true"></div>
@@ -975,28 +1071,53 @@
         <div class="start-mark">⬡</div>
         <h1>MONACHOPSIS</h1>
         <p>UM EXPERIMENTO DE INCERTEZA ESPACIAL</p>
-        <div id="map-select" role="group" aria-label="Mapa do modo solo">
-          MAPA DO MODO SOLO
-          <div class="map-options">
-            <button type="button" data-map="backrooms" aria-pressed="true">BACKROOMS<small>NÍVEL 0</small></button>
-            <button type="button" data-map="poolrooms" aria-pressed="false">POOLROOMS<small>NÍVEL 0</small></button>
+        <div id="menu-mode" class="menu-step">
+          <div class="menu-label">COMO VOCÊ QUER JOGAR?</div>
+          <div class="mode-options">
+            <button id="mode-solo" type="button" class="mode-card">
+              <span class="mode-title">UM JOGADOR</span>
+              <span class="mode-desc">Atravesse sozinho os andares de um labirinto que muda a cada medição quântica. Depois você escolhe o mapa.</span>
+              <span id="mode-solo-save" class="mode-save" hidden></span>
+            </button>
+            <button id="coop-open" type="button" class="mode-card">
+              <span class="mode-title">COOPERATIVO</span>
+              <span class="mode-desc">Dois jogadores: um atravessa o labirinto e o outro o guia pela voz, de uma sala segura.</span>
+            </button>
           </div>
         </div>
-        <button id="start-game" type="button">ENTRAR NO LOBBY</button>
-        <button id="continue-game" type="button" hidden>CONTINUAR</button>
-        <button id="coop-open" type="button">MODO COOPERATIVO (2 JOGADORES)</button>
+        <div id="menu-solo" class="menu-step" hidden>
+          <div id="map-select" role="group" aria-label="Mapa do modo solo">
+            ESCOLHA O MAPA
+            <div class="map-options">
+              <button type="button" data-map="backrooms" aria-pressed="true">BACKROOMS<small>NÍVEL 0</small></button>
+              <button type="button" data-map="poolrooms" aria-pressed="false">POOLROOMS<small>NÍVEL 0</small></button>
+            </div>
+          </div>
+          <button id="start-game" type="button">ENTRAR NO LOBBY</button>
+          <button id="continue-game" type="button" hidden>CONTINUAR</button>
+          <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
+        </div>
         <div id="coop-panel" hidden>
-          OPERADOR (DESKTOP OU VR): fica na sala dele, no lobby. O telão mostra o labirinto inteiro do explorador e cada jogada da IA, que aprende sozinha (aprendizado por reforço) a encurralar o explorador com cortes em superposição quântica que colapsam em parede ou passagem. A VARREDURA é um botão no fundo do salão. Guie o explorador pela voz.
-          <button id="coop-host" type="button">SER O OPERADOR (FICA NO LOBBY)</button><br />
-          EXPLORADOR (VR OU DESKTOP): digite o código da sala. Você começa num lobby só seu (pegue o Visor Zeta lá) e precisa atravessar 5 fases até chegar com segurança à sala do operador. Só tem sua sanidade e o microfone. No desktop: WASD, mouse, Z (visor) e V (muta o microfone); use fone para a voz não voltar.
-          <div class="coop-row">
-            <input id="coop-code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD" aria-label="Código da sala" />
-            <button id="coop-connect" type="button">CONECTAR COMO EXPLORADOR</button>
+          <div class="menu-label">COOPERATIVO — ESCOLHA SEU PAPEL</div>
+          <div class="role-card">
+            <div class="role-title">OPERADOR <small>DESKTOP OU VR</small></div>
+            <p class="role-desc">Fica numa sala segura no lobby. No telão vê o labirinto inteiro do explorador e cada jogada da IA que tenta encurralá-lo com paredes em superposição. Abre a sala, passa o código e guia o explorador pela voz.</p>
+            <button id="coop-host" type="button">SER O OPERADOR</button>
+          </div>
+          <div class="role-card">
+            <div class="role-title">EXPLORADOR <small>VR OU DESKTOP</small></div>
+            <p class="role-desc">Digita o código da sala do operador, começa num lobby só seu e atravessa 5 fases até chegar à sala dele, só com a sanidade e o microfone.</p>
+            <div class="coop-row">
+              <input id="coop-code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD" aria-label="Código da sala" />
+              <button id="coop-connect" type="button">CONECTAR COMO EXPLORADOR</button>
+            </div>
+            <p class="role-hint">No desktop: WASD, mouse, Z (visor) e V (muta o microfone). Use fone para a voz não voltar.</p>
           </div>
           <div id="coop-status">A VOZ VAI PELA PRÓPRIA CONEXÃO: PERMITA O MICROFONE</div>
           <button id="coop-enter" type="button" hidden>ENTRAR COMO EXPLORADOR (DESKTOP OU VR)</button>
           <div id="coop-voice">VOZ: DESLIGADA</div>
           <button id="coop-study" type="button" hidden>BAIXAR REGISTRO DO ESTUDO</button>
+          <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
         </div>
       </div>
     </section>
