@@ -95,6 +95,8 @@ AFRAME.registerComponent('water-monster', {
       this.cell = null;
       this.place();
     };
+    this.onPhase = ({ detail }) => { if (detail?.success && this.cell) this.leaving = true; };
+    this.el.sceneEl.addEventListener('phase-shift-resolved', this.onPhase);
     this.el.sceneEl.addEventListener('pool-water-updated', this.onWater);
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
   },
@@ -134,6 +136,7 @@ AFRAME.registerComponent('water-monster', {
   },
 
   remove() {
+    this.el.sceneEl.removeEventListener('phase-shift-resolved', this.onPhase);
     this.el.sceneEl.removeEventListener('pool-water-updated', this.onWater);
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     if (window.quantumPlayer) window.quantumPlayer.waterMonster = null;
@@ -145,11 +148,13 @@ AFRAME.registerComponent('water-monster', {
 
   // Ele é mais largo que um corredor (1,8 m): só nada nas células de água cujo
   // quadrado 3 x 3 em volta é todo livre (parede a pelo menos 2,7 m do centro).
-  // mainPool = a maior dessas piscinas conectadas, onde ele nasce.
+  // pools = as piscinas abertas conectadas com 4+ células (onde ele pode nascer).
   computeRoam() {
     const maze = window.quantumWorld?.maze;
     this.roam = new Set();
     this.mainPool = new Set();
+    this.pools = [];
+    this.poolOf = new Map();
     if (!maze) return;
     const free = (x, z) => maze[z]?.[x] === '.';
     this.water.forEach((k) => {
@@ -175,8 +180,11 @@ AFRAME.registerComponent('water-monster', {
           queue.push(k);
         });
       }
+      pool.forEach((k) => this.poolOf.set(k, pool));
       if (pool.size > this.mainPool.size) this.mainPool = pool;
+      if (pool.size >= 4) this.pools.push(pool);
     });
+    if (!this.pools.length && this.mainPool.size) this.pools.push(this.mainPool);
   },
 
   key(cell) {
@@ -197,25 +205,41 @@ AFRAME.registerComponent('water-monster', {
       if (window.quantumPlayer) window.quantumPlayer.waterMonster = null;
       return;
     }
-    // Nasce na maior piscina aberta; se a água mudar, vai para a mais próxima.
-    const source = this.cell ? this.roam : this.mainPool;
-    const cells = [...source].filter((k) => !this.bridges.has(k)).map((k) => {
-      const [x, z] = k.split(',').map(Number);
-      return { x, z };
-    });
-    const from = this.cell || this.playerCell();
-    const dist = (c) => (c.x - from.x) ** 2 + (c.z - from.z) ** 2;
-    const keep = this.cell && this.roam.has(this.key(this.cell));
-    if (!keep && cells.length) {
-      const sorted = cells.sort((a, b) => dist(a) - dist(b));
-      this.cell = this.cell ? sorted[0] : sorted[sorted.length - 1];
-      const center = window.quantumPhysics.cellToWorld(window.quantumWorld, this.cell.x, this.cell.z);
-      this.el.object3D.position.set(center.x, 0, center.z);
-      this.target = null;
-      this.previous = null;
+    // Andar novo: nasce do lado oposto ao do jogador (que começa em 1,1).
+    // Se a água mudar e a célula dele secar, vai para a piscina aberta mais próxima.
+    if (!this.cell) this.spawnFar([{ x: 1, z: 1 }, this.playerCell()]);
+    else if (!this.roam.has(this.key(this.cell))) {
+      const from = this.cell;
+      const near = [...this.roam].map((k) => k.split(',').map(Number))
+        .sort((a, b) => ((a[0] - from.x) ** 2 + (a[1] - from.z) ** 2) - ((b[0] - from.x) ** 2 + (b[1] - from.z) ** 2))[0];
+      if (near) this.moveTo({ x: near[0], z: near[1] });
     }
     if (this.target && !this.roam.has(this.key(this.target))) this.target = null;
     this.el.object3D.visible = Boolean(this.cell);
+  },
+
+  // Célula de piscina aberta (fora das pontes) mais longe de todos os pontos
+  // de referência (o jogador e, num andar novo, a entrada): o lado oposto do mapa.
+  spawnFar(refs) {
+    let best = null;
+    let bestScore = -1;
+    this.pools.forEach((pool) => pool.forEach((k) => {
+      if (this.bridges.has(k)) return;
+      const [x, z] = k.split(',').map(Number);
+      const score = Math.min(...refs.map((r) => (x - r.x) ** 2 + (z - r.z) ** 2));
+      if (score > bestScore) { bestScore = score; best = { x, z }; }
+    }));
+    if (best) this.moveTo(best);
+  },
+
+  moveTo(cell) {
+    this.cell = cell;
+    const center = window.quantumPhysics.cellToWorld(window.quantumWorld, cell.x, cell.z);
+    this.el.object3D.position.set(center.x, this.el.object3D.position.y, center.z);
+    this.target = null;
+    this.previous = null;
+    this.lostFor = 0;
+    this.engaged = false;
   },
 
   // Caçando: primeiro passo do caminho pela água até a célula de água mais
@@ -297,7 +321,31 @@ AFRAME.registerComponent('water-monster', {
     this.rise += (wantRise - this.rise) * Math.min(1, dt * 1.8);
     // Debaixo de ponte: mergulha (some sob a laje) e volta do outro lado.
     const underBridge = this.bridges.has(this.key(this.cell)) || (this.target && this.bridges.has(this.key(this.target)));
-    this.dive += ((underBridge ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
+    // Perdeu o jogador (por 5 s ele ficou fora do alcance da piscina: num
+    // corredor ou em outra piscina) ou o jogador deu um salto de fase: mergulha
+    // e reaparece do lado oposto do mapa.
+    // Quão perto do jogador a piscina dele chega (células): se o jogador está
+    // longe dela (num corredor ou em outra piscina), ele "perdeu" o jogador.
+    const pool = this.poolOf?.get(this.key(this.cell));
+    let reachGap = 0;
+    if (pool) {
+      reachGap = Infinity;
+      pool.forEach((k) => {
+        const [x, z] = k.split(',').map(Number);
+        reachGap = Math.min(reachGap, Math.hypot(x - player.x, z - player.z));
+      });
+    }
+    this.reachGap = reachGap;
+    // Só conta depois de ele ter chegado perto (menos de 8 m) do jogador.
+    if (playing && gap < 8) this.engaged = true;
+    const outOfReach = playing && this.engaged && reachGap > 2.5;
+    this.lostFor = outOfReach ? (this.lostFor || 0) + dt : 0;
+    if (!this.leaving && this.lostFor > 5) this.leaving = true;
+    this.dive += ((underBridge || this.leaving ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
+    if (this.leaving && this.dive > 0.97) {
+      this.leaving = false;
+      this.spawnFar([player]);
+    }
     const s = this.data.scale;
     const bob = Math.sin(time / 900) * 0.12;
     // Linha d'água no modelo (y de -1 a 1; olhos em ~0,45, ombros em ~-0,3):
