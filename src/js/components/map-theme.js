@@ -18,6 +18,8 @@ AFRAME.registerComponent('map-theme', {
 
     const floor = $('#backrooms-floor');
     floor?.setAttribute('material', theme.floor);
+    // Poolrooms: o chão vem do quantum-map (só fora da água; na água há o fosso).
+    if (floor) floor.object3D.visible = !theme.water;
     $('#backrooms-ceiling')?.setAttribute('backrooms-wall', { texture: theme.ceiling.texture, repeat: theme.ceiling.repeat });
     $('#ambient-light')?.setAttribute('light', { color: theme.ambient.color, intensity: theme.ambient.intensity });
     $('#hemisphere-light')?.setAttribute('light', {

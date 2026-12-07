@@ -36,15 +36,10 @@ const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
 // Missão lida no computador do lobby (a porta do lobby só abre depois disso).
 const MISSION_STORAGE_KEY = 'quantum-backrooms-mission-v1';
-// Mapa escolhido na tela inicial para o próximo jogo novo do modo solo.
-const MAP_STORAGE_KEY = 'quantum-backrooms-map-v1';
-let selectedMap = (() => {
-  try {
-    return normalizeMapId(localStorage.getItem(MAP_STORAGE_KEY));
-  } catch {
-    return normalizeMapId(null);
-  }
-})();
+// Mapa escolhido na tela inicial para o próximo jogo novo do modo solo. O menu
+// sempre abre no Level 0 (Backrooms); as Poolrooms valem só depois de escolhidas
+// (um jogo salvo nelas continua nelas pelo CONTINUAR).
+let selectedMap = normalizeMapId(null);
 const GEAR_LABELS = { qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)', qps: 'QPS (chip)' };
 // Raio de medição contínua do QPS, em células (~4,2 m). Sem QPS, só o que o
 // jogador vê de perto define a porta.
@@ -1013,11 +1008,6 @@ function bindGameEvents() {
   }
   mapButtons.forEach((button) => button.addEventListener('click', () => {
     selectedMap = normalizeMapId(button.dataset.map);
-    try {
-      localStorage.setItem(MAP_STORAGE_KEY, selectedMap);
-    } catch {
-      // Sem storage a escolha vale só nesta sessão.
-    }
     showMapChoice();
   }));
   showMapChoice();

@@ -263,3 +263,29 @@ export function buildPoolCoping(swim, {
   });
   return buffers;
 }
+
+// Fosso das piscinas fundas (Poolrooms): em toda aresta entre água e algo que
+// não é água (chão seco ou parede), um paredão de azulejo que desce da
+// superfície até `depth` metros, virado para dentro da água. O fundo fica a
+// cargo de quem chama (bem escuro, quase não se vê de tão longe).
+export function buildPoolPit(water, {
+  origin,
+  cellSize,
+  depth = 8,
+  tile = 1,
+}) {
+  const buffers = createBuffers();
+  const half = cellSize / 2;
+  water.forEach((key) => {
+    const [x, z] = key.split(',').map(Number);
+    const cx = origin + x * cellSize;
+    const cz = origin + z * cellSize;
+    DIRECTIONS.forEach(([dx, dz]) => {
+      if (water.has(`${x + dx},${z + dz}`)) return;
+      pushWallQuad(buffers, {
+        cx: cx + dx * half, cz: cz + dz * half, nx: -dx, nz: -dz, halfWidth: half, bottom: -depth, top: 0.001, tile,
+      });
+    });
+  });
+  return buffers;
+}

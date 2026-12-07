@@ -1,9 +1,11 @@
-import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim1';
+import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-swim1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261203-txt3';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
+// Profundidade do fosso debaixo da água funda.
+const POOL_DEPTH = 8;
 
 const LOBBY_RESPAWN_MS = 10000;
 
@@ -190,7 +192,7 @@ AFRAME.registerComponent('quantum-map', {
     const info = this.mapInfo;
     if (!world || !info || info.lobby || !this.theme.water) return;
     const name = 'water';
-    [name, 'shallow', 'bridges', 'coping'].forEach((entry) => {
+    [name, 'shallow', 'bridges', 'coping', 'pool-floor', 'pool-pit', 'pool-bottom'].forEach((entry) => {
       const old = this.el.getObject3D(entry);
       if (!old) return;
       old.geometry.dispose();
@@ -226,6 +228,22 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh('bridges', buildSlabs(bridges, { origin: info.origin, cellSize: info.cellSize }), this.materials.wall);
     const swim = new Set([...world.water, ...world.bridges]);
     this.addStaticMesh('coping', buildPoolCoping(swim, { origin: info.origin, cellSize: info.cellSize }), this.materials.baseboard);
+    // Piscina funda de verdade: o plano do chão some nas Poolrooms (map-theme)
+    // e o chão de azulejo só existe fora da água; na água há um fosso de
+    // POOL_DEPTH metros com paredões de azulejo e fundo preto.
+    const dryFloor = [];
+    world.maze.forEach((row, z) => row.forEach((_, x) => {
+      if (!world.water.has(`${x},${z}`)) dryFloor.push({ x, z });
+    }));
+    this.addStaticMesh('pool-floor', buildFloorQuads(dryFloor, {
+      origin: info.origin, cellSize: info.cellSize, y: 0, uvScale: this.theme.wallTile || 1,
+    }), this.materials.wall);
+    this.addStaticMesh('pool-pit', buildPoolPit(world.water, {
+      origin: info.origin, cellSize: info.cellSize, depth: POOL_DEPTH, tile: this.theme.wallTile || 1,
+    }), this.materials.wall);
+    this.addStaticMesh('pool-bottom', buildFloorQuads(cells, {
+      origin: info.origin, cellSize: info.cellSize, y: -POOL_DEPTH,
+    }), this.materials.poolBottom);
     // O resto do andar fica alagado: lâmina rasa e transparente na mesma altura
     // da piscina funda (a superfície é contínua). O jogador anda por ela; o
     // chão, a borda das piscinas e as pontes aparecem por baixo da água.
@@ -634,6 +652,7 @@ AFRAME.registerComponent('quantum-map', {
     if (theme.water) {
       materials.water = this.createWaterMaterial();
       materials.shallow = this.createShallowWaterMaterial(materials.water.map);
+      materials.poolBottom = new THREE.MeshBasicMaterial({ color: '#010a0b' });
     }
     return materials;
   },

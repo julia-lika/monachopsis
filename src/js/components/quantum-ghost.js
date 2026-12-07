@@ -191,8 +191,8 @@ AFRAME.registerComponent('quantum-ghost', {
     const tracker = this.data.rig?.components['xr-hands'];
     const shared = window.quantumPlayer;
     if (!world || !player || !shared) return;
-    // No lobby (andar 0) a entidade não existe.
-    const inLobby = shared.floor === 0;
+    // No lobby (andar 0) e nas Poolrooms (lá quem caça é o umibozu) a entidade não existe.
+    const inLobby = shared.floor === 0 || shared.mapTheme === 'poolrooms';
     this.el.object3D.visible = !inLobby;
     if (inLobby) {
       shared.ghost = { distance: Infinity, inView: false, hunting: false };

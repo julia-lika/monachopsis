@@ -6,13 +6,15 @@
 // Sem braçadas ele afunda devagar; debaixo d'água o ar acaba e, depois de
 // `drownSeconds`, ele se afoga (phase-zero ouve 'player-drowned' e tira a
 // sanidade). Numa ilha seca ele volta a ficar de pé.
+// No desktop, nadando, aparecem dois braços na frente da câmera (cada ESPAÇO
+// é uma braçada de peito) e a cabeça balança na água.
 // Publica window.quantumPlayer.swimming, .underwater e .swim (para o HUD).
 AFRAME.registerComponent('swim-controller', {
   schema: {
     // Altura da superfície (POOL_WATER_LEVEL do quantum-map).
     waterLevel: { type: 'number', default: 0.15 },
     // Boiando, os olhos ficam esta altura acima da superfície.
-    floatEyes: { type: 'number', default: 0.14 },
+    floatEyes: { type: 'number', default: 0.38 },
     sinkSpeed: { type: 'number', default: 0.22 },
     riseSpeed: { type: 'number', default: 0.9 },
     maxSink: { type: 'number', default: 1.6 },
@@ -38,13 +40,71 @@ AFRAME.registerComponent('swim-controller', {
     this.onKeyDown = (event) => {
       if (event.code !== 'Space' || !this.swimming) return;
       event.preventDefault();
-      if (!event.repeat) this.stroke = Math.min(1, this.stroke + this.data.tapStroke);
+      if (event.repeat) return;
+      this.stroke = Math.min(1, this.stroke + this.data.tapStroke);
+      this.strokeAt = this.el.sceneEl.time;
     };
+    this.strokeAt = -10000;
+    this.arms = this.createArms();
     window.addEventListener('keydown', this.onKeyDown);
   },
 
   remove() {
     window.removeEventListener('keydown', this.onKeyDown);
+    this.arms?.group.parent?.remove(this.arms.group);
+  },
+
+  // Braços simples (cilindro + mão) presos à câmera, só no desktop.
+  createArms() {
+    if (!this.headEl) return null;
+    const group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({ color: '#b8927a', roughness: 0.65, metalness: 0 });
+    const sleeve = new THREE.MeshStandardMaterial({ color: '#3a4446', roughness: 0.9, metalness: 0 });
+    const arms = [-1, 1].map((side) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.05, 1, 10), sleeve);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 8), material);
+      hand.scale.set(1, 0.55, 1.35);
+      group.add(arm, hand);
+      return { side, arm, hand };
+    });
+    group.visible = false;
+    this.headEl.object3D.add(group);
+    return { group, arms, up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3(), shoulder: new THREE.Vector3(), tip: new THREE.Vector3() };
+  },
+
+  // Braçada de peito: estica para a frente, abre para os lados e volta ao peito.
+  // Sem braçada recente, os braços ficam remando devagar em círculos.
+  poseArms(time, visible) {
+    const arms = this.arms;
+    if (!arms) return;
+    arms.group.visible = visible;
+    if (!visible) return;
+    const since = (time - this.strokeAt) / 1000;
+    const keys = [[0, 0.1, -0.21, -0.36], [0.3, 0.05, -0.14, -0.68], [0.65, 0.46, -0.21, -0.48], [1, 0.1, -0.21, -0.36]];
+    let x;
+    let y;
+    let z;
+    if (since < 1) {
+      const k = keys.findIndex((key) => key[0] > since);
+      const [t0, x0, y0, z0] = keys[k - 1];
+      const [t1, x1, y1, z1] = keys[k];
+      const f = (1 - Math.cos(((since - t0) / (t1 - t0)) * Math.PI)) / 2;
+      [x, y, z] = [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f];
+    } else {
+      const a = time / 420;
+      [x, y, z] = [0.17 + Math.cos(a) * 0.05, -0.23 + Math.sin(a) * 0.025, -0.42 + Math.sin(a) * 0.05];
+    }
+    arms.arms.forEach(({ side, arm, hand }) => {
+      arms.shoulder.set(0.2 * side, -0.42, 0.02);
+      arms.tip.set(x * side, y, z);
+      hand.position.copy(arms.tip);
+      hand.rotation.set(0, -0.35 * side, 0.5 * side);
+      arms.dir.subVectors(arms.tip, arms.shoulder);
+      const length = arms.dir.length();
+      arm.position.copy(arms.shoulder).addScaledVector(arms.dir, 0.5);
+      arm.scale.set(1, length, 1);
+      arm.quaternion.setFromUnitVectors(arms.up, arms.dir.normalize());
+    });
   },
 
   // Velocidade média das mãos rastreadas em relação à cabeça (m/s).
@@ -105,7 +165,11 @@ AFRAME.registerComponent('swim-controller', {
     }
     // Entrar na água afunda suave; sair numa ilha sobe rápido.
     this.offset += (target - this.offset) * Math.min(1, dt * (deep ? 2.5 : 6));
-    rig.position.y = this.offset;
+    // Boiando, a cabeça balança na água e cada braçada dá um impulso para cima.
+    const since = (time - this.strokeAt) / 1000;
+    const bob = deep ? Math.sin(time / 520) * 0.035 + (since < 1 ? Math.sin(Math.min(1, since) * Math.PI) * 0.06 : 0) : 0;
+    rig.position.y = this.offset + bob;
+    this.poseArms(time, deep && !this.el.components['xr-hands']?.inVr);
 
     if (this.headEl) this.headEl.object3D.getWorldPosition(this.eyes);
     const underwater = deep && this.eyes.y < this.data.waterLevel;
