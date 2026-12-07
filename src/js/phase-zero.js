@@ -1092,8 +1092,8 @@ function bindGameEvents() {
   scene.addEventListener('lobby-briefing-opened', () => {
     if (coop()) {
       setHint(coop().kind === 'arrival'
-        ? 'TRANSMISSÃO ENCERRADA — O operador está aqui com você.'
-        : 'TRANSMISSÃO RECEBIDA — Ache o repelente de sorrisos na fase 5 e leve até o operador.');
+        ? 'OPERADOR LOCALIZADO — Ele está aqui com você.'
+        : 'ARQUIVOS LIDOS — Ache o repelente de sorrisos na fase 5 e leve até o operador.');
       return;
     }
     if (window.quantumPlayer.missionRead) return;

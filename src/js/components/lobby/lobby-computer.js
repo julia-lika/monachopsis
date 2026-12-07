@@ -135,7 +135,7 @@ AFRAME.registerComponent('lobby-computer', {
     this.el.appendChild(ring);
   },
 
-  // Duo: no lobby do explorador o computador é o canal com o operador. No lobby
+  // Duo: no lobby do explorador o computador traz os arquivos da missão. No lobby
   // do OPERADOR ele é o tutorial do QPS: pegar o chip na ESTAÇÃO 3 e conectá-lo
   // aqui (clique, E ou toque) é o que liga o mapa do explorador no telão.
   story() {
@@ -164,17 +164,17 @@ AFRAME.registerComponent('lobby-computer', {
           : 'ARQUIVO 0 // CONFIDENCIAL\nAGENTE M. VIDAL\n\n1 MENSAGEM NÃO LIDA',
       },
       duo: {
-        title: 'CANAL SEGURO',
-        subtitle: 'OPERADOR',
+        title: 'DIVISÃO Q',
+        subtitle: 'EXPLORADOR',
         body: this.open
-          ? 'TRANSMISSÃO ABERTA\nSinal instável...'
-          : 'SINAL FRACO ▂▃▁▂\nORIGEM: 5 NÍVEIS ABAIXO\n\n1 TRANSMISSÃO + 1 ARQUIVO',
+          ? 'ARQUIVOS ABERTOS\nLendo...'
+          : 'MISSÃO: RESGATE\nOPERADOR 5 NÍVEIS ABAIXO\n\n2 ARQUIVOS',
       },
       operator: this.operatorScreen(),
       arrival: {
-        title: 'CANAL SEGURO',
-        subtitle: 'OPERADOR',
-        body: this.open ? 'TRANSMISSÃO ENCERRADA' : 'SINAL FORTE ▆▇█▇\nORIGEM: ESTA SALA\n\n1 TRANSMISSÃO DO OPERADOR',
+        title: 'DIVISÃO Q',
+        subtitle: 'EXPLORADOR',
+        body: this.open ? 'ARQUIVO ABERTO' : 'OPERADOR LOCALIZADO\nNESTA SALA\n\n1 ARQUIVO',
       },
     };
     window.drawTerminal(this.screenCanvas, {
@@ -300,7 +300,7 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Arquivos do computador, conforme a história. Clicar passa para o próximo
   // arquivo; depois do último, fecha. Solo: o arquivo da agente. Duo,
-  // explorador: a transmissão do operador e o arquivo sobre os partygoers.
+  // explorador: o arquivo do repelente e o arquivo sobre os partygoers.
   // Duo, operador: tutorial do QPS, da porta e o arquivo sobre a Bactéria.
   filesFor(story) {
     const panel = (title, subtitle, body, image, size = {}) => ({
@@ -308,12 +308,12 @@ AFRAME.registerComponent('lobby-computer', {
     });
     if (story === 'duo') {
       return [
-        panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', [
-          'Estou preso 5 níveis abaixo, cercado por PARTYGOERS. Seguro a porta enquanto a energia dura.',
+        panel('ARQUIVO // REPELENTE DE SORRISOS', 'MISSÃO', [
+          'O operador está preso 5 níveis abaixo, cercado por PARTYGOERS.',
           '',
-          'Ache o REPELENTE DE SORRISOS na 5ª fase. Sem ele a última porta não abre.',
-          '',
-          'Eu vejo o mapa e guio você pela voz.',
+          '• O repelente está na 5ª fase.',
+          '• Sem ele a última porta não abre.',
+          '• O operador vê o mapa e guia você pela voz.',
         ].join('\\n'), IMAGES.repellent),
         panel('ARQUIVO // PARTYGOERS', 'ENTIDADE', [
           'Altos, amarelos, com um sorriso pintado e às vezes um balão.',
@@ -327,7 +327,7 @@ AFRAME.registerComponent('lobby-computer', {
       ];
     }
     if (story === 'arrival') {
-      return [panel('TRANSMISSÃO // CANAL SEGURO', 'OPERADOR', 'Você conseguiu.\\n\\nO sinal agora vem desta sala. Olhe em volta: eu estou aqui.', '', { width: 1.3, height: 0.8, fontSize: 30 })];
+      return [panel('ARQUIVO // OPERADOR', 'LOCALIZADO', 'Missão cumprida.\\n\\nO operador está nesta sala. Olhe em volta.', '', { width: 1.3, height: 0.8, fontSize: 30 })];
     }
     if (story === 'operator') {
       return [
