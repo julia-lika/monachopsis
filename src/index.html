@@ -643,39 +643,19 @@
       /* Estética dreamcore (fora do passo "um jogador"): ao fundo, a porta com
          "?" no campo verde sob o arco-íris, com cara de fita VHS: linhas de
          varredura, grão e o letreiro PLAY. */
-      /* A foto é quadrada: inteira à direita, sobre uma cópia borrada que
-         preenche o resto da tela. Em tela de pé, só a foto cobrindo tudo. */
+      /* A foto cobre a tela inteira, de borda a borda (sem moldura nem cópia
+         borrada ao lado). */
       .map-backdrop.dreamcore {
         filter: brightness(0.7) saturate(1.1);
         animation-duration: 48s;
-      }
-
-      .map-backdrop.dreamcore::before,
-      .map-backdrop.dreamcore::after {
-        content: "";
-        position: absolute;
         background-image: url("assets/menu/dreamcore.jpg?v=porta1");
+        background-size: cover;
+        background-position: center 62%;
         background-repeat: no-repeat;
       }
 
-      .map-backdrop.dreamcore::before {
-        inset: -40px;
-        background-size: cover;
-        background-position: center 70%;
-        filter: blur(26px) brightness(0.85);
-      }
-
-      .map-backdrop.dreamcore::after {
-        inset: 0;
-        background-size: contain;
-        background-position: 82% center;
-        -webkit-mask-image: radial-gradient(ellipse 40% 70% at 70% 50%, #000 52%, transparent 100%);
-        mask-image: radial-gradient(ellipse 40% 70% at 70% 50%, #000 52%, transparent 100%);
-      }
-
       @media (max-aspect-ratio: 1/1) {
-        .map-backdrop.dreamcore::before { filter: none; inset: 0; background-position: 62% center; }
-        .map-backdrop.dreamcore::after { display: none; }
+        .map-backdrop.dreamcore { background-position: 62% center; }
       }
 
       #start-screen:not([data-step="solo"]) .map-backdrop.dreamcore { opacity: 1; }
