@@ -24,6 +24,17 @@ const WALL_SCALE = 0.55;
 const WALL_X0 = 0; // ponto do modelo (em x) que fica rente à janela
 const WALL_SLIT = { x: 15.2, z: 1.55, halfW: 1.45, bottom: 5.9, top: 13.7 };
 const WALL_FINISH_X = 14.3;
+// Letreiros do modelo (em inglês no original: "the walls may be closing in" /
+// "but there's still a way out!"), traduzidos. No original ficam em x = -1,7,
+// que aqui cai atrás da janela: vão um pouco para dentro do campo, no espaço
+// do modelo, um alto à esquerda e outro mais baixo à direita da fresta.
+const WALL_TEXTS = [
+  { value: 'as paredes podem\nestar se\nfechando', x: 10, y: 6.6, z: -3, width: 4.6, height: 3 },
+  { value: 'mas ainda existe\numa saída!', x: 11, y: 5.7, z: 6.2, width: 5.4, height: 1.8 },
+];
+// Cartões da história (presos à câmera, aparecem no desktop e no VR).
+const STORY_ENTER = 'WALDOSIA PRECISA SE ENCONTRAR COM SEU AMADO, OPIA';
+const STORY_SECOND = 'VOCÊ REUNIU OS DOIS E WALDOSIA TE DEU UMA SEGUNDA CHANCE';
 // Altura do chão do modelo ao longo do caminho até a fresta (x = -4 a 15, de 1 em 1 m).
 const WALL_PROFILE = [-0.23, -0.36, -0.44, -0.32, -0.02, 0.44, 1.03, 1.65, 2.05, 2.33, 2.52, 2.61, 2.65, 3.01, 3.81, 4.55, 4.9, 5.07, 5.08, 5.08];
 
@@ -277,6 +288,38 @@ class AngelLimbo {
         if (node.isMesh) node.frustumCulled = false;
       });
     });
+    // Os dois letreiros do modelo original (tirados na redução), em português,
+    // no mesmo lugar: no espaço do modelo, virados para quem vem da janela (-X).
+    this.wallTexts = [];
+    WALL_TEXTS.forEach(({ value, x, y, z, width, height }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = Math.round(1024 * height / width);
+      const ctx = canvas.getContext('2d');
+      const lines = value.split('\n');
+      const lineH = canvas.height / lines.length;
+      let fontPx = Math.round(lineH * 0.68);
+      ctx.font = `${fontPx}px Arial, Helvetica, sans-serif`;
+      const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+      if (widest > canvas.width * 0.94) fontPx = Math.floor(fontPx * (canvas.width * 0.94) / widest);
+      ctx.font = `${fontPx}px Arial, Helvetica, sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      lines.forEach((line, index) => ctx.fillText(line, canvas.width / 2, lineH * (index + 0.5)));
+      const texture = new THREE.CanvasTexture(canvas);
+      if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+      );
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(0, -Math.PI / 2, 0);
+      // Só aparecem quando a janela abre (antes atrapalhariam o labirinto).
+      mesh.visible = false;
+      this.wallTexts.push(mesh);
+      wall.object3D.add(mesh);
+    });
     root.appendChild(wall);
     this.wallModel = wall;
     const slitZ = FRONT - WALL_SCALE * (WALL_SLIT.x - WALL_X0);
@@ -403,6 +446,7 @@ class AngelLimbo {
     this.flower.object3D.scale.setScalar(FLOWER_SCALE);
     this.angel.object3D.visible = true;
     this.chaser.object3D.visible = true;
+    this.wallTexts?.forEach((mesh) => { mesh.visible = false; });
     this.chaser.object3D.position.set(0, 1.7, ROOM_BACK - 0.35);
     this.chaser.object3D.scale.setScalar(CHASER_SCALE);
     this.scareEl = this.angel;
@@ -429,6 +473,7 @@ class AngelLimbo {
       this.nextBeat = this.startAt + 1200;
       this.send({ s: 'enter', left: LIMIT_MS / 1000, n: this.maze.n, walls: this.maze.walls.map((w) => w.map((value) => Math.round(value * 1000) / 1000)), goal: this.maze.goal, angel: this.angelPos });
       chime([523, 659, 784]);
+      this.showStory(STORY_ENTER, 'enter', 5600);
       hint(tracker.inVr
         ? 'LIMBO — Pegue o anjo com a pinça e leve-o até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.'
         : 'LIMBO — Clique no anjo e arraste até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.');
@@ -670,8 +715,85 @@ class AngelLimbo {
     if (elapsed >= LIMIT_MS) this.scare(true);
   }
 
+  // Texto grande da história preso à câmera, some sozinho depois de `ms`.
+  // kind 'enter': serifada itálica lilás (sonho); 'second': VT323 (letreiro VHS).
+  showStory(text, kind = 'enter', ms = 5200) {
+    const head = document.getElementById('head');
+    if (!head) return;
+    this.storyCard?.dispose();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const texture = new THREE.CanvasTexture(canvas);
+    if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0 });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), material);
+    mesh.renderOrder = 998;
+    mesh.position.set(0, 0.04, -0.9);
+    head.object3D.add(mesh);
+    const font = kind === 'second' ? '76px VT323, "Courier New", monospace' : 'italic 58px Georgia, "Times New Roman", serif';
+    const draw = () => {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const words = text.split(' ');
+      const lines = [];
+      let line = '';
+      words.forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > 900 && line) { lines.push(line); line = word; } else line = next;
+      });
+      if (line) lines.push(line);
+      const lineH = kind === 'second' ? 78 : 72;
+      const top = canvas.height / 2 - ((lines.length - 1) * lineH) / 2;
+      lines.forEach((value, index) => {
+        ctx.shadowColor = kind === 'second' ? 'rgba(255, 60, 120, 0.8)' : 'rgba(190, 150, 255, 0.95)';
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = kind === 'second' ? '#f4f1ff' : '#efe2ff';
+        ctx.fillText(value, canvas.width / 2, top + index * lineH);
+        if (kind === 'second') {
+          // Fantasma de VHS (vermelho e ciano deslocados).
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = '#ff3c78';
+          ctx.fillText(value, canvas.width / 2 + 3, top + index * lineH);
+          ctx.fillStyle = '#3cc8ff';
+          ctx.fillText(value, canvas.width / 2 - 3, top + index * lineH);
+          ctx.globalAlpha = 1;
+        }
+      });
+      texture.needsUpdate = true;
+    };
+    draw();
+    document.fonts?.load(font).then(draw).catch(() => {});
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      const t = performance.now() - start;
+      material.opacity = Math.min(1, t / 600, Math.max(0, (ms - t) / 900));
+      if (t >= ms) card.dispose();
+    }, 40);
+    const card = {
+      dispose: () => {
+        window.clearInterval(timer);
+        mesh.parent?.remove(mesh);
+        mesh.geometry.dispose();
+        material.dispose();
+        texture.dispose();
+        if (this.storyCard === card) this.storyCard = null;
+      },
+    };
+    this.storyCard = card;
+  }
+
+  showSecondChance() {
+    this.showStory(STORY_SECOND, 'second', 6000);
+  }
+
   win() {
     this.state = 'open';
+    this.wallTexts?.forEach((mesh) => { mesh.visible = true; });
     this.chaser.object3D.visible = false;
     this.lamp.intensity = 1.4;
     this.held = false;
