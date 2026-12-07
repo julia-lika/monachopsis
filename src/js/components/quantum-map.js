@@ -2,6 +2,9 @@ import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildSlabs, buildWa
 import { mapTheme, planPools, waterShade } from '../map-themes.js?v=20261201-poolmap1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261203-txt3';
 
+// Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
+const POOL_WATER_LEVEL = 0.15;
+
 const LOBBY_RESPAWN_MS = 10000;
 
 AFRAME.registerComponent('quantum-map', {
@@ -187,7 +190,7 @@ AFRAME.registerComponent('quantum-map', {
     const info = this.mapInfo;
     if (!world || !info || info.lobby || !this.theme.water) return;
     const name = 'water';
-    [name, 'bridges', 'coping'].forEach((entry) => {
+    [name, 'shallow', 'bridges', 'coping'].forEach((entry) => {
       const old = this.el.getObject3D(entry);
       if (!old) return;
       old.geometry.dispose();
@@ -209,7 +212,7 @@ AFRAME.registerComponent('quantum-map', {
     const cells = [...world.water].map(toCell).concat(bridges);
     const shade = waterShade(cells, { falloff: 1.4 });
     const water = buildFloorQuads(cells, {
-      origin: info.origin, cellSize: info.cellSize, y: 0.03,
+      origin: info.origin, cellSize: info.cellSize, y: POOL_WATER_LEVEL,
       colorAt: (x, z, sx, sz) => {
         const t = shade(x, z, sx, sz);
         return [0.005 + 0.45 * t, 0.012 + 0.75 * t, 0.018 + 0.75 * t];
@@ -221,6 +224,18 @@ AFRAME.registerComponent('quantum-map', {
     this.addStaticMesh('bridges', buildSlabs(bridges, { origin: info.origin, cellSize: info.cellSize }), this.materials.wall);
     const swim = new Set([...world.water, ...world.bridges]);
     this.addStaticMesh('coping', buildPoolCoping(swim, { origin: info.origin, cellSize: info.cellSize }), this.materials.baseboard);
+    // O resto do andar fica alagado: lâmina rasa e transparente na mesma altura
+    // da piscina funda (a superfície é contínua). O jogador anda por ela; o
+    // chão, a borda das piscinas e as pontes aparecem por baixo da água.
+    const shallow = [];
+    world.maze.forEach((row, z) => row.forEach((_, x) => {
+      if (!world.water.has(`${x},${z}`)) shallow.push({ x, z });
+    }));
+    this.addStaticMesh('shallow', buildFloorQuads(shallow, {
+      origin: info.origin, cellSize: info.cellSize, y: POOL_WATER_LEVEL,
+    }), this.materials.shallow);
+    const shallowMesh = this.el.getObject3D('shallow');
+    if (shallowMesh) shallowMesh.renderOrder = 3;
     this.el.sceneEl.emit('pool-water-updated', { cells, bridges });
   },
 
@@ -613,7 +628,10 @@ AFRAME.registerComponent('quantum-map', {
         color: theme.lightPanel.color,
       }),
     };
-    if (theme.water) materials.water = this.createWaterMaterial();
+    if (theme.water) {
+      materials.water = this.createWaterMaterial();
+      materials.shallow = this.createShallowWaterMaterial(materials.water.map);
+    }
     return materials;
   },
 
@@ -664,6 +682,33 @@ AFRAME.registerComponent('quantum-map', {
         float waterFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
         float waterFresnel = pow(1.0 - waterFacing, 4.0);
         outgoingLight = outgoingLight * (0.25 + 0.75 * waterFresnel) + vec3(0.02, 0.09, 0.1) * waterFresnel;
+        ${hook}`);
+    };
+    return material;
+  },
+
+  // Água rasa que cobre o andar inteiro das Poolrooms: transparente e
+  // esverdeada, com as mesmas ondulações da piscina funda (mesma textura, que
+  // desliza no tick). De lado reflete mais (fresnel), de cima mostra o azulejo.
+  createShallowWaterMaterial(map) {
+    const material = new THREE.MeshStandardMaterial({
+      map,
+      color: '#7fd6d2',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      roughness: 0.05,
+      metalness: 0,
+    });
+    material.onBeforeCompile = (shader) => {
+      const hook = shader.fragmentShader.includes('#include <opaque_fragment>')
+        ? '#include <opaque_fragment>'
+        : '#include <output_fragment>';
+      shader.fragmentShader = shader.fragmentShader.replace(hook, `
+        float shallowFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
+        float shallowFresnel = pow(1.0 - shallowFacing, 3.0);
+        diffuseColor.a = mix(diffuseColor.a, 0.9, shallowFresnel);
+        outgoingLight += vec3(0.03, 0.12, 0.13) * shallowFresnel;
         ${hook}`);
     };
     return material;

@@ -207,9 +207,9 @@ AFRAME.registerComponent('water-monster', {
     const bob = Math.sin(time / 650) * 0.05;
     // Linha d'água no modelo (y de -1 a 1): no peito vagando (cabeça e ombros
     // para fora), quase na base do busto quando emerge perto do jogador, e
-    // acima da cabeça debaixo de ponte. Água em y = 0,03.
+    // acima da cabeça debaixo de ponte. Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
     const waterline = -0.42 - 0.43 * this.rise + 1.7 * this.dive;
-    position.y = 0.03 - waterline * s + bob;
+    position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
 
     if (window.quantumPlayer) {
