@@ -1444,12 +1444,21 @@ AFRAME.registerComponent('operator-corridor', {
     ctx.shadowColor = 'rgba(255, 230, 155, 0.6)';
     ctx.shadowBlur = 24;
     ctx.fillStyle = `rgba(255, 230, 155, ${alpha})`;
-    ctx.font = 'bold 64px Georgia, "Times New Roman", serif';
+    // Cada linha encolhe até caber na largura do quadro (desktop e VR).
+    const fit = (text, size, style, maxWidth = 860) => {
+      let px = size;
+      ctx.font = `${style} ${px}px Georgia, "Times New Roman", serif`;
+      while (px > 18 && ctx.measureText(text).width > maxWidth) {
+        px -= 2;
+        ctx.font = `${style} ${px}px Georgia, "Times New Roman", serif`;
+      }
+    };
+    fit(title, 64, 'bold');
     ctx.fillText(title, 512, sub ? 220 : 256);
     if (sub) {
       ctx.shadowBlur = 0;
       ctx.fillStyle = `rgba(216, 188, 117, ${alpha})`;
-      ctx.font = 'italic 34px Georgia, "Times New Roman", serif';
+      fit(sub, 34, 'italic');
       ctx.fillText(sub, 512, 300);
     }
     ending.texture.needsUpdate = true;

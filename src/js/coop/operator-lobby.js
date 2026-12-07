@@ -9,7 +9,7 @@ import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261207-ia2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=20261207-fim1';
+import './operator-corridor.js?v=20261207-fim2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
