@@ -177,8 +177,8 @@ export function isSuperposedCollapsed(world, x, z) {
   return Boolean(world?.collapsed?.has(cellKey(x, z)));
 }
 
-// Piscina funda das Poolrooms: bloqueia o jogador como parede, mas não é parede
-// (não se encosta a palma nela nem se atravessa com o Salto de Fase).
+// Água funda das Poolrooms: não é parede nem bloqueia; o jogador nada nela
+// (swim-controller.js).
 export function isWaterCell(world, x, z) {
   return Boolean(world?.water?.has(cellKey(x, z)));
 }
@@ -191,7 +191,7 @@ function overlappingSolidCells(world, x, z, radius, timeSeconds) {
 
   for (let cz = min.z; cz <= max.z; cz += 1) {
     for (let cx = min.x; cx <= max.x; cx += 1) {
-      if (!isCellSolid(world, cx, cz, timeSeconds) && !isWaterCell(world, cx, cz)) continue;
+      if (!isCellSolid(world, cx, cz, timeSeconds)) continue;
 
       const center = cellToWorld(world, cx, cz);
       const nearestX = Math.max(center.x - half, Math.min(x, center.x + half));
@@ -249,8 +249,6 @@ function scanPhase(world, position, direction, timeSeconds, maxCells) {
       if (world.superposed?.has(cellKey(x, z))) return { blocked: 'superposed' };
       crossedWall = true;
     } else if (crossedWall) {
-      // Do outro lado da parede há piscina funda: o salto não cai na água.
-      if (isWaterCell(world, x, z)) return { blocked: 'water' };
       return { cell: { x, z }, ...cellToWorld(world, x, z) };
     } else {
       return null;

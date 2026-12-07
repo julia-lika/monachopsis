@@ -847,17 +847,18 @@
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.x/dist/aframe-extras.min.js"></script>
     <script src="js/vr-performance.js?v=20261204-perf1"></script>
-    <script type="module" src="js/maze-physics.js?v=20261201-poolmap1"></script>
+    <script type="module" src="js/maze-physics.js?v=20261207-swim1"></script>
     <script type="module" src="js/map-generator.js?v=20261203-tut2"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/phase-zero.js?v=20261204-name1"></script>
+    <script type="module" src="js/phase-zero.js?v=20261207-swim1"></script>
     <script src="js/components/xr-hands.js?v=wrist5-20261126-1"></script>
     <script src="js/components/hand-gestures.js?v=20261203-hud1"></script>
-    <script src="js/components/player-locomotion.js?v=20261204-spray1"></script>
+    <script src="js/components/player-locomotion.js?v=20261207-swim1"></script>
+    <script src="js/components/swim-controller.js?v=20261207-swim1"></script>
     <script src="js/components/canvas-text.js?v=20261203-hide10"></script>
     <script src="js/components/terminal-panel.js?v=20261203-files1"></script>
-    <script src="js/components/wrist-hud.js?v=20261203-hud1"></script>
+    <script src="js/components/wrist-hud.js?v=20261207-swim1"></script>
     <script src="js/components/qps-map.js?v=20261203-keys1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
     <script src="js/components/vr-start-menu.js?v=20261204-night1"></script>
@@ -871,17 +872,17 @@
     <script src="js/components/vr-effects.js?v=20261127-campaign1"></script>
     <script src="js/components/stairs-compass.js?v=20261202-duo1"></script>
     <script src="js/components/quantum-ghost.js?v=20261127-campaign1"></script>
-    <script src="js/components/dead-agent.js?v=20261201-poolmap1"></script>
+    <script src="js/components/dead-agent.js?v=20261207-swim1"></script>
     <script src="js/components/superposed-wall.js?v=20261127-1"></script>
     <script src="js/components/light-flicker.js"></script>
     <script src="js/components/fixture-lights.js?v=20261123-1"></script>
     <script src="js/components/floor-transition.js"></script>
     <script type="module" src="js/components/map-theme.js?v=20261201-abyss1"></script>
-    <script src="js/components/pool-props.js?v=20261201-poolmap1"></script>
-    <script src="js/components/water-monster.js?v=20261207-flood1"></script>
-    <script type="module" src="js/components/quantum-map.js?v=20261207-flood1"></script>
+    <script src="js/components/pool-props.js?v=20261207-swim1"></script>
+    <script src="js/components/water-monster.js?v=20261207-swim1"></script>
+    <script type="module" src="js/components/quantum-map.js?v=20261207-swim1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
-    <script src="js/qubit-board.js?v=20261201-poolmap1"></script>
+    <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
   </head>
   <body>
@@ -1001,6 +1002,7 @@
         xr-hands="camera: #head; anchor: #player-head"
         hand-gestures
         player-locomotion
+        swim-controller
       >
         <a-entity id="head" camera position="0 1.6 0" look-controls vr-effects stairs-compass>
           <a-entity
@@ -1049,9 +1051,9 @@
         id="backrooms-floor"
         position="0 0 0"
         rotation="-90 0 0"
-        width="40"
-        height="40"
-        material="src: #floor-texture; repeat: 20 20; normalMap: #floor-normal; normalTextureRepeat: 20 20; normalScale: 0.6 0.6; roughness: 1; metalness: 0"
+        width="60"
+        height="60"
+        material="src: #floor-texture; repeat: 30 30; normalMap: #floor-normal; normalTextureRepeat: 30 30; normalScale: 0.6 0.6; roughness: 1; metalness: 0"
       ></a-plane>
 
       <!-- Teto visual contínuo: a névoa esconde as bordas do plano. -->
@@ -1059,9 +1061,9 @@
         id="backrooms-ceiling"
         position="0 2.8 0"
         rotation="90 0 0"
-        width="60"
-        height="60"
-        backrooms-wall="texture: #ceiling-texture; repeat: 50 50; side: double"
+        width="80"
+        height="80"
+        backrooms-wall="texture: #ceiling-texture; repeat: 67 67; side: double"
       ></a-plane>
 
       <a-entity

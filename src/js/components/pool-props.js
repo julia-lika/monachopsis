@@ -9,7 +9,7 @@ const POOL_DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const POOL_PIECES = [
   { model: '#pool-wall-light-model', count: 9, wall: true, center: 0.25, height: 2.15, inset: 0.085 },
-  { model: '#pool-wall-vent-model', count: 3, wall: true, center: 0.375, height: 0.25, inset: 0.04 },
+  { model: '#pool-wall-vent-model', count: 3, wall: true, center: 0.375, height: 0.45, inset: 0.04 },
   { model: '#pool-bench-model', count: 3, wall: true, center: 1, height: 0, inset: 0.67, long: true },
   { model: '#pool-drain-model', count: 5, wall: false, center: 0, height: 0.002, inset: 0 },
 ];
@@ -78,14 +78,16 @@ AFRAME.registerComponent('pool-props', {
     const cells = [];
     maze.forEach((row, z) => {
       row.forEach((cell, x) => {
-        // Nada na piscina funda: os objetos ficam na borda seca.
-        if (cell !== '.' || (x <= 2 && z <= 2) || world.water?.has(`${x},${z}`) || world.bridges?.has(`${x},${z}`)) return;
+        // Arandelas e grades vão em qualquer parede (acima da água); bancos e
+        // ralos só nas ilhas secas.
+        if (cell !== '.' || (x <= 2 && z <= 2)) return;
+        const wet = Boolean(world.water?.has(`${x},${z}`) || world.bridges?.has(`${x},${z}`));
         if (stairs && Math.abs(stairs.x - x) + Math.abs(stairs.z - z) <= 1) return;
         if (items.some((item) => item.x === x && item.z === z)) return;
         const walls = POOL_DIRECTIONS.filter(([dx, dz]) => (
           maze[z + dz]?.[x + dx] === '#' && !world.superposed.has(`${x + dx},${z + dz}`)
         ));
-        cells.push({ x, z, walls, order: random() });
+        cells.push({ x, z, walls, wet, order: random() });
       });
     });
     cells.sort((a, b) => a.order - b.order);
@@ -104,6 +106,7 @@ AFRAME.registerComponent('pool-props', {
     });
     this.slots.forEach(({ el, piece }) => {
       const cell = cells.find((c) => !used.has(`${c.x},${c.z}`)
+        && (piece.wall && !piece.long ? true : !c.wet)
         && (!piece.wall || c.walls.length) && (!piece.long || benchWall(c)));
       if (!cell) return;
       used.add(`${cell.x},${cell.z}`);

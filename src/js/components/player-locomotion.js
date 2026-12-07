@@ -2,6 +2,8 @@
 // - VR: marchar no lugar (o sobe e desce da cabeça a cada passo) anda; balançar
 //   os braços junto acelera, mas sozinho não anda.
 // - Desktop: WASD ou setas andam, Shift corre, arrastar o mouse olha.
+// - Na água funda das Poolrooms (swim-controller.js) anda-se nadando: no VR as
+//   braçadas levam para a frente; no desktop, WASD mais devagar.
 const KEY_DIRECTIONS = {
   KeyW: [0, 1],
   KeyS: [0, -1],
@@ -203,10 +205,25 @@ AFRAME.registerComponent('player-locomotion', {
       const [strafe, ahead] = direction;
       move.addScaledVector(this.forward, ahead).addScaledVector(this.right, strafe);
     });
-    const run = this.running && !tracker.inVr ? this.data.runMultiplier : 1;
-    if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * dt);
+    // Nadando (Poolrooms, swim-controller.js): mais devagar e sem correr.
+    const swimming = Boolean(window.quantumPlayer?.swimming);
+    const run = this.running && !tracker.inVr && !swimming ? this.data.runMultiplier : 1;
+    const water = swimming ? 0.6 : 1;
+    if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * water * dt);
 
-    if (tracker.inVr) {
+    if (tracker.inVr && swimming) {
+      // Na água os braços (braçadas) levam para onde se olha, sem marchar.
+      const { hands, head } = tracker;
+      const tracked = ['left', 'right'].filter((side) => hands[side].tracked);
+      const arms = tracked.length
+        ? tracked.reduce((total, side) => total + hands[side].velocity.clone().sub(head.velocity).length(), 0) / tracked.length
+        : 0;
+      const target = Math.min(1.6, Math.max(0, arms - this.data.swingDeadzone) * 0.9);
+      this.swingSpeed += (target - this.swingSpeed) * Math.min(1, dt * 3);
+      move.addScaledVector(this.forward, this.swingSpeed * dt);
+      const stickY = tracker.hands.left.thumbstick.y;
+      if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.4 * dt);
+    } else if (tracker.inVr) {
       move.addScaledVector(this.forward, this.computeSwingSpeed(dt) * dt);
 
       // Fallback para controles: analógico esquerdo para frente/trás.

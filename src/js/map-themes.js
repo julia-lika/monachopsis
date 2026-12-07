@@ -19,10 +19,10 @@ export const MAP_THEMES = {
     baseboardColor: '#5e5030',
     lightPanel: { texture: 'assets/textures/level0/light-panel.jpg', color: '#d8c592' },
     floor: {
-      src: '#floor-texture', repeat: '20 20', normalMap: '#floor-normal', normalTextureRepeat: '20 20',
+      src: '#floor-texture', repeat: '30 30', normalMap: '#floor-normal', normalTextureRepeat: '30 30',
       normalScale: '0.6 0.6', roughness: 1, metalness: 0, color: '#ffffff',
     },
-    ceiling: { texture: '#ceiling-texture', repeat: '50 50' },
+    ceiling: { texture: '#ceiling-texture', repeat: '67 67' },
     superposedTexture: '#wall-texture',
     ambient: { color: '#c9b27a', intensity: 0.16 },
     hemisphere: { color: '#e8d6a0', groundColor: '#2a2210', intensity: 0.14 },
@@ -41,10 +41,10 @@ export const MAP_THEMES = {
     baseboardColor: '#8f9a96',
     lightPanel: { texture: null, color: '#e8f7ff' },
     floor: {
-      src: '#pool-tile-texture', repeat: '40 40', normalMap: '#pool-tile-normal', normalTextureRepeat: '40 40',
+      src: '#pool-tile-texture', repeat: '60 60', normalMap: '#pool-tile-normal', normalTextureRepeat: '60 60',
       normalScale: '0.5 0.5', roughness: 0.35, metalness: 0, color: '#d7e4e2',
     },
-    ceiling: { texture: '#pool-tile-texture', repeat: '60 60' },
+    ceiling: { texture: '#pool-tile-texture', repeat: '80 80' },
     superposedTexture: '#pool-tile-texture',
     ambient: { color: '#bfe3ea', intensity: 0.2 },
     hemisphere: { color: '#e4f6ff', groundColor: '#0f3634', intensity: 0.18 },
@@ -52,6 +52,8 @@ export const MAP_THEMES = {
     fogColor: '#06110f',
     skyColor: '#06110f',
     water: true,
+    // Salas mais amplas: cada célula da grade tem 1,8 m (nas Backrooms, 1,05 m).
+    cellSize: 1.8,
   },
 };
 
@@ -86,7 +88,30 @@ export function waterCells(maze, regions = []) {
   return cells;
 }
 
-// Piscinas fundas das Poolrooms: o jogador NÃO entra na água. Só o miolo das
+// Poolrooms alagadas: quase todo o chão é água funda, sem fundo, e o jogador
+// precisa nadar (swim-controller.js). Ficam secas só pequenas ilhas de
+// descanso: a entrada, as posições da porta, os itens e `keepDry`, cada uma
+// com as vizinhas em volta (raio `island`, contando diagonais). O resto das
+// células livres, corredores incluídos, vira piscina. Sem pontes.
+export function planFlood(maze, { keepDry = [], start = { x: 1, z: 1 }, island = 1 } = {}) {
+  const free = (x, z) => maze[z]?.[x] === '.';
+  const dry = new Set();
+  [start, ...keepDry].filter(Boolean).forEach(({ x, z }) => {
+    for (let dz = -island; dz <= island; dz += 1) {
+      for (let dx = -island; dx <= island; dx += 1) {
+        if (free(x + dx, z + dz)) dry.add(`${x + dx},${z + dz}`);
+      }
+    }
+  });
+  const water = new Set();
+  maze.forEach((row, z) => row.forEach((cell, x) => {
+    if (cell === '.' && !dry.has(`${x},${z}`)) water.add(`${x},${z}`);
+  }));
+  water.bridges = new Set();
+  return water;
+}
+
+// (Versão anterior, ainda usada nos testes.) Piscinas fundas das Poolrooms: o jogador NÃO entra na água. Só o miolo das
 // salas abertas vira piscina; a faixa de 1 célula junto das paredes fica seca
 // (borda para andar), assim como a entrada, as posições da porta, os itens e
 // `keepDry`. Depois, se alguma parte seca ficou isolada pela água, abre-se uma
@@ -290,6 +315,6 @@ export function waterShade(cells, { edge = 1, falloff = 0.85 } = {}) {
 
 if (typeof window !== 'undefined') {
   window.quantumMapThemes = {
-    MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade, planPools, ensureDryPaths, connectPools,
+    MAP_THEMES, DEFAULT_MAP, normalizeMapId, mapTheme, themeForFloor, waterCells, waterShade, planPools, planFlood, ensureDryPaths, connectPools,
   };
 }

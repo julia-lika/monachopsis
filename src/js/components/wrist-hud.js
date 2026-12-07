@@ -238,7 +238,7 @@ AFRAME.registerComponent('wrist-hud', {
     } else {
       chip('VISOR ZETA', visor ? '● ATIVO' : '○ DESLIG.', visor, pad, pad + 224, '#c9a3ff');
     }
-    const distance = Number.isFinite(ghost.distance) ? `${(ghost.distance * 1.05).toFixed(1)} M` : '--';
+    const distance = Number.isFinite(ghost.distance) ? `${(ghost.distance * (window.quantumWorld?.cellSize ?? 1.05)).toFixed(1)} M` : '--';
     const entity = Number(floor) === 0
       ? 'AUSENTE'
       : (ghost.hunting ? `CAÇANDO ${distance}` : `LONGE ${distance}`);

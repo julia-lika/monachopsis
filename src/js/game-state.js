@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, normalizeMapId } from './map-themes.js?v=20261201-poolmap1';
+import { DEFAULT_MAP, normalizeMapId } from './map-themes.js?v=20261207-swim1';
 
 // v2: o jogo novo começa no lobby (andar 0); saves antigos são descartados.
 const SAVE_VERSION = 2;

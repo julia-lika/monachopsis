@@ -135,7 +135,7 @@ test('Poolrooms: piscinas fundas com borda seca e caminho a pé até tudo', asyn
   assert.ok(totalWater > 0, 'algum andar tem piscina');
 });
 
-test('o jogador não entra na piscina e o salto de fase não cai nela', async () => {
+test('o jogador nada na água funda e o salto de fase pode cair nela', async () => {
   const physics = await import('../src/js/maze-physics.js');
   const maze = [
     '#######',
@@ -149,12 +149,37 @@ test('o jogador não entra na piscina e o salto de fase não cai nela', async ()
   world.water = new Set(['3,1']);
   const at = physics.cellToWorld(world, 1, 1);
   const moved = physics.resolveMove(world, at, { x: 2, z: 0 });
-  assert.ok(moved.x < physics.cellToWorld(world, 3, 1).x - 0.5, 'parou antes da água');
+  assert.equal(moved.x, at.x + 2, 'entrou na água');
   assert.equal(physics.isCellSolid(world, 3, 1), false, 'água não é parede');
+  assert.equal(physics.isWaterCell(world, 3, 1), true);
   world.water = new Set(['2,4']);
   const from = physics.cellToWorld(world, 2, 2);
-  assert.equal(physics.findPhaseTarget(world, from, { x: 0, z: 1 }), null);
-  assert.equal(physics.phaseBlocker(world, from, { x: 0, z: 1 }), 'water');
+  assert.deepEqual(physics.findPhaseTarget(world, from, { x: 0, z: 1 })?.cell, { x: 2, z: 4 });
+});
+
+test('Poolrooms alagadas: quase tudo é água funda, com ilhas secas na entrada, na porta e nos itens', async () => {
+  const { planFlood, mapTheme } = await import('../src/js/map-themes.js');
+  const { generateQuantumMap } = await import('../src/js/map-generator.js');
+  assert.equal(mapTheme('poolrooms').cellSize, 1.8);
+  assert.equal(mapTheme('backrooms').cellSize, undefined);
+  let water = 0;
+  let free = 0;
+  for (let n = 0; n < 32; n += 1) {
+    const bits = (n * 2654435761 >>> 0).toString(2).padStart(32, '0').slice(-12);
+    const map = generateQuantumMap(bits);
+    const keepDry = [...(map.doorCandidates || []), map.stairs];
+    const flood = planFlood(map.maze, { keepDry });
+    keepDry.forEach((c) => assert.ok(!flood.has(`${c.x},${c.z}`), `porta seca (${bits})`));
+    ['1,1', '2,2', '1,2'].forEach((k) => assert.ok(!flood.has(k), `entrada seca (${bits})`));
+    flood.forEach((k) => {
+      const [x, z] = k.split(',').map(Number);
+      assert.equal(map.maze[z][x], '.', 'água só no chão livre');
+    });
+    assert.equal(flood.bridges.size, 0);
+    water += flood.size;
+    free += map.maze.flat().filter((c) => c === '.').length;
+  }
+  assert.ok(water / free > 0.55, `a maior parte do chão é água (${(water / free).toFixed(2)})`);
 });
 
 test('Poolrooms: as piscinas ficam ligadas por canais e as pontes mantêm o caminho seco', async () => {

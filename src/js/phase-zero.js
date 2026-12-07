@@ -22,7 +22,7 @@ import {
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
 import { SeamlessLoop } from './seamless-loop.js?v=20261203-pg2';
-import { startPosition } from './maze-physics.js?v=20261201-poolmap1';
+import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=20261207-swim1';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,
@@ -30,7 +30,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261201-poolmap1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-swim1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -74,7 +74,6 @@ let survival = createSurvivalState();
 let lastSave = 0;
 let lastWristUpdate = 0;
 
-const START_POSITION = startPosition();
 // Modo cooperativo (js/coop/coop-explorer.js): este navegador é o EXPLORADOR.
 // O operador, no desktop, é dono do andar; aqui só roda o corpo do jogador.
 const coop = () => (window.quantumCoop?.active && window.quantumCoop.role === 'explorer' ? window.quantumCoop : null);
@@ -476,6 +475,11 @@ function syncAtmosphere() {
   const fog = { density: FOG_BASE_DENSITY + madness * 0.08 + contact * 0.12 };
   // Entidade furiosa: a névoa fica cor de sangue (no desktop e no VR).
   fog.color = isEnraged() ? FOG_ENRAGED_COLOR : mapTheme(currentTheme()).fogColor;
+  // Afundando nas Poolrooms: debaixo d'água quase não se enxerga.
+  if (window.quantumPlayer?.underwater) {
+    fog.color = '#021b1d';
+    fog.density = Math.max(fog.density, 0.55);
+  }
   elements['backrooms-scene'].setAttribute('fog', fog);
 }
 
@@ -781,8 +785,10 @@ function transitionToNextFloor() {
   }, 900);
 }
 
+// A entrada depende do tamanho da célula do mapa (as Poolrooms são mais amplas).
 function resetPlayerPosition() {
-  elements['backrooms-scene'].emit('player-teleport', START_POSITION);
+  const cellSize = mapTheme(currentTheme()).cellSize || CELL_SIZE;
+  elements['backrooms-scene'].emit('player-teleport', startPosition(MAZE_SIZE, cellSize));
 }
 
 // Sanidade zerada: o jogador se perde e recomeça do andar 1.
@@ -889,7 +895,7 @@ function updateSurvival() {
     if (!monsterWarned) {
       monsterWarned = true;
       elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#00262a', duration: 900, peak: 0.6 });
-      setHint('TEM ALGO NA PISCINA — Afaste-se da borda. De perto, ele tira sua sanidade.');
+      setHint('TEM ALGO NA ÁGUA — Nade para longe ou suba numa ilha seca. De perto, ele tira sua sanidade.');
     }
     if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
   }
@@ -1075,13 +1081,17 @@ function bindGameEvents() {
   scene.addEventListener('interaction-hint', ({ detail }) => {
     if (isActive()) setHint(detail.text);
   });
+  // Poolrooms: afundou e ficou sem ar (swim-controller.js).
+  scene.addEventListener('player-drowned', () => {
+    if (!isActive() || transitioning) return;
+    setSanity(0);
+    loseSanity();
+    setHint('VOCÊ SE AFOGOU — Na água funda, não pare de mexer os braços (no PC, aperte ESPAÇO sem parar).');
+  });
+  scene.addEventListener('underwater-changed', () => syncAtmosphere());
   scene.addEventListener('phase-shift-attempt', resolvePhaseShift);
   scene.addEventListener('phase-shift-blocked', ({ detail }) => {
     if (!isActive()) return;
-    if (detail?.reason === 'water') {
-      setHint('ÁGUA DO OUTRO LADO — O salto não cai dentro da piscina.');
-      return;
-    }
     setHint(detail?.reason === 'superposed'
       ? 'PAREDE ROXA — O salto não passa. Ligue o visor (Z) e encoste quando ela estiver transparente.'
       : 'NADA PARA ATRAVESSAR — Encoste as palmas numa parede.');
