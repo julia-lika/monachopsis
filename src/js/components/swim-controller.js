@@ -173,7 +173,10 @@ AFRAME.registerComponent('swim-controller', {
       if (arms > this.data.armDeadzone) this.stroke = Math.min(1, this.stroke + (arms - this.data.armDeadzone) * this.data.armGain * dt);
       this.stroke = Math.max(0, this.stroke - this.data.strokeDecay * dt);
       if (this.stroke > 0.05) this.sink = Math.max(0, this.sink - this.data.riseSpeed * Math.min(1, this.stroke * 3) * dt);
-      else this.sink = Math.min(this.data.maxSink, this.sink + this.data.sinkSpeed * dt);
+      // Mãos na parede carregando o Salto de Fase (hand-gestures.js): não afunda.
+      else if (!(this.el.components['hand-gestures']?.phaseCharge > 0)) {
+        this.sink = Math.min(this.data.maxSink, this.sink + this.data.sinkSpeed * dt);
+      }
       // Altura dos olhos sem o deslocamento do rig (em pé, sentado ou no VR).
       const eyeHeight = this.headEl ? this.headEl.object3D.position.y : 1.6;
       target = this.data.waterLevel + this.data.floatEyes - this.sink - eyeHeight;
