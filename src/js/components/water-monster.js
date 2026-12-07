@@ -14,8 +14,9 @@ AFRAME.registerComponent('water-monster', {
     // Alcance (células, em linha reta) em que ele sente o jogador e vem atrás.
     // 40 = o andar inteiro (23 x 23): ele sempre segue pelos canais.
     senseCells: { type: 'number', default: 40 },
-    // O busto tem 2 unidades de altura: 1,35 = ~2,7 m de altura e 2,6 m de ombros.
-    scale: { type: 'number', default: 1.35 },
+    // O busto tem 2 unidades de altura: 1,5 = 3 m de altura e ~2,9 m de ombros
+    // (emergido, o alto da cabeça quase encosta no teto de 2,8 m).
+    scale: { type: 'number', default: 1.5 },
   },
 
   init() {
@@ -32,33 +33,36 @@ AFRAME.registerComponent('water-monster', {
     this.model.setAttribute('gltf-model', '#water-monster-model');
     this.model.setAttribute('scale', `${this.data.scale} ${this.data.scale} ${this.data.scale}`);
     this.model.addEventListener('model-loaded', () => {
-      // As normais suaves já vêm no GLB (calculadas sem as costuras de UV;
-      // recalcular aqui deixaria riscos nas costuras). A textura original é quase
-      // preta (média ~5%): clareia 4x e dá um brilho de pele molhada para o
-      // rosto e os ombros terem forma, em vez de virar uma mancha preta.
+      // Visual do umibozu: uma silhueta escura e gigante na névoa, sem detalhe
+      // de pele, só com dois olhos brancos acesos. As normais suaves já vêm no
+      // GLB (recalcular aqui deixaria riscos nas costuras de UV).
       this.model.object3D.traverse((object) => {
         if (!object.isMesh) return;
         if (!object.geometry.attributes.normal) object.geometry.computeVertexNormals();
         object.material.flatShading = false;
-        object.material.color.setRGB(4, 4.4, 4.4);
-        object.material.roughness = 0.28;
-        object.material.metalness = 0.05;
-        // Os olhos brilham: o GLB traz uma máscara de emissão só com os olhos
-        // pintados (o resto do corpo não emite nada).
+        object.material.color.setRGB(0.55, 0.62, 0.66);
+        object.material.roughness = 0.75;
+        object.material.metalness = 0;
         if (object.material.emissiveMap) {
           object.material.emissive.set('#ffffff');
-          object.material.emissiveIntensity = 1.6;
+          object.material.emissiveIntensity = 5;
         }
         object.material.needsUpdate = true;
       });
     });
     this.el.appendChild(this.model);
-    // Luz fria presa ao monstro, na frente e acima do rosto: ele sempre fica
-    // iluminado de quem olha, mesmo longe das luminárias.
-    this.light = document.createElement('a-entity');
-    this.light.setAttribute('light', 'type: point; color: #bff6ff; intensity: 1.4; distance: 6; decay: 1.2');
-    this.light.setAttribute('position', `0 ${this.data.scale * 1.1} ${this.data.scale * 1.6}`);
-    this.el.appendChild(this.light);
+    // Halo branco em cada olho: aparece através da névoa, como os dois pontos
+    // de luz da silhueta (posição dos olhos no modelo, que vai de -1 a 1).
+    this.eyeGlows = [[-0.198, 0.443, 0.47], [0.17, 0.447, 0.47]].map(([x, y, z]) => {
+      const sprite = new THREE.Sprite(this.eyeMaterial());
+      sprite.position.set(x, y, z);
+      sprite.scale.set(0.16, 0.16, 1);
+      this.model.object3D.add(sprite);
+      return sprite;
+    });
+    // Relâmpagos: com ele por perto, de tempos em tempos a luz do salão pisca
+    // forte duas vezes e revela a silhueta (ver flash()).
+    this.nextFlash = 0;
     this.el.object3D.visible = false;
 
     this.onWater = ({ detail }) => {
@@ -77,6 +81,39 @@ AFRAME.registerComponent('water-monster', {
     };
     this.el.sceneEl.addEventListener('pool-water-updated', this.onWater);
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
+  },
+
+  eyeMaterial() {
+    if (!this.eyeTexture) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.18, 'rgba(255,255,255,0.95)');
+      gradient.addColorStop(0.45, 'rgba(220,240,255,0.25)');
+      gradient.addColorStop(1, 'rgba(200,230,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+      this.eyeTexture = new THREE.CanvasTexture(canvas);
+    }
+    return new THREE.SpriteMaterial({
+      map: this.eyeTexture, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
+    });
+  },
+
+  // Relâmpago: a luz ambiente do salão estoura duas vezes em seguida.
+  flash() {
+    const light = document.getElementById('ambient-light');
+    if (!light || this.flashing) return;
+    this.flashing = true;
+    const base = light.getAttribute('light')?.intensity ?? 0.2;
+    const set = (value) => light.setAttribute('light', 'intensity', value);
+    set(base + 2.2);
+    window.setTimeout(() => set(base), 90);
+    window.setTimeout(() => set(base + 1.6), 230);
+    window.setTimeout(() => { set(base); this.flashing = false; }, 360);
   },
 
   remove() {
@@ -209,6 +246,12 @@ AFRAME.registerComponent('water-monster', {
     const waterline = -0.5 - 0.25 * this.rise + 1.7 * this.dive;
     position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
+
+    // Relâmpagos com ele a menos de ~10 m (a cada 7 a 16 s).
+    if (hunting && gap < 10 && time > this.nextFlash) {
+      if (this.nextFlash) this.flash();
+      this.nextFlash = time + 7000 + Math.random() * 9000;
+    }
 
     if (window.quantumPlayer) {
       window.quantumPlayer.waterMonster = playing ? { distance: gap, risen: Math.max(0, this.rise - this.dive) } : null;
