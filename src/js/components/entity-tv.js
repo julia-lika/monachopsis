@@ -12,6 +12,7 @@ const TV_CORRIDOR = { near: -1.2, far: -11 };
 // água no fundo do salão, os olhos acendem, fica olhando e afunda de novo.
 const POOL_CYCLE_MS = 26000;
 const POOL_SCALE = { width: 2.8, height: 3.6 };
+const POOL_VIDEO = 'assets/video/cam07-umibozu.mp4?v=alagado1';
 
 function tvTextureFrom(selector, repeatX, repeatY) {
   const image = document.querySelector(selector);
@@ -53,6 +54,7 @@ AFRAME.registerComponent('entity-tv', {
   },
 
   remove() {
+    this.poolVideo?.pause();
     this.target.dispose();
     this.disposables.forEach((item) => item.dispose());
     this.overlayTexture?.dispose();
@@ -350,6 +352,7 @@ AFRAME.registerComponent('entity-tv', {
     screen.setAttribute('material', 'shader: flat; color: #ffffff');
     screen.addEventListener('loaded', () => {
       const material = screen.getObject3D('mesh').material;
+      this.screenMaterial = material;
       material.map = this.target.texture;
       material.needsUpdate = true;
     });
@@ -365,6 +368,7 @@ AFRAME.registerComponent('entity-tv', {
     overlay.setAttribute('height', 0.63);
     overlay.setAttribute('position', '-0.02 0 0.004');
     overlay.setAttribute('material', 'shader: flat; transparent: true; color: #ffffff');
+    this.overlayEl = overlay;
     overlay.addEventListener('loaded', () => {
       const material = overlay.getObject3D('mesh').material;
       material.map = this.overlayTexture;
@@ -469,14 +473,42 @@ AFRAME.registerComponent('entity-tv', {
       return;
     }
     if (poolroomsSelected()) {
-      this.buildPoolScene();
-      this.updatePool(time);
-      this.drawOverlay(time, null, 'CAM 07 // POOLROOMS');
-      this.renderFeed(this.pool.scene, this.pool.camera);
+      this.showPoolVideo(true);
       return;
     }
+    this.showPoolVideo(false);
     this.drawOverlay(time);
     this.renderFeed();
+  },
+
+  // Poolrooms: a TV passa o vídeo CAM 07 (gravado da cena de buildPoolScene, com
+  // a legenda e o chiado já no vídeo), em loop e sem som.
+  showPoolVideo(on) {
+    if (!on && !this.poolVideoOn) return;
+    if (on && !this.poolVideo) {
+      const video = document.createElement('video');
+      video.src = POOL_VIDEO;
+      video.loop = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.crossOrigin = 'anonymous';
+      video.preload = 'auto';
+      this.poolVideo = video;
+      this.poolVideoTexture = new THREE.VideoTexture(video);
+      if ('colorSpace' in this.poolVideoTexture) this.poolVideoTexture.colorSpace = THREE.SRGBColorSpace;
+      this.disposables.push(this.poolVideoTexture);
+    }
+    if (!this.screenMaterial) return;
+    this.poolVideoOn = on;
+    this.screenMaterial.map = on ? this.poolVideoTexture : this.target.texture;
+    this.screenMaterial.needsUpdate = true;
+    if (this.overlayEl) this.overlayEl.object3D.visible = !on;
+    if (on) {
+      if (this.poolVideo.paused) this.poolVideo.play().catch(() => {});
+    } else {
+      this.poolVideo?.pause();
+    }
   },
 
   renderLive(live) {
