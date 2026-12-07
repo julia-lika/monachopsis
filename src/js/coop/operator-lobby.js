@@ -3,8 +3,8 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261204-spray1';
-import { drawOperatorMap } from './operator-map.js?v=20261204-rep1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261207-limbo1';
+import { drawLimboMap, drawOperatorMap } from './operator-map.js?v=20261207-limbo1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261203-hud1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
@@ -557,7 +557,8 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillStyle = '#050504';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     const mapSize = 760;
-    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
+    if (host.limbo) drawLimboMap(ctx, host.limbo, { x: 20, y: 20, size: mapSize }, now);
+    else drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     if (!linked) {
@@ -568,7 +569,7 @@ AFRAME.registerComponent('operator-lobby', {
     } else if (window.coopCorridorThreat) drawInterference(ctx, 20, 20, mapSize, mapSize);
 
     const playing = host.playing();
-    if (!playing) {
+    if (!playing && !host.limbo) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
       ctx.fillRect(20, 20, mapSize, mapSize);
       ctx.textAlign = 'center';
@@ -802,10 +803,11 @@ function drawExplorerQps(canvas) {
   const state = host?.world?.state;
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
-  if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
+  if (host?.limbo) drawLimboMap(ctx, host.limbo, { x: pad, y: pad + 72, size }, performance.now());
+  else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
   if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
-  if (!host?.playing()) {
+  if (!host?.playing() && !host?.limbo) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
     ctx.fillRect(pad, pad + 72, size, size);
     ctx.fillStyle = '#d8bc75';

@@ -125,6 +125,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   }
 
   function sendFloor(reason) {
+    host.limbo = null;
     // Andar novo: o explorador manda as garrafas e o repelente de novo.
     host.items = [];
     host.lastSentVersion = world.state.version;
@@ -162,6 +163,40 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     });
     if (events.some((event) => event.type === 'learned')) writeJson(RL_STORAGE_KEY, agent.table());
     sendWorld(fx);
+  }
+
+  // Limbo do anjo: o explorador zerou a sanidade e precisa levar o anjo até a
+  // flor. O telão do operador troca o mapa pelo labirinto da janela.
+  const validPoint = (point) => point && Number.isFinite(point.u) && Number.isFinite(point.v);
+  function handleLimbo(message, now) {
+    if (message.s === 'enter') {
+      const n = Math.max(2, Math.min(12, Math.round(message.n) || 0));
+      const walls = Array.isArray(message.walls)
+        ? message.walls.filter((wall) => Array.isArray(wall) && wall.length === 4 && wall.every(Number.isFinite)).slice(0, 200)
+        : [];
+      if (!walls.length || !validPoint(message.goal) || !validPoint(message.angel)) return;
+      host.limbo = { n, walls, goal: message.goal, angel: message.angel, held: false, state: 'playing', since: now };
+      record('limbo-enter', {});
+      log('O explorador zerou a sanidade e caiu no LIMBO: guie o anjo até a flor pelo telão');
+      return;
+    }
+    if (!host.limbo) return;
+    if (validPoint(message.angel)) host.limbo.angel = message.angel;
+    if (message.s === 'angel') host.limbo.held = Boolean(message.held);
+    if (message.s === 'fail') {
+      host.limbo.state = 'fail';
+      record('limbo-fail', {});
+      log('O anjo encostou na parede: GAME OVER');
+    }
+    if (message.s === 'win') {
+      host.limbo.state = 'win';
+      record('limbo-win', {});
+      log('O anjo chegou na flor: a janela abriu');
+    }
+    if (message.s === 'exit') {
+      host.limbo = null;
+      log('O explorador voltou do limbo para onde estava');
+    }
   }
 
   function handleMessage(message) {
@@ -242,7 +277,11 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'visor':
         record('visor', { on: Boolean(message.on), energy: message.energy });
         break;
+      case 'limbo':
+        handleLimbo(message, now);
+        break;
       case 'sanity-lost':
+        host.limbo = null;
         endPhase('sanity');
         world.restart(now);
         host.explorerActive = false;

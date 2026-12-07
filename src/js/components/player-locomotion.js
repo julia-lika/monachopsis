@@ -313,6 +313,17 @@ AFRAME.registerComponent('player-locomotion', {
 
     if (!this.lastValid) this.lastValid = { x: head.x, z: head.z };
 
+    // Limbo do anjo (duo): o quarto tem a própria colisão, fora do labirinto.
+    const limbo = window.quantumLimbo;
+    if (limbo?.active && limbo.origin) {
+      const inRoom = limbo.resolveMove(this.lastValid, { x: head.x + move.x - this.lastValid.x, z: head.z + move.z - this.lastValid.z });
+      rig.position.x += inRoom.x - head.x;
+      rig.position.z += inRoom.z - head.z;
+      this.lastValid = inRoom;
+      this.isMoving = move.lengthSq() > 1e-6;
+      return;
+    }
+
     // Encostar numa parede em superposição a MEDE (qubit simulado, regra de Born).
     const measured = physics.observeSuperposedWalls(world, this.lastValid.x, this.lastValid.z, physics.PLAYER_RADIUS, this.sceneTime);
     (measured || []).forEach((result) => {
@@ -383,7 +394,7 @@ AFRAME.registerComponent('player-locomotion', {
     const world = window.quantumWorld;
     const physics = window.quantumPhysics;
     const head = this.tracker?.head.world;
-    if (!world || !physics || !head) return;
+    if (!world || !physics || !head || window.quantumLimbo?.active) return;
 
     const current = physics.worldToCell(world, head.x, head.z);
     if (!physics.isCellSolid(world, current.x, current.z)) return;

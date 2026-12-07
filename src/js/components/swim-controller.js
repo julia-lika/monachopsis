@@ -121,7 +121,7 @@ AFRAME.registerComponent('swim-controller', {
     const world = window.quantumWorld;
     const physics = window.quantumPhysics;
     const head = this.el.components['xr-hands']?.head?.world;
-    if (!world || !physics || !head || window.quantumPlayer?.mapTheme !== 'poolrooms') return false;
+    if (!world || !physics || !head || window.quantumPlayer?.mapTheme !== 'poolrooms' || window.quantumLimbo?.active) return false;
     const cell = physics.worldToCell(world, head.x, head.z);
     return physics.isWaterCell(world, cell.x, cell.z);
   },

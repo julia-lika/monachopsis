@@ -184,6 +184,14 @@ cap, metal shoulder and nozzle) and exported with GLTFExporter (label at 1024 px
 ~0.18 MB). In duo it is the REPELENTE DE SORRISOS found in the last phase and used
 in the finale. The node `cap` is hidden after the first spray.
 
+`models/limbo-angel.glb` (winged eye, nodes `asas` and `olho`) and
+`models/limbo-flower.glb` (flower with an eye) are Lika's own models. They are
+the ANGEL and the FLOWER of the duo limbo (`js/coop/angel-limbo.js`): when the
+explorer's sanity runs out, they guide the angel through the maze window to the
+flower. The dreamcore room and the maze are built in code, inspired by
+"wall-dreamcore" by CatLoveCheese and "Maze" by theannoyingdoggo on Sketchfab
+(CC BY 4.0); no geometry from those models is included.
+
 `models/hazmat-agent.glb` is "Backrooms Rigged Hazmat" by Loco, licensed CC BY 4.0.
 Textures were resized to 512 px with gltf-transform (3.2 MB → 2.4 MB). In duo it is
 the skin of both agents: when the explorer reaches the operator's room, each player

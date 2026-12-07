@@ -76,6 +76,9 @@ const coop = () => (window.quantumCoop?.active && window.quantumCoop.role === 'e
 // normal, mas não desce de andar e não mexe no save do solo.
 const operatorMode = () => Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
 let coopRequest = false;
+// Duo: no limbo do anjo (angel-limbo.js) o jogo do labirinto fica parado.
+let inLimbo = false;
+const LIMBO_SANITY = 40;
 let coopBlocks = 0;
 // Duo: sanidade perdida por segundo dentro de uma jaula da IA.
 const COOP_CAGE_DRAIN = 1.6;
@@ -256,7 +259,7 @@ function setSanity(value) {
 }
 
 function isActive() {
-  return started && !paused && !transitioning;
+  return started && !paused && !transitioning && !inLimbo;
 }
 
 function objectiveText() {
@@ -464,6 +467,7 @@ function escapeBackrooms() {
 
 // Sanidade baixa engrossa a névoa e escurece o andar.
 function syncAtmosphere() {
+  if (inLimbo) return;
   const madness = 1 - game.current.sanity / 100;
   // Perto da entidade a névoa engrossa: em VR é o substituto do blur (CSS não aparece).
   const contact = window.quantumPlayer?.effects?.contact ?? 0;
@@ -798,11 +802,33 @@ function playSanitySound() {
 }
 
 function loseSanity() {
-  if (transitioning) return;
+  if (transitioning || inLimbo) return;
   if (coop()) {
     // O operador recomeça o andar 1 e manda de volta (enterCoopFloor).
     if (coopRequest) return;
     playSanitySound();
+    // Primeiro o limbo do anjo: levar o anjo até a flor devolve o explorador
+    // para onde estava; encostar nas paredes é GAME OVER (recomeça a fase).
+    const limbo = window.quantumLimbo;
+    if (limbo && coop().phase != null && limbo.enter({
+      win: () => {
+        inLimbo = false;
+        setSanity(LIMBO_SANITY);
+        window.quantumPlayer.active = isActive();
+        syncAtmosphere();
+        renderTelemetry();
+      },
+      fail: () => {
+        inLimbo = false;
+        coopRequest = true;
+        coop().send({ t: 'sanity-lost' });
+        window.setTimeout(() => { coopRequest = false; }, 4000);
+      },
+    })) {
+      inLimbo = true;
+      window.quantumPlayer.active = false;
+      return;
+    }
     coopRequest = true;
     coop().send({ t: 'sanity-lost' });
     window.setTimeout(() => { coopRequest = false; }, 4000);
@@ -1240,6 +1266,10 @@ function applyCoopWorld(message) {
 // Andar novo vindo do operador. reason: join/start (sem animação), stairs
 // (descida) ou sanity (sanidade zerada, volta ao andar 1).
 function enterCoopFloor(message) {
+  if (inLimbo) {
+    window.quantumLimbo?.abort();
+    inLimbo = false;
+  }
   const renderFloor = coopRenderFloor(message);
   const sameFloor = coop()?.phase === message.floor && message.bits === game.current.currentBitstring;
   const apply = () => {
@@ -1324,7 +1354,7 @@ function coopEffect(kind) {
   if (kind === 'blocked') {
     window.quantumDecoherence?.signal?.();
     coopBlocks += 1;
-    if (coopBlocks <= 2) setHint('UMA PAREDE SE FECHOU — Pergunte ao operador por onde ir.');
+    if (coopBlocks <= 2 && !inLimbo) setHint('UMA PAREDE SE FECHOU — Pergunte ao operador por onde ir.');
   }
   if (kind === 'trapped') {
     window.quantumDecoherence?.signal?.();

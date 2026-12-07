@@ -57,6 +57,10 @@ function createHandState() {
     rayDirection: new THREE.Vector3(0, 0, -1),
     previous: new THREE.Vector3(),
     world: new THREE.Vector3(),
+    // Ponto da pinça (entre a ponta do polegar e a do indicador; no controle,
+    // a ponta do raio). Usado para pegar coisas pequenas, como o anjo do limbo.
+    pinchLocal: new THREE.Vector3(),
+    pinchWorld: new THREE.Vector3(),
     velocity: new THREE.Vector3(),
     thumbstick: { x: 0, y: 0 },
   };
@@ -185,6 +189,7 @@ AFRAME.registerComponent('xr-hands', {
         hand.thumbstick.y = 0;
       }
       hand.world.copy(hand.position).applyMatrix4(this.el.object3D.matrixWorld);
+      hand.pinchWorld.copy(hand.pinchLocal).applyMatrix4(this.el.object3D.matrixWorld);
       this.markers[side].object3D.position.copy(hand.position);
       this.markers[side].object3D.visible = hand.tracked;
     });
@@ -204,6 +209,23 @@ AFRAME.registerComponent('xr-hands', {
       hand.rayOrigin.set(p.x, p.y, p.z);
       hand.rayDirection.set(0, 0, -1).applyQuaternion(this.lookQuat.set(q.x, q.y, q.z, q.w));
       hand.rayValid = true;
+    }
+
+    let pinch = null;
+    if (source.hand && frame.getJointPose) {
+      const thumb = source.hand.get('thumb-tip');
+      const index = source.hand.get('index-finger-tip');
+      const a = thumb && frame.getJointPose(thumb, referenceSpace);
+      const b = index && frame.getJointPose(index, referenceSpace);
+      if (a && b) {
+        const pa = a.transform.position;
+        const pb = b.transform.position;
+        pinch = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2, z: (pa.z + pb.z) / 2 };
+      }
+    }
+    if (!pinch && rayPose) {
+      const p = rayPose.transform.position;
+      pinch = { x: p.x + hand.rayDirection.x * 0.04, y: p.y + hand.rayDirection.y * 0.04, z: p.z + hand.rayDirection.z * 0.04 };
     }
 
     let pose = null;
@@ -230,6 +252,8 @@ AFRAME.registerComponent('xr-hands', {
     if (!Number.isFinite(hand.velocity.x) || hand.position.distanceTo(hand.previous) > 0.25) hand.velocity.set(0, 0, 0);
     hand.tracked = true;
     hand.isHand = Boolean(source.hand);
+    if (pinch) hand.pinchLocal.set(pinch.x, pinch.y, pinch.z);
+    else hand.pinchLocal.set(x, y, z);
 
     const axes = source.gamepad?.axes || [];
     hand.thumbstick.x = axes[2] ?? 0;

@@ -163,3 +163,66 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
   }
   ctx.restore();
 }
+
+// Limbo do anjo: o labirinto da janela visto de frente, com o anjo e a flor.
+// O operador vê todas as paredes; o explorador, só as de perto do anjo.
+export function drawLimboMap(ctx, limbo, { x: ox = 0, y: oy = 0, size: sizePx }, now = performance.now()) {
+  const n = limbo.n;
+  const pad = sizePx * 0.08;
+  const cell = (sizePx - pad * 2) / n;
+  const px = (u) => pad + u * cell;
+  const py = (v) => pad + (n - v) * cell;
+  ctx.save();
+  ctx.translate(ox, oy);
+  const sky = ctx.createLinearGradient(0, 0, 0, sizePx);
+  sky.addColorStop(0, '#1b1636');
+  sky.addColorStop(0.6, '#4a3d78');
+  sky.addColorStop(1, '#b98fb4');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, sizePx, sizePx);
+
+  ctx.fillStyle = limbo.state === 'win' ? 'rgba(246, 215, 234, 0.25)' : '#f6d7ea';
+  limbo.walls.forEach(([u0, v0, u1, v1]) => {
+    ctx.fillRect(px(u0), py(v1), (u1 - u0) * cell, (v1 - v0) * cell);
+  });
+
+  // Flor (destino).
+  const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+  ctx.fillStyle = `rgba(255, 170, 210, ${0.35 + 0.3 * pulse})`;
+  ctx.beginPath();
+  ctx.arc(px(limbo.goal.u), py(limbo.goal.v), cell * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ff7fb8';
+  ctx.beginPath();
+  ctx.arc(px(limbo.goal.u), py(limbo.goal.v), cell * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Anjo: amarelo; com anel quando o explorador está guiando.
+  const ax = px(limbo.angel.u);
+  const ay = py(limbo.angel.v);
+  const fail = limbo.state === 'fail';
+  ctx.fillStyle = fail ? `rgba(255, 40, 60, ${0.6 + 0.4 * Math.sin(now / 70)})` : '#fff3a8';
+  ctx.beginPath();
+  ctx.arc(ax, ay, cell * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  if (limbo.held && !fail) {
+    ctx.strokeStyle = 'rgba(255, 243, 168, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ax, ay, cell * 0.32, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(pad * 0.42)}px "Courier New", monospace`;
+  ctx.fillStyle = '#f3e6ff';
+  const title = fail ? 'O ANJO ENCOSTOU NA PAREDE — GAME OVER'
+    : (limbo.state === 'win' ? 'A JANELA ABRIU — O EXPLORADOR ESTÁ VOLTANDO'
+      : 'LIMBO — GUIE O ANJO ATÉ A FLOR PELA VOZ');
+  ctx.fillText(title, sizePx / 2, pad / 2);
+  ctx.font = `${Math.round(pad * 0.32)}px "Courier New", monospace`;
+  ctx.fillStyle = 'rgba(243, 230, 255, 0.75)';
+  ctx.fillText(limbo.held ? 'O ANJO ESTÁ SEGUINDO O EXPLORADOR' : 'O ANJO ESTÁ PARADO, ESPERANDO A MÃO OU O OLHAR', sizePx / 2, sizePx - pad / 2);
+  ctx.restore();
+}
