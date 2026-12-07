@@ -1,8 +1,7 @@
 // Monstro das Poolrooms (o umibozu): um busto escuro GIGANTE que só nada na
 // água funda (planFlood em map-themes.js). Quando o jogador está no alcance, ele segue
-// pela água (busca em largura) até o ponto mais perto dele. Vagando, a cabeça
-// fica para fora até o nariz (os olhos brilham rente à água); de perto, ele
-// sobe até o queixo. Os ombros ficam sempre debaixo d'água. Perto dele a sanidade despenca
+// pela água (busca em largura) até o ponto mais perto dele. A cabeça e os
+// ombros ficam sempre para fora da água; de perto, ele sobe mais um pouco. Perto dele a sanidade despenca
 // (phase-zero lê window.quantumPlayer.waterMonster). Ele nunca sai da água.
 const MONSTER_N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -196,7 +195,7 @@ AFRAME.registerComponent('water-monster', {
     // Distância real (m) até a cabeça do jogador, no plano.
     const gap = Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z);
     if (hunting && gap < 5) this.turnTo(Math.atan2(this.headPosition.x - position.x, this.headPosition.z - position.z), dt);
-    // Sobe até o queixo quando o jogador está a menos de ~4,5 m.
+    // Sobe mais um pouco quando o jogador está a menos de ~4,5 m.
     const wantRise = hunting ? Math.min(1, Math.max(0, (4.5 - gap) / 2)) : 0;
     this.rise += (wantRise - this.rise) * Math.min(1, dt * 1.8);
     // Debaixo de ponte: mergulha (some sob a laje) e volta do outro lado.
@@ -204,10 +203,10 @@ AFRAME.registerComponent('water-monster', {
     this.dive += ((underBridge ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
     const s = this.data.scale;
     const bob = Math.sin(time / 650) * 0.05;
-    // Linha d'água no modelo (y de -1 a 1; olhos em ~0,45, queixo em ~0):
-    // logo abaixo dos olhos vagando e no queixo quando chega perto do jogador.
-    // Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
-    const waterline = 0.3 - 0.33 * this.rise + 1.7 * this.dive;
+    // Linha d'água no modelo (y de -1 a 1; olhos em ~0,45, ombros em ~-0,3):
+    // no peito vagando (cabeça e ombros para fora) e um pouco mais baixa quando
+    // ele chega perto do jogador. Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
+    const waterline = -0.5 - 0.25 * this.rise + 1.7 * this.dive;
     position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
 
