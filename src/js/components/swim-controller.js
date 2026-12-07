@@ -148,6 +148,14 @@ AFRAME.registerComponent('swim-controller', {
     this.el.sceneEl.emit('interaction-hint', { text });
   },
 
+  // Algum painel do pulso (wrist-hud = Q-Link, qps-map = mapa) aberto no VR.
+  readingWrist() {
+    return [...this.el.querySelectorAll('[wrist-hud],[qps-map]')].some((el) => {
+      const panel = el.components['wrist-hud'] || el.components['qps-map'];
+      return (panel?.opacity ?? 0) > 0.5;
+    });
+  },
+
   tick(time, delta) {
     const player = window.quantumPlayer || {};
     const rig = this.el.object3D;
@@ -173,8 +181,9 @@ AFRAME.registerComponent('swim-controller', {
       if (arms > this.data.armDeadzone) this.stroke = Math.min(1, this.stroke + (arms - this.data.armDeadzone) * this.data.armGain * dt);
       this.stroke = Math.max(0, this.stroke - this.data.strokeDecay * dt);
       if (this.stroke > 0.05) this.sink = Math.max(0, this.sink - this.data.riseSpeed * Math.min(1, this.stroke * 3) * dt);
-      // Mãos na parede carregando o Salto de Fase (hand-gestures.js): não afunda.
-      else if (!(this.el.components['hand-gestures']?.phaseCharge > 0)) {
+      // Mãos na parede carregando o Salto de Fase (hand-gestures.js) ou lendo um
+      // painel do pulso (Q-Link ou QPS): não afunda.
+      else if (!(this.el.components['hand-gestures']?.phaseCharge > 0) && !this.readingWrist()) {
         this.sink = Math.min(this.data.maxSink, this.sink + this.data.sinkSpeed * dt);
       }
       // Altura dos olhos sem o deslocamento do rig (em pé, sentado ou no VR).
