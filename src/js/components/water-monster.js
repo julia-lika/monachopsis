@@ -14,9 +14,10 @@ AFRAME.registerComponent('water-monster', {
     // Alcance (células, em linha reta) em que ele sente o jogador e vem atrás.
     // 40 = o andar inteiro (23 x 23): ele sempre segue pelos canais.
     senseCells: { type: 'number', default: 40 },
-    // O busto tem 2 unidades de altura: 1,5 = 3 m de altura e ~2,9 m de ombros
-    // (emergido, o alto da cabeça quase encosta no teto de 2,8 m).
-    scale: { type: 'number', default: 1.5 },
+    // O busto tem 2 unidades de altura: 4 = 8 m de busto. Vagando, o alto da
+    // cabeça fica a ~6 m da água; perto do jogador ele sobe até ~7 m (o teto das
+    // Poolrooms fica a 8,4 m, theme.wallHeight).
+    scale: { type: 'number', default: 4 },
   },
 
   init() {
@@ -43,20 +44,22 @@ AFRAME.registerComponent('water-monster', {
         object.material.color.setRGB(0.55, 0.62, 0.66);
         object.material.roughness = 0.75;
         object.material.metalness = 0;
-        if (object.material.emissiveMap) {
-          object.material.emissive.set('#ffffff');
-          object.material.emissiveIntensity = 5;
-        }
+        // O anel amarelo do emissiveMap do modelo brigava com o halo e deixava
+        // uma pupila escura fora do centro: os olhos agora são só os halos.
+        object.material.emissiveMap = null;
+        object.material.emissive.set('#000000');
         object.material.needsUpdate = true;
       });
     });
     this.el.appendChild(this.model);
     // Halo branco em cada olho: aparece através da névoa, como os dois pontos
     // de luz da silhueta (posição dos olhos no modelo, que vai de -1 a 1).
-    this.eyeGlows = [[-0.198, 0.443, 0.47], [0.17, 0.447, 0.47]].map(([x, y, z]) => {
+    // Centro exato de cada olho (média dos texels acesos da íris) e só um
+    // pouco à frente da córnea, para o halo não escorregar com a perspectiva.
+    this.eyeGlows = [[-0.196, 0.441, 0.45], [0.169, 0.445, 0.45]].map(([x, y, z]) => {
       const sprite = new THREE.Sprite(this.eyeMaterial());
       sprite.position.set(x, y, z);
-      sprite.scale.set(0.16, 0.16, 1);
+      sprite.scale.set(0.13, 0.13, 1);
       this.model.object3D.add(sprite);
       return sprite;
     });
@@ -90,9 +93,10 @@ AFRAME.registerComponent('water-monster', {
       canvas.height = 64;
       const ctx = canvas.getContext('2d');
       const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      // Miolo branco sólido (cobre a íris e a pupila do modelo) e halo suave.
       gradient.addColorStop(0, 'rgba(255,255,255,1)');
-      gradient.addColorStop(0.18, 'rgba(255,255,255,0.95)');
-      gradient.addColorStop(0.45, 'rgba(220,240,255,0.25)');
+      gradient.addColorStop(0.3, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.42, 'rgba(225,242,255,0.45)');
       gradient.addColorStop(1, 'rgba(200,230,255,0)');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, 64, 64);
@@ -210,7 +214,9 @@ AFRAME.registerComponent('water-monster', {
 
     if (!this.target) this.target = this.chooseNext(hunting, player);
     const position = this.el.object3D.position;
-    if (this.target) {
+    // Gigante: para a ~3,5 m do jogador (mais perto, a câmera entraria no corpo).
+    const near = hunting && Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z) < 3.5;
+    if (this.target && !near) {
       const goal = physics.cellToWorld(world, this.target.x, this.target.z);
       const dx = goal.x - position.x;
       const dz = goal.z - position.z;
@@ -231,15 +237,15 @@ AFRAME.registerComponent('water-monster', {
 
     // Distância real (m) até a cabeça do jogador, no plano.
     const gap = Math.hypot(this.headPosition.x - position.x, this.headPosition.z - position.z);
-    if (hunting && gap < 5) this.turnTo(Math.atan2(this.headPosition.x - position.x, this.headPosition.z - position.z), dt);
-    // Sobe mais um pouco quando o jogador está a menos de ~4,5 m.
-    const wantRise = hunting ? Math.min(1, Math.max(0, (4.5 - gap) / 2)) : 0;
+    if (hunting && gap < 10) this.turnTo(Math.atan2(this.headPosition.x - position.x, this.headPosition.z - position.z), dt);
+    // Sobe mais um pouco quando o jogador está a menos de ~8 m.
+    const wantRise = hunting ? Math.min(1, Math.max(0, (8 - gap) / 3)) : 0;
     this.rise += (wantRise - this.rise) * Math.min(1, dt * 1.8);
     // Debaixo de ponte: mergulha (some sob a laje) e volta do outro lado.
     const underBridge = this.bridges.has(this.key(this.cell)) || (this.target && this.bridges.has(this.key(this.target)));
     this.dive += ((underBridge ? 1 : 0) - this.dive) * Math.min(1, dt * 3);
     const s = this.data.scale;
-    const bob = Math.sin(time / 650) * 0.05;
+    const bob = Math.sin(time / 900) * 0.12;
     // Linha d'água no modelo (y de -1 a 1; olhos em ~0,45, ombros em ~-0,3):
     // no peito vagando (cabeça e ombros para fora) e um pouco mais baixa quando
     // ele chega perto do jogador. Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
@@ -247,8 +253,8 @@ AFRAME.registerComponent('water-monster', {
     position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
 
-    // Relâmpagos com ele a menos de ~10 m (a cada 7 a 16 s).
-    if (hunting && gap < 10 && time > this.nextFlash) {
+    // Relâmpagos com ele a menos de ~20 m (a cada 7 a 16 s).
+    if (hunting && gap < 20 && time > this.nextFlash) {
       if (this.nextFlash) this.flash();
       this.nextFlash = time + 7000 + Math.random() * 9000;
     }

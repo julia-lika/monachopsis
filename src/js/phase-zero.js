@@ -7,7 +7,7 @@ import {
   markStairsReached,
   recordMeasurement,
   saveGameState,
-} from './game-state.js?v=20261201-abyss1';
+} from './game-state.js?v=20261207-alto1';
 import {
   advanceQuantumStream,
   collapseQuantumState,
@@ -30,7 +30,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=20261127-2';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-swim1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
 
 const initialBits = '010110101100';
 const GEAR_STORAGE_KEY = 'quantum-backrooms-gear-v1';
@@ -87,7 +87,8 @@ const SURVIVAL_TICK_MS = 100;
 const FOG_BASE_DENSITY = 0.085;
 const FOG_ENRAGED_COLOR = '#2a0204';
 // Monstro da água das Poolrooms: raio (m) e queda de sanidade por segundo.
-const WATER_MONSTER = { radius: 2.7, drainPerSecond: 9 };
+// O umibozu tem ~8 m de largura (water-monster scale 4): o alcance acompanha.
+const WATER_MONSTER = { radius: 6, drainPerSecond: 9 };
 let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
@@ -1430,7 +1431,7 @@ window.setInterval(updateMonsterNear, 150);
 function syncMusic() {
   const floor = game.current.floor;
   // Andares das Poolrooms: sem as músicas das Backrooms (o som da piscina
-  // toca enquanto o jogador nada, ver syncPoolSound).
+  // e o de nado tocam no lugar, ver syncPoolSound).
   const pool = soloCampaign() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
   // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
@@ -1453,18 +1454,25 @@ function syncMusic() {
 }
 window.setInterval(syncMusic, 500);
 
-// Som de piscina coberta: só enquanto o jogador nada na água funda das
-// Poolrooms (swim-controller.js); entra e sai num fade curto.
-const POOL_SOUND_VOLUME = 0.55;
+// Poolrooms: o ambiente da piscina coberta fica ligado o andar todo; o som de
+// braçadas (swimming) entra e sai num fade curto só enquanto o jogador nada na
+// água funda (swim-controller.js).
+const POOL_AMBIENCE_VOLUME = 0.45;
+const POOL_SWIM_VOLUME = 0.6;
+let poolSwimSound = null;
+function fadeLoop(loop, target, full) {
+  const step = full / 8;
+  const volume = loop.volume + Math.max(-step, Math.min(step, target - loop.volume));
+  loop.volume = Math.max(0, Math.min(1, volume));
+  if (loop.volume > 0 && loop.paused) loop.play().catch(() => {});
+  else if (loop.volume === 0 && !loop.paused) loop.pause();
+}
 function syncPoolSound() {
-  const swimming = soloCampaign() && isActive() && currentTheme() === 'poolrooms' && Boolean(window.quantumPlayer?.swimming);
-  if (swimming && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
-  if (!poolAmbience) return;
-  const target = swimming ? POOL_SOUND_VOLUME : 0;
-  const step = POOL_SOUND_VOLUME / 8;
-  const volume = poolAmbience.volume + Math.max(-step, Math.min(step, target - poolAmbience.volume));
-  poolAmbience.volume = Math.max(0, Math.min(1, volume));
-  if (poolAmbience.volume > 0 && poolAmbience.paused) poolAmbience.play().catch(() => {});
-  else if (poolAmbience.volume === 0 && !poolAmbience.paused) poolAmbience.pause();
+  const pool = soloCampaign() && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
+  const swimming = pool && Boolean(window.quantumPlayer?.swimming);
+  if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
+  if (swimming && !poolSwimSound) poolSwimSound = new SeamlessLoop('assets/audio/poolrooms-swimming.mp3', 0);
+  if (poolAmbience) fadeLoop(poolAmbience, pool ? POOL_AMBIENCE_VOLUME : 0, POOL_AMBIENCE_VOLUME);
+  if (poolSwimSound) fadeLoop(poolSwimSound, swimming ? POOL_SWIM_VOLUME : 0, POOL_SWIM_VOLUME);
 }
 window.setInterval(syncPoolSound, 100);

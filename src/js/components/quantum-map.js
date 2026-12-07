@@ -1,5 +1,5 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-swim1';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-alto1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261207-gearE';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
@@ -128,7 +128,8 @@ AFRAME.registerComponent('quantum-map', {
     // Poolrooms: células maiores (salas mais amplas); lobby e Backrooms, 1,05 m.
     const cellSize = (!lobby && this.theme?.cellSize) || physics.CELL_SIZE;
     const size = map.maze.length;
-    const height = physics.WALL_HEIGHT;
+    // Poolrooms: paredes de 8,4 m (theme.wallHeight); lobby e Backrooms, 2,8 m.
+    const height = (!lobby && this.theme?.wallHeight) || physics.WALL_HEIGHT;
     const origin = -((cellSize * size) / 2) + cellSize / 2;
     const superposed = lobby
       ? (map.superposed ?? window.LOBBY_LAYOUT.superposed).map((wall) => ({ ...wall }))

@@ -30,6 +30,8 @@ export const MAP_THEMES = {
     fogColor: '#0a0805',
     skyColor: '#0a0805',
     water: false,
+    wallHeight: 2.8,
+    fixtures: { height: 2.6, distance: 5.5, intensity: 1.15 },
   },
   poolrooms: {
     id: 'poolrooms',
@@ -54,6 +56,10 @@ export const MAP_THEMES = {
     water: true,
     // Salas mais amplas: cada célula da grade tem 1,8 m (nas Backrooms, 1,05 m).
     cellSize: 1.8,
+    // Pé-direito de salão de piscina: o triplo das Backrooms (2,8 m).
+    wallHeight: 8.4,
+    // Luzes do teto mais altas: alcance e força maiores para chegar à água.
+    fixtures: { height: 8.1, distance: 18, intensity: 2.4 },
   },
 };
 

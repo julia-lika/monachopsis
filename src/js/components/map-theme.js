@@ -2,7 +2,7 @@
 // teto, luzes, céu e quais objetos aparecem. Fica na própria a-scene; o
 // phase-zero muda `name` a cada andar (o lobby e o cooperativo são sempre Backrooms).
 // As paredes e a água são do quantum-map (atributo `theme`).
-import { mapTheme } from '../map-themes.js?v=20261207-swim1';
+import { mapTheme } from '../map-themes.js?v=20261207-alto1';
 
 AFRAME.registerComponent('map-theme', {
   schema: {
@@ -20,13 +20,22 @@ AFRAME.registerComponent('map-theme', {
     floor?.setAttribute('material', theme.floor);
     // Poolrooms: o chão vem do quantum-map (só fora da água; na água há o fosso).
     if (floor) floor.object3D.visible = !theme.water;
-    $('#backrooms-ceiling')?.setAttribute('backrooms-wall', { texture: theme.ceiling.texture, repeat: theme.ceiling.repeat });
+    const ceiling = $('#backrooms-ceiling');
+    ceiling?.setAttribute('backrooms-wall', { texture: theme.ceiling.texture, repeat: theme.ceiling.repeat });
+    // O teto acompanha a altura das paredes do mapa (Poolrooms: 8,4 m).
+    if (ceiling) ceiling.object3D.position.y = theme.wallHeight || 2.8;
     $('#ambient-light')?.setAttribute('light', { color: theme.ambient.color, intensity: theme.ambient.intensity });
     $('#hemisphere-light')?.setAttribute('light', {
       color: theme.hemisphere.color, groundColor: theme.hemisphere.groundColor, intensity: theme.hemisphere.intensity,
     });
     const fixtures = $('[fixture-lights]');
-    fixtures?.querySelectorAll('[light]').forEach((light) => light.setAttribute('light', 'color', theme.fixtureColor));
+    const rig = theme.fixtures || { height: 2.6, distance: 5.5, intensity: 1.15 };
+    fixtures?.setAttribute('fixture-lights', { height: rig.height, distance: rig.distance, intensity: rig.intensity });
+    fixtures?.querySelectorAll('[light]').forEach((light) => {
+      light.setAttribute('light', { color: theme.fixtureColor, distance: rig.distance, intensity: rig.intensity });
+      light.object3D.position.y = rig.height;
+      if (light.hasAttribute('light-flicker')) light.setAttribute('light-flicker', { min: rig.intensity * 0.6, max: rig.intensity });
+    });
     $('a-sky')?.setAttribute('color', theme.skyColor);
     this.el.setAttribute('background', 'color', theme.skyColor);
 
