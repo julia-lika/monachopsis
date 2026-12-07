@@ -1049,6 +1049,9 @@ function bindGameEvents() {
   // ENTRAR NO LOBBY começa um jogo novo.
   function returnToMenu() {
     if (!started || transitioning || scene.is('vr-mode')) return;
+    // Duo: Esc só solta o mouse. Voltar ao menu tirava o explorador (ou o
+    // operador) do jogo sem botão para voltar, e nada mais era pego com E/Q.
+    if (window.quantumCoop?.active) return;
     persistProgress();
     started = false;
     paused = false;
