@@ -34,7 +34,7 @@ export const MAP_THEMES = {
   poolrooms: {
     id: 'poolrooms',
     label: 'POOLROOMS',
-    subtitle: 'NÍVEL 37',
+    subtitle: 'NÍVEL 0',
     wallTexture: 'assets/textures/poolrooms/tile-color.png',
     // A textura tem 4x4 azulejos de 25 cm: 1 repetição por metro.
     wallTile: 1,
