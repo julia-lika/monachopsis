@@ -3,13 +3,13 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261207-limbo1';
-import { drawLimboMap, drawOperatorMap } from './operator-map.js?v=20261207-limbo1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261207-limbo2';
+import { drawOperatorMap } from './operator-map.js?v=20261207-limbo2';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261203-hud1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=20261207-cctv1';
+import './operator-corridor.js?v=20261207-limbo2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -572,8 +572,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillStyle = '#050504';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     const mapSize = 760;
-    if (host.limbo) drawLimboMap(ctx, host.limbo, { x: 20, y: 20, size: mapSize }, now);
-    else drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
+    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     if (!linked) {
@@ -581,6 +580,9 @@ AFRAME.registerComponent('operator-lobby', {
         ? 'PASSO 2: CONECTE O QPS NO COMPUTADOR DO BALCÃO'
         : 'PASSO 1: PEGUE O QPS NA MESA DA PAREDE ESQUERDA';
       drawStatic(ctx, 20, 20, mapSize, mapSize, 'SEM SINAL DO QPS', step);
+    } else if (host.limbo) {
+      // Limbo do anjo: o operador não vê nada, só estática e o tempo.
+      drawStatic(ctx, 20, 20, mapSize, mapSize, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
     } else if (window.coopCorridorThreat) drawInterference(ctx, 20, 20, mapSize, mapSize);
 
     const playing = host.playing();
@@ -818,7 +820,7 @@ function drawExplorerQps(canvas) {
   const state = host?.world?.state;
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
-  if (host?.limbo) drawLimboMap(ctx, host.limbo, { x: pad, y: pad + 72, size }, performance.now());
+  if (host?.limbo) drawStatic(ctx, pad, pad + 72, size, size, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
   else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
   if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
@@ -862,6 +864,12 @@ function drawInterference(ctx, x, y, w, h) {
 }
 
 // Tela sem sinal (QPS ainda não conectado).
+function limboDetail(limbo) {
+  if (limbo.state === 'fail') return limbo.timeout ? 'O TEMPO ACABOU' : 'O ANJO ENCOSTOU NA PAREDE';
+  if (limbo.state === 'win') return 'O EXPLORADOR ESTÁ VOLTANDO';
+  return 'O EXPLORADOR ESTÁ NO LIMBO. A FLOR ESTÁ NO CORREDOR';
+}
+
 function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORTA DO CORREDOR') {
   ctx.save();
   ctx.fillStyle = '#0b0b0a';

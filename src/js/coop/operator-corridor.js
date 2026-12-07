@@ -34,6 +34,12 @@ const TOUCH_RADIUS = 0.06;
 const PRESS_DISTANCE = 1.7;
 const DOOR_SECONDS = 0.9;
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
+// Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar o anjo até
+// a flor, uma flor enorme vem pelo corredor até a porta do operador, no mesmo
+// minuto do relógio do explorador.
+const BLOOM_MODEL = 'url(assets/models/limbo-flower.glb)';
+const BLOOM_MS = 60000;
+const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
 const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
 const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
 // Porta de ferro: uma batida ao fechar; com a criatura do outro lado, o som
@@ -249,6 +255,15 @@ AFRAME.registerComponent('operator-corridor', {
     this.monster.appendChild(this.monsterBody);
     this.monster.object3D.visible = false;
     root.appendChild(this.monster);
+
+    // A flor do limbo (o modelo só carrega na primeira vez que ela aparece).
+    this.bloom = document.createElement('a-entity');
+    this.bloomBody = document.createElement('a-entity');
+    this.bloomBody.object3D.scale.setScalar(1.15);
+    this.bloomBody.object3D.position.y = 1.05;
+    this.bloom.appendChild(this.bloomBody);
+    this.bloom.object3D.visible = false;
+    root.appendChild(this.bloom);
 
     // Painel: uma botoeira (botão vermelho = porta, branco = luz) com etiquetas.
     this.panel = document.createElement('a-entity');
@@ -597,6 +612,7 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   feedStatus() {
+    if (this.bloom.object3D.visible) return this.bloomScared ? 'door' : 'coming';
     return this.monsterState === 'door' ? 'door' : (this.monsterState === 'coming' ? 'coming' : 'clear');
   },
 
@@ -615,6 +631,42 @@ AFRAME.registerComponent('operator-corridor', {
     if (fog && fogBefore !== undefined) fog.density = fogBefore;
     if (ambient) ambient.intensity = ambientBefore;
     hidden.forEach((plane) => { plane.object3D.visible = true; });
+  },
+
+  updateBloom(now, time) {
+    const limbo = window.coopOperator?.limbo;
+    const chasing = Boolean(this.path && limbo && (limbo.state === 'playing' || (limbo.state === 'fail' && limbo.timeout)));
+    if (!chasing) {
+      if (this.bloom.object3D.visible) this.bloom.object3D.visible = false;
+      this.bloomScared = false;
+      this.bloomSince = null;
+      return;
+    }
+    if (!this.bloomBody.hasAttribute('gltf-model')) this.bloomBody.setAttribute('gltf-model', BLOOM_MODEL);
+    if (this.bloomSince !== limbo.since) {
+      this.bloomSince = limbo.since;
+      this.bloomScared = false;
+      hint('UMA FLOR ESTÁ VINDO PELO CORREDOR — O explorador caiu no limbo e tem 1 minuto para sair. Feche a porta antes que ela chegue.');
+    }
+    const p = limbo.state === 'playing' ? Math.min(1, (now - limbo.since) / BLOOM_MS) : 1;
+    const point = this.pathPoint(p * Math.max(0, this.pathLength - 0.55));
+    this.bloom.object3D.visible = true;
+    this.bloom.object3D.position.set(point.x + Math.sin(time / 500) * 0.06, Math.sin(time / 330) * 0.05, point.z);
+    // Sempre de frente para o operador (o modelo olha para +Z).
+    const camera = this.el.sceneEl.camera;
+    if (camera) {
+      camera.getWorldPosition(this.toTarget);
+      this.bloom.object3D.rotation.set(0, Math.atan2(this.toTarget.x - point.x, this.toTarget.z - point.z), Math.sin(time / 260) * 0.04);
+    }
+    if (p >= 1 && !this.bloomScared) {
+      this.bloomScared = true;
+      if (this.doorClosed) {
+        this.playSound('pound', POUND_SOUND, 0.95);
+      } else {
+        this.playSound('bloom-scare', SCARE_SOUND, 1);
+        this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 900, peak: 0.75 });
+      }
+    }
   },
 
   scare() {
@@ -1151,7 +1203,10 @@ AFRAME.registerComponent('operator-corridor', {
       else if (this.monsterState === 'away') this.drawPanel();
     }
 
-    if (!this.data.guest) this.updateMonster(now, dt);
+    if (!this.data.guest) {
+      this.updateMonster(now, dt);
+      this.updateBloom(now, time);
+    }
     this.updateFinale(now, dt);
     this.updateAlarm(now);
 

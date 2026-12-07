@@ -175,18 +175,20 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         ? message.walls.filter((wall) => Array.isArray(wall) && wall.length === 4 && wall.every(Number.isFinite)).slice(0, 200)
         : [];
       if (!walls.length || !validPoint(message.goal) || !validPoint(message.angel)) return;
-      host.limbo = { n, walls, goal: message.goal, angel: message.angel, held: false, state: 'playing', since: now };
+      host.limbo = { n, walls, goal: message.goal, angel: message.angel, held: false, state: 'playing', since: now, left: 60 };
       record('limbo-enter', {});
-      log('O explorador zerou a sanidade e caiu no LIMBO: guie o anjo até a flor pelo telão');
+      log('O explorador zerou a sanidade e caiu no LIMBO: ele tem 1 minuto para levar o anjo até a flor');
       return;
     }
     if (!host.limbo) return;
     if (validPoint(message.angel)) host.limbo.angel = message.angel;
     if (message.s === 'angel') host.limbo.held = Boolean(message.held);
+    if (Number.isFinite(message.left)) host.limbo.left = Math.max(0, Math.round(message.left));
     if (message.s === 'fail') {
       host.limbo.state = 'fail';
       record('limbo-fail', {});
-      log('O anjo encostou na parede: GAME OVER');
+      log(message.timeout ? 'O tempo acabou e o anjo gigante alcançou o explorador: GAME OVER' : 'O anjo encostou na parede: GAME OVER');
+      host.limbo.timeout = Boolean(message.timeout);
     }
     if (message.s === 'win') {
       host.limbo.state = 'win';

@@ -4,9 +4,9 @@
 // ele precisa levar o ANJO (olho com asas) até a FLOR, sem encostar nas paredes.
 //   - VR: pegue o anjo com a pinça (polegar e indicador, ou o gatilho), como um
 //     inseto; ele vai atrás dos dedos enquanto a pinça segurar.
-//   - Desktop: olhe para o anjo (mira no centro da tela); ele segue o olhar.
-// Só as paredes perto do anjo aparecem bem para o explorador; o operador vê o
-// labirinto inteiro no telão e guia pela voz.
+//   - Desktop: clique no anjo e arraste com o mouse; soltar o botão o deixa parado.
+// As paredes longe do anjo ficam apagadas. O operador não vê o labirinto: o
+// telão dele fica em estática e uma flor enorme vem pelo corredor no mesmo minuto.
 // Encostou na parede: jumpscare do anjo e GAME OVER (volta ao começo da fase,
 // como antes). Chegou na flor: a janela abre e, ao atravessá-la, o explorador
 // volta para onde estava, com um pouco de sanidade.
@@ -21,20 +21,26 @@ const ROOM_BACK = 2.4;
 const ROOM_HEIGHT = 3.2;
 const FRONT = -1.05; // parede da frente (z local), onde está a janela
 // Janela-labirinto: N x N células, centrada na altura do peito.
-export const LIMBO_N = 6;
-const BOARD = 1.32;
+export const LIMBO_N = 5;
+const BOARD = 1.4;
 const CELL = BOARD / LIMBO_N;
 const BOARD_Y = 1.32;
 const WALL_T = 0.034;
 const WALL_DEPTH = 0.07;
-const ANGEL_R = 0.042;
-const ANGEL_SCALE = 0.068;
-const FLOWER_SCALE = 0.085;
-const GRAB_R = 0.09;
+const ANGEL_R = 0.055;
+const ANGEL_SCALE = 0.11;
+const FLOWER_SCALE = 0.12;
+const GRAB_R = 0.11;
+const MOUSE_GRAB_R = 0.15;
 const LET_GO_R = 0.34;
 const SPEED = 0.5;
 const SEND_MS = 100;
 const SCARE_MS = 3600;
+// Tempo para levar o anjo até a flor. Enquanto isso, um anjo gigante (o mesmo
+// olho com asas, enorme e escurecido) vem do fundo do quarto atrás do jogador;
+// quando o tempo acaba, ele alcança e dá o jumpscare.
+const LIMIT_MS = 60000;
+const CHASER_SCALE = 0.75;
 
 const $ = (id) => document.getElementById(id);
 
@@ -204,6 +210,30 @@ function chime(notes = [660, 880, 1320]) {
   }
 }
 
+// Batida de coração, cada vez mais rápida conforme o tempo acaba.
+function heartbeat(strength) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    [0, 0.22].forEach((offset, index) => {
+      const t = audio.currentTime + offset;
+      const osc = audio.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(index ? 52 : 62, t);
+      osc.frequency.exponentialRampToValueAtTime(34, t + 0.16);
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime((0.25 + 0.45 * strength) * (index ? 0.7 : 1), t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    });
+  } catch (error) {
+    // Sem áudio.
+  }
+}
+
 function playScare() {
   if (window.quantumSfx) window.quantumSfx.play(SCARE_SOUND, 1);
   else new Audio(SCARE_SOUND).play().catch(() => {});
@@ -327,6 +357,33 @@ class AngelLimbo {
     this.angelLight = new THREE.PointLight(0xfff0ff, 0.9, 0.7, 1.4);
     group.add(this.angelLight);
 
+    // O perseguidor: o anjo enorme e escuro que vem do fundo do quarto.
+    this.chaser = document.createElement('a-entity');
+    this.chaser.setAttribute('gltf-model', ANGEL_MODEL);
+    this.chaser.object3D.scale.setScalar(CHASER_SCALE);
+    this.chaser.addEventListener('model-loaded', () => {
+      const mesh = this.chaser.getObject3D('mesh');
+      this.chaserWings = mesh?.getObjectByName('asas') || null;
+      mesh?.traverse((node) => {
+        if (!node.isMesh) return;
+        node.material = node.material.clone();
+        node.material.color?.setRGB(0.32, 0.26, 0.38);
+        node.frustumCulled = false;
+      });
+    });
+    root.appendChild(this.chaser);
+    this.lamp = lamp;
+
+    // Relógio sobre a janela.
+    this.clockCanvas = document.createElement('canvas');
+    this.clockCanvas.width = 256;
+    this.clockCanvas.height = 96;
+    this.clockTexture = new THREE.CanvasTexture(this.clockCanvas);
+    if ('colorSpace' in this.clockTexture) this.clockTexture.colorSpace = THREE.SRGBColorSpace;
+    this.clock = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.19), new THREE.MeshBasicMaterial({ map: this.clockTexture, transparent: true, fog: false }));
+    this.clock.position.set(0, BOARD_Y + BOARD / 2 + 0.24, FRONT + 0.06);
+    group.add(this.clock);
+
     // GAME OVER preso à câmera.
     this.gameOver = document.createElement('a-entity');
     this.gameOver.object3D.position.set(0, 0, -0.8);
@@ -384,12 +441,19 @@ class AngelLimbo {
     this.held = false;
     this.heldSide = null;
     this.prevPinch = {};
+    this.mouse = null;
+    this.bindMouse();
     this.grabbedOnce = false;
     this.open = 0;
     this.windowLight.intensity = 0.8;
     this.flower.object3D.position.copy(this.boardPoint(this.maze.goal.u, this.maze.goal.v));
     this.flower.object3D.scale.setScalar(FLOWER_SCALE);
     this.angel.object3D.visible = true;
+    this.chaser.object3D.visible = true;
+    this.chaser.object3D.position.set(0, 1.7, ROOM_BACK - 0.35);
+    this.chaser.object3D.scale.setScalar(CHASER_SCALE);
+    this.scareEl = this.angel;
+    this.lastShown = null;
     this.state = 'fading';
     this.active = true;
     this.sentAt = 0;
@@ -407,11 +471,13 @@ class AngelLimbo {
         face: { x: this.origin.x, z: this.origin.z + FRONT - 2 },
       });
       this.state = 'playing';
-      this.send({ s: 'enter', n: this.maze.n, walls: this.maze.walls.map((w) => w.map((value) => Math.round(value * 1000) / 1000)), goal: this.maze.goal, angel: this.angelPos });
+      this.startAt = performance.now();
+      this.nextBeat = this.startAt + 1200;
+      this.send({ s: 'enter', left: LIMIT_MS / 1000, n: this.maze.n, walls: this.maze.walls.map((w) => w.map((value) => Math.round(value * 1000) / 1000)), goal: this.maze.goal, angel: this.angelPos });
       chime([523, 659, 784]);
       hint(tracker.inVr
-        ? 'LIMBO — Pegue o anjo com a pinça, como um inseto, e leve-o até a flor sem tocar nas paredes. O operador vê o labirinto inteiro.'
-        : 'LIMBO — Olhe para o anjo e guie-o com o olhar até a flor, sem tocar nas paredes. O operador vê o labirinto inteiro.');
+        ? 'LIMBO — Pegue o anjo com a pinça e leve-o até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.'
+        : 'LIMBO — Clique no anjo e arraste até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.');
     }, 800);
     return true;
   }
@@ -486,41 +552,77 @@ class AngelLimbo {
     return grab;
   }
 
-  // Desktop: olhar para o anjo (mira no centro da tela) o pega; ele segue o olhar.
-  gazeTarget() {
-    const camera = this.scene().camera;
-    if (!camera) return null;
+  // Desktop: clique no anjo e arraste com o mouse; soltar o botão deixa o anjo
+  // parado. Enquanto arrasta, a câmera não gira (o clique não chega no
+  // look-controls).
+  screenTarget(clientX, clientY) {
+    const scene = this.scene();
+    const camera = scene.camera;
+    const canvas = scene.canvas;
+    if (!camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    this.ndc = this.ndc || new THREE.Vector2();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster = this.raycaster || new THREE.Raycaster();
+    this.raycaster.setFromCamera(this.ndc, camera);
     const group = this.root.object3D;
-    camera.getWorldPosition(this.ray.origin);
-    camera.getWorldDirection(this.ray.direction);
     group.updateMatrixWorld();
     const normal = this.tmp2.set(0, 0, 1).transformDirection(group.matrixWorld);
     const point = group.localToWorld(this.tmp.set(0, BOARD_Y, FRONT + 0.05));
     this.plane.setFromNormalAndCoplanarPoint(normal, point);
-    const hit = this.ray.intersectPlane(this.plane, this.tmp);
-    if (!hit) return null;
-    const target = this.project(hit.clone());
-    if (!this.held && target.d * CELL >= GRAB_R) return null;
-    return target;
+    const hit = this.raycaster.ray.intersectPlane(this.plane, this.tmp);
+    return hit ? this.project(hit.clone()) : null;
+  }
+
+  bindMouse() {
+    if (this.onMouseDown) return;
+    this.onMouseDown = (event) => {
+      if (!this.active || this.state !== 'playing' || event.button !== 0 || this.tracker()?.inVr) return;
+      if (event.target !== this.scene().canvas) return;
+      const target = this.screenTarget(event.clientX, event.clientY);
+      if (!target || target.d * CELL > MOUSE_GRAB_R) return;
+      this.mouse = { x: event.clientX, y: event.clientY, down: true };
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    this.onMouseMove = (event) => {
+      if (!this.mouse?.down) return;
+      this.mouse.x = event.clientX;
+      this.mouse.y = event.clientY;
+      event.stopPropagation();
+    };
+    this.onMouseUp = () => {
+      if (this.mouse) this.mouse.down = false;
+    };
+    // Captura na janela: chega antes do look-controls do canvas.
+    window.addEventListener('mousedown', this.onMouseDown, true);
+    window.addEventListener('mousemove', this.onMouseMove, true);
+    window.addEventListener('mouseup', this.onMouseUp, true);
+  }
+
+  mouseTarget() {
+    if (!this.mouse?.down) return this.held ? { release: 'O ANJO FICOU PARADO — Clique nele de novo e arraste até a flor.' } : null;
+    const target = this.screenTarget(this.mouse.x, this.mouse.y);
+    return target ? { ...target, mouse: true } : null;
   }
 
   steer(dt) {
     const tracker = this.tracker();
     const vr = Boolean(tracker?.inVr);
     if (!vr) this.prevPinch = {};
-    const target = vr ? this.pinchTarget(tracker) : this.gazeTarget();
+    const target = vr ? this.pinchTarget(tracker) : this.mouseTarget();
     if (!this.held) {
       if (target && !target.release) {
         this.held = true;
         this.heldSide = target.side || null;
-        if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e leve-o devagar. Se ele encostar numa parede, acabou.' : 'O ANJO TE SEGUE — Devagar. Se ele encostar numa parede, acabou.');
+        if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e leve-o devagar. Se ele encostar numa parede, acabou.' : 'PEGOU O ANJO — Arraste devagar até a flor. Se ele encostar numa parede, acabou.');
         this.grabbedOnce = true;
       }
       return;
     }
-    if (!target || target.release || target.d * CELL > LET_GO_R) {
+    if (!target || target.release || (!target.mouse && target.d * CELL > LET_GO_R)) {
       this.held = false;
-      hint(target?.release || (vr ? 'O ANJO ESCAPOU DOS SEUS DEDOS — Pince de novo em cima dele.' : 'O ANJO PAROU — Olhe de novo para ele para continuar.'));
+      hint(target?.release || (vr ? 'O ANJO ESCAPOU DOS SEUS DEDOS — Pince de novo em cima dele.' : 'O ANJO PAROU — Clique nele de novo para continuar.'));
       return;
     }
     const step = Math.min(target.d, (SPEED * dt) / CELL);
@@ -540,18 +642,70 @@ class AngelLimbo {
     if (Math.hypot(this.angelPos.u - this.maze.goal.u, this.angelPos.v - this.maze.goal.v) < 0.32) this.win();
   }
 
-  scare() {
+  scare(byChaser = false) {
     this.state = 'scare';
     this.held = false;
     this.scareAt = performance.now();
-    this.scareFrom = this.angel.object3D.position.clone();
-    this.send({ s: 'fail', angel: this.angelPos });
+    this.scareEl = byChaser ? this.chaser : this.angel;
+    this.scareBase = byChaser ? CHASER_SCALE : ANGEL_SCALE;
+    this.scareFrom = this.scareEl.object3D.position.clone();
+    if (!byChaser) this.chaser.object3D.visible = false;
+    this.send({ s: 'fail', angel: this.angelPos, timeout: byChaser });
     playScare();
     effect({ type: 'flash', color: '#b0001a', duration: 900, peak: 0.75 });
   }
 
+  // O anjo gigante avança do fundo do quarto até as costas do jogador; o
+  // relógio sobre a janela conta o tempo e o coração acelera.
+  chase(time, head) {
+    const now = performance.now();
+    const elapsed = now - this.startAt;
+    const t = Math.min(1, elapsed / LIMIT_MS);
+    const chaser = this.chaser.object3D;
+    const group = this.root.object3D;
+    const start = this.tmp.set(0, 1.7, ROOM_BACK - 0.35);
+    if (head) {
+      const local = group.worldToLocal(this.tmp2.copy(head));
+      const target = { x: local.x, y: local.y + 0.1, z: Math.min(ROOM_BACK - 0.35, local.z + 0.55) };
+      const ease = t * t * (3 - 2 * t);
+      chaser.position.set(
+        start.x + (target.x - start.x) * ease,
+        start.y + (target.y - start.y) * ease + Math.sin(time / 380) * 0.05,
+        start.z + (target.z - start.z) * ease,
+      );
+      chaser.lookAt(head);
+    }
+    if (this.chaserWings) this.chaserWings.scale.y = 1 + Math.sin(time / 70) * 0.2;
+    // A luz do quarto vai falhando.
+    this.lamp.intensity = (1.4 - 0.9 * t) * (t > 0.6 && Math.random() < 0.08 * t ? 0.2 : 1);
+    if (now >= this.nextBeat) {
+      heartbeat(t);
+      this.nextBeat = now + 1100 - 750 * t;
+    }
+    const left = Math.max(0, Math.ceil((LIMIT_MS - elapsed) / 1000));
+    if (left !== this.lastShown) {
+      this.lastShown = left;
+      this.left = left;
+      const ctx = this.clockCanvas.getContext('2d');
+      ctx.clearRect(0, 0, 256, 96);
+      ctx.fillStyle = 'rgba(16, 10, 28, 0.75)';
+      ctx.fillRect(0, 0, 256, 96);
+      ctx.font = 'bold 64px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = left <= 10 ? '#ff4d6a' : '#f3e6ff';
+      ctx.fillText(`0:${String(left).padStart(2, '0')}`, 128, 50);
+      this.clockTexture.needsUpdate = true;
+      if (left === 30) hint('ELE ESTÁ MAIS PERTO — Não olhe para trás. Faltam 30 segundos.');
+      if (left === 10) hint('10 SEGUNDOS — Leve o anjo até a flor!');
+    }
+    if (elapsed >= LIMIT_MS) this.scare(true);
+  }
+
   win() {
     this.state = 'open';
+    this.chaser.object3D.visible = false;
+    this.lamp.intensity = 1.4;
     this.held = false;
     this.openAt = performance.now();
     this.send({ s: 'win', angel: this.angelPos });
@@ -578,7 +732,10 @@ class AngelLimbo {
     const head = tracker?.head.world;
     const angel = this.angel.object3D;
 
-    if (this.state === 'playing') this.steer(dt);
+    if (this.state === 'playing') {
+      this.steer(dt);
+      if (this.state === 'playing') this.chase(time, head);
+    }
 
     if (this.state === 'scare') {
       // O anjo voa até o rosto, cresce e fica parado ali; depois GAME OVER.
@@ -589,14 +746,17 @@ class AngelLimbo {
         const forward = tracker.head.forward;
         local.x += forward.x * 0.32;
         local.z += forward.z * 0.32;
-        angel.position.lerpVectors(this.scareFrom, local, fly * fly);
-        angel.scale.setScalar(ANGEL_SCALE * (1 + fly * 3.2));
-        angel.position.x += Math.sin(time / 18) * 0.012 * fly;
-        angel.lookAt(head);
+        const flier = this.scareEl.object3D;
+        const grow = this.scareEl === this.chaser ? 0.4 : 3.2;
+        flier.position.lerpVectors(this.scareFrom, local, fly * fly);
+        flier.scale.setScalar(this.scareBase * (1 + fly * grow));
+        flier.position.x += Math.sin(time / 18) * 0.012 * fly;
+        flier.lookAt(head);
       }
       if (t > 0.32 && !this.gameOver.object3D.visible) {
         this.gameOver.object3D.visible = true;
         angel.visible = false;
+        this.chaser.object3D.visible = false;
         effect({ type: 'flash', color: '#000000', duration: 1800, peak: 0.85 });
       }
       if (t >= 1) this.finish(false);
@@ -632,7 +792,7 @@ class AngelLimbo {
       this.walls.forEach((wall) => {
         const c = wall.userData.center;
         const d = Math.hypot(c.u - this.angelPos.u, c.v - this.angelPos.v) * CELL;
-        wall.material.opacity = 0.16 + 0.8 * Math.max(0, 1 - d / 0.32);
+        wall.material.opacity = 0.32 + 0.6 * Math.max(0, 1 - d / 0.45);
       });
     }
     if (this.wings) this.wings.scale.y = 1 + Math.sin(time / 45) * 0.18;
@@ -641,7 +801,7 @@ class AngelLimbo {
     const now = performance.now();
     if (this.state === 'playing' && now - this.sentAt > SEND_MS) {
       this.sentAt = now;
-      this.send({ s: 'angel', angel: { u: Math.round(this.angelPos.u * 1000) / 1000, v: Math.round(this.angelPos.v * 1000) / 1000 }, held: this.held });
+      this.send({ s: 'angel', angel: { u: Math.round(this.angelPos.u * 1000) / 1000, v: Math.round(this.angelPos.v * 1000) / 1000 }, held: this.held, left: this.left });
     }
   }
 }
