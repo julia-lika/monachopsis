@@ -1400,6 +1400,7 @@ window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 // Solo: lobby e andares 1 a 5 têm o ambiente das backrooms (o mesmo do lobby
 // do operador no duo); nos andares 6 a 10 (depois da agente) entra a trilha.
 let soloAmbience = null;
+let poolAmbience = null;
 let lateFloorsMusic = null;
 // Solo: a entidade chegando perto toca o mesmo som da criatura do corredor do
 // operador no duo, mais alto quanto mais perto ela está (até ~7 m).
@@ -1421,7 +1422,14 @@ function updateMonsterNear() {
 window.setInterval(updateMonsterNear, 150);
 window.setInterval(() => {
   const floor = game.current.floor;
-  const calm = soloCampaign() && floor <= 5 && isActive();
+  // Andares das Poolrooms: ambiente de piscina coberta no lugar das músicas das Backrooms.
+  const pool = soloCampaign() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
+  if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0.55);
+  if (poolAmbience) {
+    if (pool && poolAmbience.paused) poolAmbience.play().catch(() => {});
+    else if (!pool && !poolAmbience.paused) poolAmbience.pause();
+  }
+  const calm = soloCampaign() && floor <= 5 && isActive() && !pool;
   if (calm && !soloAmbience) {
     soloAmbience = new SeamlessLoop('assets/audio/operator-ambience.mp3', 0.4);
   }
@@ -1429,7 +1437,7 @@ window.setInterval(() => {
     if (calm && soloAmbience.paused) soloAmbience.play().catch(() => {});
     else if (!calm && !soloAmbience.paused) soloAmbience.pause();
   }
-  const on = soloCampaign() && floor >= 6 && floor <= 10 && isActive();
+  const on = soloCampaign() && floor >= 6 && floor <= 10 && isActive() && !pool;
   if (on && !lateFloorsMusic) {
     lateFloorsMusic = new SeamlessLoop('assets/audio/solo-floors-6-10.mp3', 0.5);
   }
