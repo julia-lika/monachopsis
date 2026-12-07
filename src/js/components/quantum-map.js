@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-swim1';
-import { buildLobby } from './lobby/lobby-builder.js?v=20261207-cctv1';
+import { buildLobby } from './lobby/lobby-builder.js?v=20261207-gearE';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;

@@ -40,7 +40,7 @@ export const LOBBY_SIGNS = [
   {
     wall: 'left', cellZ: 4.2, y: 1.85,
     title: 'ESTAÇÃO 1: Q-LINK', subtitle: 'O RELÓGIO',
-    body: 'Seu relógio: mostra sanidade, energia e o objetivo.\n\nPegue na mesa (Q). Para ler, olhe para o pulso esquerdo (H).',
+    body: 'Seu relógio: mostra sanidade, energia e o objetivo.\n\nPegue na mesa (E). Para ler, olhe para o pulso esquerdo (H).',
   },
   {
     wall: 'right', cellZ: 4.2,
@@ -50,7 +50,7 @@ export const LOBBY_SIGNS = [
   {
     wall: 'left', cellZ: 6.7, y: 1.85,
     title: 'ESTAÇÃO 2: VISOR ZETA', subtitle: 'OS ÓCULOS',
-    body: 'Mostra as paredes roxas, que podem abrir. Quanto mais transparente, mais chance.\n\nPegue (Q). Ligue com as mãos nas laterais da cabeça (Z).',
+    body: 'Mostra as paredes roxas, que podem abrir. Quanto mais transparente, mais chance.\n\nPegue (E). Ligue com as mãos nas laterais da cabeça (Z).',
   },
   {
     wall: 'right', cellZ: 6.5, y: 2.32, height: 0.62,
@@ -65,7 +65,7 @@ export const LOBBY_SIGNS = [
   {
     wall: 'left', cellZ: 9.2, y: 1.85, height: 0.95,
     title: 'ESTAÇÃO 3: QPS', subtitle: 'O CHIP QUÂNTICO',
-    body: 'Desenha o mapa ao seu redor e acha a porta.\n\nPegue (Q). Para ver o mapa, olhe para o pulso direito (M).',
+    body: 'Desenha o mapa ao seu redor e acha a porta.\n\nPegue (E). Para ver o mapa, olhe para o pulso direito (M).',
   },
   {
     wall: 'far', cellX: 6.4, height: 0.6,

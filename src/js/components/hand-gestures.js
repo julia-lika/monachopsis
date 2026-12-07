@@ -329,7 +329,7 @@ AFRAME.registerComponent('hand-gestures', {
     if (nearest.gear !== this.desktopNearbyQps) {
       this.desktopNearbyQps = nearest.gear;
       if (nearest.gear) {
-        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — Aperte Q ou clique para pegar.` });
+        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — Aperte E (ou Q) ou clique para pegar.` });
       }
     }
     if (nearest['almond-water'] !== this.desktopNearby) {
@@ -339,7 +339,7 @@ AFRAME.registerComponent('hand-gestures', {
       }
     }
     // O caderno do lobby também usa E: avisa quando a tecla já está ocupada.
-    window.quantumPlayer.desktopWaterBusy = Boolean(this.desktopNearby || this.desktopHeld);
+    window.quantumPlayer.desktopWaterBusy = Boolean(this.desktopNearby || this.desktopHeld || this.desktopNearbyQps);
     this.updateDesktopHeld();
   },
 
@@ -362,6 +362,12 @@ AFRAME.registerComponent('hand-gestures', {
       return;
     }
     if (event.code !== 'KeyE') return;
+    // E também pega o Q-LINK, o Visor e o QPS (é a tecla de tudo no lobby),
+    // a menos que a garrafa esteja na mão ou mais perto.
+    if (this.desktopNearbyQps && !this.desktopHeld && !this.desktopNearby) {
+      this.collectDesktopQps();
+      return;
+    }
 
     if (this.desktopHeld && !this.drinkStart) {
       this.drinkStart = performance.now();
