@@ -8,8 +8,8 @@ import { drawLimboMap, drawOperatorMap } from './operator-map.js?v=20261207-limb
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
 import { COOP } from './coop-world.js?v=20261203-hud1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
-import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
-import './operator-corridor.js?v=20261204-spray1';
+import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
+import './operator-corridor.js?v=20261207-cctv1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -18,14 +18,17 @@ const $ = (id) => document.getElementById(id);
 // spawn). Botão da varredura no fundo do salão, perto da estação do QPS.
 // Telão: 2,4 m de largura, preso à frente do balcão, de frente para o spawn.
 const MONITOR = { cellX: 3.15, cellZ: 1.95, y: 1.72, width: 2.4, rotation: -90 };
-// Totem da VARREDURA onde ficava a mesa do QPS (parede esquerda, fundo); ele
-// ocupa as duas células da mesa antiga.
-const STATION = { x: 1.25, z: 9.6 };
-const STATION_CELLS = [[1, 9], [1, 10]];
+// Totem da VARREDURA onde ficava a mesa do Visor Zeta (parede esquerda, perto
+// do fundo do salão curto); ele ocupa as duas células da mesa antiga.
+const STATION = { x: 1.25, z: 7.1 };
+const STATION_CELLS = [[1, 6], [1, 7]];
 // A mesa do QPS passa a ser a da antiga estação do Q-LINK, mais perto do computador.
 const QPS_DESK = { x: 1.34, z: STATION_Z.qlink, y: 0.728 };
-// O telão de slides sai da frente da janela (parede do fundo) para a parede esquerda.
-const SLIDES_CELL_Z = 7.2;
+// O telão de slides sai da frente da janela (parede do fundo) para a parede direita.
+const SLIDES_CELL_Z = 4.4;
+// TV da câmera do corredor: na parede ao lado do balcão, à esquerda de quem
+// nasce olhando para o telão, para ver o partygoer chegando sem sair do lugar.
+const TV = { cellX: 1.85, y: 1.42 };
 const SLIDES_Y = 1.6;
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
@@ -308,11 +311,22 @@ AFRAME.registerComponent('operator-lobby', {
     this.el.object3D.visible = lobby;
     const world = window.quantumWorld;
     if (!lobby || !world) return;
+    world.operatorPlaced = true;
     const at = (cell) => world.origin + cell * world.cellSize;
     this.monitor.object3D.position.set(at(MONITOR.cellX), MONITOR.y, at(MONITOR.cellZ));
     this.monitor.object3D.rotation.set(0, THREE.MathUtils.degToRad(MONITOR.rotation), 0);
     this.station.object3D.position.set(at(STATION.x), 0, at(STATION.z));
     this.mic.object3D.position.set(at(MIC.cellX), 0, at(MIC.cellZ));
+    const tv = document.querySelector('[entity-tv]');
+    if (tv && !this.data.guest) {
+      // Pelo atributo: a TV pode ainda não ter iniciado (o atributo de origem venceria).
+      tv.setAttribute('position', { x: at(TV.cellX), y: TV.y, z: at(0) + world.cellSize / 2 + 0.345 });
+      tv.setAttribute('rotation', { x: 0, y: 0, z: 0 });
+    } else if (tv) {
+      // Explorador na sala do operador: a TV ficaria no corredor.
+      tv.object3D.visible = false;
+      tv.pause();
+    }
     this.hideWelcomeSign();
   },
 
@@ -344,8 +358,9 @@ AFRAME.registerComponent('operator-lobby', {
     }
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
       const panel = el.getAttribute('terminal-panel');
-      if (!/ESTAÇÃO 3/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
+      if (!/ESTAÇÃO 1/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
       el.dataset.operatorDesk = 'true';
+      el.object3D.visible = true;
       const position = el.getAttribute('position');
       el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
       el.setAttribute('terminal-panel', {
@@ -358,8 +373,8 @@ AFRAME.registerComponent('operator-lobby', {
     if (slides && slides.dataset.operatorWall !== 'true') {
       slides.dataset.operatorWall = 'true';
       // Mesma altura do telão no lobby solo (LOBBY_SLIDES.y).
-      slides.setAttribute('position', { x: at(0.5) + 0.03, y: SLIDES_Y, z: at(SLIDES_CELL_Z) });
-      slides.setAttribute('rotation', { x: 0, y: 90, z: 0 });
+      slides.setAttribute('position', { x: at(7.5) - 0.03, y: SLIDES_Y, z: at(SLIDES_CELL_Z) });
+      slides.setAttribute('rotation', { x: 0, y: -90, z: 0 });
     }
   },
 
@@ -403,7 +418,7 @@ AFRAME.registerComponent('operator-lobby', {
     this.updateAvatars(time);
     if (time - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = time;
-    if (window.quantumWorld?.maze[STATION_CELLS[0][1]]?.[STATION_CELLS[0][0]] !== 'F') this.placeInLobby(true);
+    if (window.quantumWorld && !window.quantumWorld.operatorPlaced) this.placeInLobby(true);
     this.hideWelcomeSign();
     this.drawMonitor(performance.now());
     this.drawStation(performance.now());
@@ -414,7 +429,7 @@ AFRAME.registerComponent('operator-lobby', {
     this.faceLabel();
     if (time - this.lastDraw < 500) return;
     this.lastDraw = time;
-    if (window.quantumWorld?.maze[STATION_CELLS[0][1]]?.[STATION_CELLS[0][0]] !== 'F') this.placeInLobby(true);
+    if (window.quantumWorld && !window.quantumWorld.operatorPlaced) this.placeInLobby(true);
     this.hideWelcomeSign();
     this.drawGuest(performance.now());
   },

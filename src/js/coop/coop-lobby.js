@@ -14,6 +14,8 @@ export function keepStations(keep = []) {
     const kept = keep.some((value) => Math.abs(value - z) < 0.01);
     if (kept) return;
     cells.forEach(([x, cz]) => {
+      // Lobby curto do operador: a mesa do QPS ficaria na parede do corredor.
+      if (Number.isFinite(world.lobbyMaxZ) && cz > world.lobbyMaxZ) return;
       if (world.maze?.[cz]?.[x] === 'F') world.maze[cz][x] = '.';
     });
   });

@@ -23,8 +23,9 @@ import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
-// Painel na parede direita, perto do canto da porta (em células, ao longo de Z).
-const PANEL_CELL_Z = 10.1;
+// Painel na parede direita, perto do canto da porta (em células antes da
+// parede do fundo, ao longo de Z).
+const PANEL_BEFORE_WALL = 1.9;
 const PANEL_SIZE = { width: 0.56, height: 0.52 };
 // Botoeira: ~30 cm de altura, um pouco à esquerda no painel (as etiquetas à direita).
 const UNIT_HEIGHT = 0.3;
@@ -588,6 +589,34 @@ AFRAME.registerComponent('operator-corridor', {
     }
   },
 
+  // TV do lobby: desenha a imagem da câmera do corredor em `target`. Para a
+  // imagem não sumir no escuro, a escuridão do corredor sai e a luz ambiente
+  // sobe só durante esse desenho (visão noturna da câmera).
+  feedReady() {
+    return Boolean(this.placed && this.feedCamera && this.el.object3D.visible && !this.data.guest);
+  },
+
+  feedStatus() {
+    return this.monsterState === 'door' ? 'door' : (this.monsterState === 'coming' ? 'coming' : 'clear');
+  },
+
+  renderFeed(renderer, target) {
+    const scene = this.el.sceneEl.object3D;
+    const hidden = [...this.veils, ...this.curtains].filter((plane) => plane.object3D.visible);
+    hidden.forEach((plane) => { plane.object3D.visible = false; });
+    const ambient = document.getElementById('ambient-light')?.getObject3D('light');
+    const ambientBefore = ambient?.intensity;
+    if (ambient) ambient.intensity = Math.max(ambientBefore, 1.7);
+    const fog = scene.fog;
+    const fogBefore = fog?.density;
+    if (fog && fogBefore !== undefined) fog.density = Math.min(fogBefore, 0.04);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, this.feedCamera);
+    if (fog && fogBefore !== undefined) fog.density = fogBefore;
+    if (ambient) ambient.intensity = ambientBefore;
+    hidden.forEach((plane) => { plane.object3D.visible = true; });
+  },
+
   scare() {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.7 });
     this.setThreat(true);
@@ -784,7 +813,7 @@ AFRAME.registerComponent('operator-corridor', {
 
     // Painel na parede direita, perto do canto da porta, virado para a sala.
     const rightWall = at(7) + size / 2;
-    this.panel.object3D.position.set(rightWall - 0.012, 1.3, at(PANEL_CELL_Z));
+    this.panel.object3D.position.set(rightWall - 0.012, 1.3, at(corridor.wallZ - PANEL_BEFORE_WALL));
     this.panel.object3D.rotation.set(0, -Math.PI / 2, 0);
 
     // Caminho da criatura: vem da curva no fim do corredor até o vão da porta.
@@ -797,6 +826,14 @@ AFRAME.registerComponent('operator-corridor', {
     ];
     this.pathLength = this.path.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - this.path[i].x, b.z - this.path[i].z), 0);
     if (this.monsterState !== 'away') this.placeMonster();
+
+    // Câmera de segurança do corredor (a TV do lobby do operador mostra ao vivo):
+    // no alto, ao lado da porta, olhando o corredor até a curva por onde ele vem.
+    this.feedCamera = this.feedCamera || new THREE.PerspectiveCamera(52, 4 / 3, 0.1, 20);
+    this.feedCamera.position.set(doorX - 0.45, height - 0.32, hallEnd - 0.14);
+    this.feedCamera.lookAt(at(turn[0]), 0.85, laneZ - 0.15);
+    this.feedCamera.updateMatrixWorld(true);
+    if (!this.data.guest) window.coopCorridorFeed = this;
 
     this.el.object3D.visible = true;
     this.placed = true;

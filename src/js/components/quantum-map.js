@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-swim1';
-import { buildLobby } from './lobby/lobby-builder.js?v=20261203-txt3';
+import { buildLobby } from './lobby/lobby-builder.js?v=20261207-cctv1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
@@ -135,6 +135,7 @@ AFRAME.registerComponent('quantum-map', {
       : this.withHardwareAmplitudes(physics.findSuperposedWalls(map.maze, map.bitstring), map);
 
     window.quantumWorld = physics.createMazeWorld(map.maze, { cellSize, superposed });
+    if (lobby) window.quantumWorld.lobbyMaxZ = map.lobbyMaxZ;
     if (!lobby) this.prepareDoorSuperposition(map);
 
     if (!lobby) map.stairs = this.doorCell(map.doorCandidates, map.stairs);
@@ -160,7 +161,7 @@ AFRAME.registerComponent('quantum-map', {
     // Paredes em superposição continuam separadas porque mudam de material.
     superposed.forEach((wall) => this.addSuperposedWall(wall));
 
-    if (lobby) buildLobby(this.el, origin, cellSize);
+    if (lobby) buildLobby(this.el, origin, cellSize, { maxZ: map.lobbyMaxZ });
 
     // Lobby do operador no duo: sem porta amarela (a porta do corredor fica no lugar).
     if ((this.data.stairsVisible || lobby) && !map.corridor) {

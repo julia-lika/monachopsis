@@ -15,16 +15,19 @@ const LOBBY_SIZE = () => window.LOBBY_LAYOUT || { maxX: 7, maxZ: 11 };
 // Rotação de uma peça presa a cada parede, com a frente virada para o salão.
 const WALL_ROTATION = { left: 90, right: -90, far: 180 };
 
-function lobbyFrame(origin, cellSize) {
+function lobbyFrame(origin, cellSize, maxZ = LOBBY_SIZE().maxZ) {
   const at = (cell) => origin + cell * cellSize;
   const half = cellSize / 2;
   return {
     at,
     cellSize,
+    maxZ,
+    // No lobby curto do operador, o que ficava além do fundo não é montado.
+    fits: (item) => item.wall === 'far' || item.cellZ == null || item.cellZ < maxZ + 0.5,
     walls: {
       left: at(0) + half + 0.02,
       right: at(LOBBY_SIZE().maxX) + half - 0.02,
-      far: at(LOBBY_SIZE().maxZ) + half - 0.02,
+      far: at(maxZ) + half - 0.02,
     },
   };
 }
@@ -47,7 +50,7 @@ function append(parent, attributes) {
 
 function addFurniture(parent, frame) {
   const furniture = document.createElement('a-entity');
-  furniture.lobbyLayout = LOBBY_FURNITURE.map((item) => ({ ...item, ...place(frame, item) }));
+  furniture.lobbyLayout = LOBBY_FURNITURE.filter(frame.fits).map((item) => ({ ...item, ...place(frame, item) }));
   furniture.setAttribute('lobby-furniture', '');
   parent.appendChild(furniture);
 }
@@ -73,6 +76,8 @@ function addSlides(parent, frame) {
   });
 }
 
+// No lobby curto do operador a TV é montada mesmo assim: operator-lobby.js a
+// leva para perto do balcão.
 function addTv(parent, frame) {
   const { x, z } = place(frame, LOBBY_TV);
   append(parent, {
@@ -83,7 +88,7 @@ function addTv(parent, frame) {
 }
 
 function addTrainingWalls(parent, frame) {
-  LOBBY_TRAINING_WALLS.forEach(({ cellZ, cells, ...config }) => {
+  LOBBY_TRAINING_WALLS.filter(frame.fits).forEach(({ cellZ, cells, ...config }) => {
     append(parent, {
       position: `${frame.walls.right - 0.01} 0 ${frame.at(cellZ)}`,
       rotation: '0 -90 0',
@@ -93,7 +98,7 @@ function addTrainingWalls(parent, frame) {
 }
 
 function addSigns(parent, frame) {
-  LOBBY_SIGNS.forEach((sign) => {
+  LOBBY_SIGNS.filter(frame.fits).forEach((sign) => {
     const { x, z } = place(frame, sign);
     append(parent, {
       position: `${x} ${sign.y ?? 1.65} ${z}`,
@@ -110,8 +115,8 @@ function addSigns(parent, frame) {
   });
 }
 
-export function buildLobby(parent, origin, cellSize) {
-  const frame = lobbyFrame(origin, cellSize);
+export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
+  const frame = lobbyFrame(origin, cellSize, maxZ);
   addFurniture(parent, frame);
   addComputer(parent, frame);
   addSlides(parent, frame);

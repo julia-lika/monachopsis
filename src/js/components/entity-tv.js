@@ -3,6 +3,8 @@
 // pequena (256x192, ~15 fps) e só quando o jogador está por perto.
 const TV_RENDER_SIZE = { width: 256, height: 192 };
 const TV_FRAME_MS = 66;
+// Câmera ao vivo do corredor do operador (duo): desenha a cena inteira, mais devagar.
+const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
 const TV_WALK_SPEED = 0.9;
 const TV_CORRIDOR = { near: -1.2, far: -11 };
@@ -179,7 +181,7 @@ AFRAME.registerComponent('entity-tv', {
     this.el.appendChild(glow);
   },
 
-  drawOverlay(time) {
+  drawOverlay(time, live = null) {
     const ctx = this.overlayCanvas.getContext('2d');
     const { width, height } = this.overlayCanvas;
     ctx.clearRect(0, 0, width, height);
@@ -204,7 +206,17 @@ AFRAME.registerComponent('entity-tv', {
 
     ctx.font = 'bold 12px "Courier New", monospace';
     ctx.fillStyle = 'rgba(230,255,230,0.85)';
-    ctx.fillText('CAM 03 // NÍVEL 0', 10, 18);
+    ctx.fillText(live ? 'CAM 03 // CORREDOR' : 'CAM 03 // NÍVEL 0', 10, 18);
+    // Duo, lobby do operador: avisa se o partygoer está vindo pelo corredor.
+    if (live) {
+      const status = live.feedStatus();
+      const alarm = status !== 'clear';
+      if (!alarm || Math.floor(time / 350) % 2 === 0) {
+        ctx.fillStyle = alarm ? 'rgba(255, 70, 70, 0.95)' : 'rgba(150, 255, 170, 0.85)';
+        ctx.fillText(status === 'door' ? 'NA PORTA!' : (alarm ? 'MOVIMENTO' : 'SEM MOVIMENTO'), 10, height - 10);
+      }
+      ctx.fillStyle = 'rgba(230,255,230,0.85)';
+    }
     const seconds = Math.floor(time / 1000);
     const clock = [Math.floor(seconds / 3600) + 3, Math.floor(seconds / 60) % 60, seconds % 60]
       .map((value) => String(value).padStart(2, '0')).join(':');
@@ -220,7 +232,8 @@ AFRAME.registerComponent('entity-tv', {
   },
 
   tick(time, delta) {
-    if (time - this.lastFrame < TV_FRAME_MS) return;
+    const liveFeed = window.coopCorridorFeed?.feedReady?.();
+    if (time - this.lastFrame < (liveFeed ? TV_LIVE_FRAME_MS : TV_FRAME_MS)) return;
     const elapsed = Math.min(0.2, (time - this.lastFrame) / 1000);
     this.lastFrame = time;
 
@@ -244,8 +257,24 @@ AFRAME.registerComponent('entity-tv', {
       light.intensity = index === 1 && Math.random() < 0.3 ? 0.15 : 1.4;
     });
 
+    const live = window.coopCorridorFeed;
+    if (live?.feedReady?.()) {
+      this.drawOverlay(time, live);
+      this.renderLive(live);
+      return;
+    }
     this.drawOverlay(time);
     this.renderFeed();
+  },
+
+  renderLive(live) {
+    const renderer = this.el.sceneEl.renderer;
+    const previousTarget = renderer.getRenderTarget();
+    const xrEnabled = renderer.xr.enabled;
+    renderer.xr.enabled = false;
+    live.renderFeed(renderer, this.target);
+    renderer.setRenderTarget(previousTarget);
+    renderer.xr.enabled = xrEnabled;
   },
 
   renderFeed() {

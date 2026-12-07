@@ -6,7 +6,7 @@ import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261204-spray1';
 import './angel-limbo.js?v=20261207-limbo1';
-import { STATION_Z, keepStations } from './coop-lobby.js?v=20261202-lobby1';
+import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;

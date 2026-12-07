@@ -174,6 +174,10 @@ export const LOBBY = {
   superposed: [{ x: 8, z: 10, offset: 0 }],
 };
 
+// Duo, lobby do OPERADOR: salão mais curto (só até a fileira 8), para o corredor
+// e a porta ficarem perto do balcão onde o operador joga.
+export const OPERATOR_LOBBY_MAX_Z = 8;
+
 // Duo, lobby do OPERADOR (estilo FNaF 4): no lugar da porta amarela, a parede
 // do fundo ganha uma porta e uma janela que dão para um corredor que passa de
 // lado, atrás delas (operator-corridor.js). A fileira logo atrás da parede
@@ -181,19 +185,20 @@ export const LOBBY = {
 // e a janela é montada à parte), mas bloqueia a passagem. O corredor tem duas
 // células de fundo (wallZ e hallZ) e segue para a direita até virar no fim.
 export const LOBBY_CORRIDOR = {
-  wallZ: 12,
-  hallZ: 13,
+  wallZ: OPERATOR_LOBBY_MAX_Z + 1,
+  hallZ: OPERATOR_LOBBY_MAX_Z + 2,
   fromX: 1,
   toX: 18,
   doorCell: 6.2,
-  turn: [[18, 14], [18, 15], [17, 15]],
+  turn: [[18, OPERATOR_LOBBY_MAX_Z + 3], [18, OPERATOR_LOBBY_MAX_Z + 4], [17, OPERATOR_LOBBY_MAX_Z + 4]],
 };
 
 export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
+  const maxZ = corridor ? OPERATOR_LOBBY_MAX_Z : LOBBY.maxZ;
   const maze = Array.from({ length: size }, (_, z) => Array.from({ length: size }, (__, x) => (
-    x >= LOBBY.minX && x <= LOBBY.maxX && z >= LOBBY.minZ && z <= LOBBY.maxZ ? '.' : '#'
+    x >= LOBBY.minX && x <= LOBBY.maxX && z >= LOBBY.minZ && z <= maxZ ? '.' : '#'
   )));
-  LOBBY.furniture.forEach(([x, z]) => { maze[z][x] = 'F'; });
+  LOBBY.furniture.forEach(([x, z]) => { if (z <= maxZ) maze[z][x] = 'F'; });
   const room = LOBBY.trainingRoom;
   if (corridor) {
     const { wallZ, hallZ, fromX, toX, turn } = LOBBY_CORRIDOR;
@@ -211,6 +216,7 @@ export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
   return {
     bitstring: '000000000000',
     lobby: true,
+    lobbyMaxZ: maxZ,
     layout: [],
     maze,
     roomCenters: [],
