@@ -177,123 +177,137 @@ function paintingTexture() {
   });
 }
 
-// Olho realista desenhado num canvas: a íris acompanha (ox, oy) em -1..1 e
-// a pálpebra fecha com `lid` (0 aberto, 1 fechado).
-function drawEye(ctx, w, h, ox, oy, lid, iris) {
+// Granulado de foto (preto e branco), gerado uma vez e reaproveitado.
+let grainCanvas = null;
+function grain() {
+  if (grainCanvas) return grainCanvas;
+  grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+  const g = grainCanvas.getContext('2d');
+  const img = g.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return grainCanvas;
+}
+
+let maskCv = null;
+function maskCanvas(w, h) {
+  if (!maskCv || maskCv.width !== w || maskCv.height !== h) {
+    maskCv = document.createElement('canvas');
+    maskCv.width = w;
+    maskCv.height = h;
+  }
+  return maskCv;
+}
+
+// Olho fotográfico em preto e branco: esclera acinzentada, pupila enorme e
+// escura com pontinhos de luz, borda escura recortada e granulado. A pupila
+// acompanha (ox, oy) em -1..1 e a pálpebra fecha com `lid` (0 aberto, 1 fechado).
+function drawEye(ctx, w, h, ox, oy, lid) {
   ctx.clearRect(0, 0, w, h);
   const cx = w / 2;
   const cy = h / 2;
-  const ew = w * 0.46;
-  const eh = h * 0.4 * (1 - lid * 0.96);
-  const almond = () => {
+  const ew = w * 0.4;
+  const open = 1 - lid * 0.97;
+  const eh = h * 0.33 * open;
+  const almond = (sx = 1, sy = 1) => {
+    const aw = ew * sx;
+    const ah = eh * sy;
     ctx.beginPath();
-    ctx.moveTo(cx - ew, cy);
-    ctx.bezierCurveTo(cx - ew * 0.5, cy - eh * 1.25, cx + ew * 0.5, cy - eh * 1.25, cx + ew, cy);
-    ctx.bezierCurveTo(cx + ew * 0.5, cy + eh * 1.05, cx - ew * 0.5, cy + eh * 1.05, cx - ew, cy);
+    // canto de dentro (esquerda) mais pontudo, como nas fotos
+    ctx.moveTo(cx - aw, cy + ah * 0.12);
+    ctx.bezierCurveTo(cx - aw * 0.75, cy - ah * 1.45, cx + aw * 0.55, cy - ah * 1.5, cx + aw, cy - ah * 0.05);
+    ctx.bezierCurveTo(cx + aw * 0.7, cy + ah * 1.3, cx - aw * 0.6, cy + ah * 1.35, cx - aw, cy + ah * 0.12);
     ctx.closePath();
   };
-  // Pele em volta (sombra da órbita).
+  // Borda escura em volta (o recorte da foto), com as pontas esfumadas.
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(1, (h * 0.48) / (ew * 1.06));
-  const skin = ctx.createRadialGradient(0, 0, ew * 0.4, 0, 0, ew * 1.06);
-  skin.addColorStop(0, 'rgba(232, 180, 170, 0.95)');
-  skin.addColorStop(0.7, 'rgba(214, 160, 156, 0.55)');
-  skin.addColorStop(1, 'rgba(214, 160, 156, 0)');
-  ctx.fillStyle = skin;
-  ctx.beginPath();
-  ctx.arc(0, 0, ew * 1.06, 0, Math.PI * 2);
+  ctx.filter = `blur(${Math.round(w * 0.012)}px)`;
+  ctx.fillStyle = 'rgba(8, 8, 8, 0.95)';
+  almond(1.08, open > 0.1 ? 1.28 : 1);
+  if (open <= 0.1) {
+    ctx.save();
+    ctx.lineWidth = h * 0.06;
+    ctx.strokeStyle = 'rgba(8, 8, 8, 0.95)';
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.fill();
   ctx.restore();
-  // Dobra da pálpebra de cima.
-  ctx.strokeStyle = 'rgba(120, 70, 70, 0.45)';
-  ctx.lineWidth = w * 0.012;
-  ctx.beginPath();
-  ctx.moveTo(cx - ew * 0.85, cy - h * 0.12);
-  ctx.quadraticCurveTo(cx, cy - h * 0.5 - eh * 0.2, cx + ew * 0.85, cy - h * 0.12);
-  ctx.stroke();
-  if (eh > 1) {
+  if (eh > 1.5) {
     ctx.save();
     almond();
     ctx.clip();
-    const sclera = ctx.createRadialGradient(cx, cy, ew * 0.1, cx, cy, ew);
-    sclera.addColorStop(0, '#fffdfb');
-    sclera.addColorStop(0.7, '#f2e6e2');
-    sclera.addColorStop(1, '#c99a98');
+    // Esclera cinza, mais clara no meio e escurecendo nos cantos.
+    const sclera = ctx.createRadialGradient(cx, cy + eh * 0.1, ew * 0.08, cx, cy, ew * 1.02);
+    sclera.addColorStop(0, '#b4b4ae');
+    sclera.addColorStop(0.4, '#8e8e88');
+    sclera.addColorStop(0.75, '#4c4c49');
+    sclera.addColorStop(1, '#141413');
     ctx.fillStyle = sclera;
     ctx.fillRect(0, 0, w, h);
-    // Veias.
-    ctx.strokeStyle = 'rgba(200, 40, 50, 0.35)';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 10; i += 1) {
-      const side = i % 2 ? 1 : -1;
-      let x = cx + side * ew * 0.95;
-      let y = cy + (((i * 37) % 11) / 11 - 0.5) * eh;
+    // Manchas suaves, como foto velha.
+    [[-0.55, -0.1, 0.22, 0.28], [0.6, 0.15, 0.2, 0.3], [-0.3, 0.45, 0.18, 0.22], [0.35, -0.5, 0.16, 0.25]].forEach(([dx, dy, r, a]) => {
+      const m = ctx.createRadialGradient(cx + dx * ew, cy + dy * eh, 0, cx + dx * ew, cy + dy * eh, r * ew);
+      m.addColorStop(0, `rgba(20, 20, 18, ${a})`);
+      m.addColorStop(1, 'rgba(20, 20, 18, 0)');
+      ctx.fillStyle = m;
+      ctx.fillRect(0, 0, w, h);
+    });
+    // Pupila enorme, quase preta, com a borda macia.
+    const ir = h * 0.33;
+    const ix = cx + ox * ew * 0.38;
+    const iy = cy + oy * eh * 0.3 + h * 0.01;
+    ctx.save();
+    ctx.filter = `blur(${Math.max(1, Math.round(w * 0.006))}px)`;
+    const ring = ctx.createRadialGradient(ix, iy, ir * 0.55, ix, iy, ir * 1.04);
+    ring.addColorStop(0, '#030303');
+    ring.addColorStop(0.82, '#0b0b0b');
+    ring.addColorStop(0.95, '#2a2a28');
+    ring.addColorStop(1, 'rgba(40, 40, 38, 0)');
+    ctx.fillStyle = ring;
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 1.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Reflexos pequenos de luz.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    [[-0.12, -0.18, 0.055], [0.12, -0.16, 0.04], [0.42, -0.2, 0.035]].forEach(([dx, dy, r]) => {
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let k = 0; k < 4; k += 1) {
-        x -= side * ew * 0.12;
-        y += Math.sin(i * 3 + k * 2) * eh * 0.12;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    const ir = h * 0.3;
-    const ix = cx + ox * ew * 0.42;
-    const iy = cy + oy * eh * 0.35;
-    const g = ctx.createRadialGradient(ix, iy, ir * 0.2, ix, iy, ir);
-    g.addColorStop(0, iris[0]);
-    g.addColorStop(0.7, iris[1]);
-    g.addColorStop(1, '#141018');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(ix, iy, ir, 0, Math.PI * 2);
-    ctx.fill();
-    // Fibras da íris.
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 1;
-    for (let k = 0; k < 40; k += 1) {
-      const a = (k / 40) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(ix + Math.cos(a) * ir * 0.38, iy + Math.sin(a) * ir * 0.38);
-      ctx.lineTo(ix + Math.cos(a) * ir * 0.92, iy + Math.sin(a) * ir * 0.92);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#050307';
-    ctx.beginPath();
-    ctx.arc(ix, iy, ir * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.beginPath();
-    ctx.ellipse(ix - ir * 0.32, iy - ir * 0.36, ir * 0.16, ir * 0.11, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Sombra da pálpebra sobre o olho.
-    const shade = ctx.createLinearGradient(0, cy - eh, 0, cy);
-    shade.addColorStop(0, 'rgba(60, 20, 30, 0.45)');
-    shade.addColorStop(1, 'rgba(60, 20, 30, 0)');
+      ctx.arc(ix + dx * ir, iy + dy * ir, Math.max(1.2, r * ir), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Sombra da pálpebra de cima sobre o olho.
+    const shade = ctx.createLinearGradient(0, cy - eh * 1.2, 0, cy + eh * 0.2);
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, w, cy);
+    ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
-  // Contorno e cílios.
-  almond();
-  ctx.strokeStyle = '#3a1c1c';
-  ctx.lineWidth = w * 0.012;
-  ctx.stroke();
-  ctx.strokeStyle = '#120808';
-  ctx.lineWidth = w * 0.006;
-  for (let k = 1; k < 18; k += 1) {
-    const t = k / 18;
-    const x = cx - ew + t * ew * 2;
-    const y = cy - eh * 0.94 * Math.sin(t * Math.PI) - (1 - Math.sin(t * Math.PI)) * 0;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + (t - 0.5) * w * 0.05, y - h * 0.08, x + (t - 0.5) * w * 0.09, y - h * 0.12);
-    ctx.stroke();
-  }
+  // Granulado por cima de tudo que foi desenhado (só onde há olho).
+  // overlay deixa o preto da pupila preto e granula só os cinzas.
+  const mask = maskCanvas(w, h);
+  const mctx = mask.getContext('2d');
+  mctx.clearRect(0, 0, w, h);
+  mctx.drawImage(ctx.canvas, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.38;
+  const noise = grain();
+  const nx = -Math.random() * 128;
+  const ny = -Math.random() * 128;
+  for (let x = nx; x < w; x += 256) for (let y = ny; y < h; y += 256) ctx.drawImage(noise, x, y);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(mask, 0, 0);
+  ctx.restore();
 }
-
-const IRIS_COLORS = [['#7fd0ff', '#2a6fb0'], ['#b7e06a', '#4a7a2a'], ['#d9a36a', '#6a3a1a'], ['#c8a0ff', '#5a3a9a']];
 
 export function buildDreamcoreRoom(group, dims) {
   const { halfW, back, front, height, boardY, board } = dims;
@@ -354,14 +368,14 @@ export function buildDreamcoreRoom(group, dims) {
   const eyes = [];
   const addEye = (w, x, y, z, ry, seed) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 384;
-    canvas.height = 192;
+    canvas.width = 512;
+    canvas.height = 256;
     const texture = new THREE.CanvasTexture(canvas);
     if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
     const mesh = plane(w, w / 2, new THREE.MeshLambertMaterial({ map: texture, transparent: true, alphaTest: 0.02 }), x, y, z, ry);
     mesh.position.add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(0.012));
-    const eye = { mesh, canvas, ctx: canvas.getContext('2d'), texture, iris: IRIS_COLORS[seed % IRIS_COLORS.length], ox: 0, oy: 0, lid: 0, blinkAt: 2000 + seed * 1700, drawn: null };
-    drawEye(eye.ctx, 384, 192, 0, 0, 0, eye.iris);
+    const eye = { mesh, canvas, ctx: canvas.getContext('2d'), texture, ox: 0, oy: 0, lid: 0, blinkAt: 2000 + seed * 1700, drawn: null };
+    drawEye(eye.ctx, 512, 256, 0, 0, 0);
     texture.needsUpdate = true;
     eyes.push(eye);
   };
@@ -493,7 +507,7 @@ export function buildDreamcoreRoom(group, dims) {
         const key = `${eye.ox.toFixed(2)}|${eye.oy.toFixed(2)}|${eye.lid.toFixed(2)}`;
         if (key !== eye.drawn) {
           eye.drawn = key;
-          drawEye(eye.ctx, 384, 192, eye.ox, eye.oy, eye.lid, eye.iris);
+          drawEye(eye.ctx, 512, 256, eye.ox, eye.oy, eye.lid);
           eye.texture.needsUpdate = true;
         }
       });
