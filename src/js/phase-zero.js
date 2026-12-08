@@ -244,8 +244,6 @@ const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça o
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
 const SLICE_OPERATOR_HINT = 'Você é o operador. O mapa dele já está no telão. Guie pela voz.';
 const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Siga pela porta.';
-// Sanidade zerada no slice: volta no mesmo lugar, com esta sanidade (sem limbo).
-const SLICE_REVIVE_SANITY = 30;
 const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
   if (operatorMode()) return window.quantumCoop?.slice ? SLICE_OPERATOR_HINT : OPERATOR_HINT;
@@ -862,17 +860,6 @@ function loseSanity() {
     // O operador recomeça o andar 1 e manda de volta (enterCoopFloor).
     if (coopRequest) return;
     playSanitySound();
-    // Vertical slice: o susto e volta no mesmo lugar (o limbo é longo demais para 3 min).
-    if (slice()) {
-      flash('ghost-strike', 900);
-      elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 1400, peak: 0.75 });
-      setSanity(SLICE_REVIVE_SANITY);
-      syncAtmosphere();
-      renderTelemetry();
-      setHint('QUASE — Você voltou com pouca sanidade. Fale com o operador.');
-      coop().send({ t: 'slice-revive' });
-      return;
-    }
     // Primeiro o limbo do anjo: levar o anjo até a flor devolve o explorador
     // para onde estava; encostar nas paredes é GAME OVER (recomeça a fase).
     const limbo = window.quantumLimbo;

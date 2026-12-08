@@ -321,14 +321,12 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'limbo':
         handleLimbo(message, now);
         break;
-      case 'slice-revive':
-        record('slice-revive', {});
-        log('O explorador zerou a sanidade e voltou no mesmo lugar (vertical slice)');
-        break;
       case 'sanity-lost':
         host.limbo = null;
         endPhase('sanity');
         world.restart(now);
+        // Slice: a fase recomeça, mas a lata continua com ele (a jaula não espera de novo).
+        if (host.repellent) world.flag('repellent');
         host.explorerActive = false;
         record('sanity-lost', {});
         log(`O explorador perdeu a sanidade: volta ao começo da ${nameOf(world.state.floor)}`);
