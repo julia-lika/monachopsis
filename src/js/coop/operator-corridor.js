@@ -43,6 +43,8 @@ const BLOOM_MS = 60000;
 const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
 const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
 const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
+// Música do final: a mesma do final do modo solo (phase-zero.js playEndingMusic).
+const ENDING_MUSIC = 'assets/audio/solo-ending.mp3';
 // Porta de ferro: uma batida ao fechar; com a criatura do outro lado, o som
 // inteiro (várias pancadas com eco) algumas vezes enquanto ela esmurra a porta.
 const SLAM_SOUND = 'assets/audio/door-bang.mp3';
@@ -1204,7 +1206,8 @@ AFRAME.registerComponent('operator-corridor', {
   // Som ambiente do lobby do operador, enquanto ele está no jogo.
   updateAmbience() {
     if (this.data.guest) return;
-    const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0);
+    // Nos créditos só a música do final toca.
+    const on = Boolean(window.quantumPlayer?.active && window.quantumPlayer.floor === 0) && !window.coopEndingMusic;
     if (on && !this.ambience) {
       this.ambience = new SeamlessLoop(AMBIENCE_SOUND, 0.4);
       this.preloadApproach();
@@ -1411,7 +1414,27 @@ AFRAME.registerComponent('operator-corridor', {
     mesh.position.set(0, 0, -0.85);
     document.getElementById('head')?.object3D.add(mesh);
     this.ending = { start: now, canvas, texture, mesh, drawn: -1, lines: endingLines() };
+    this.playEndingMusic((this.ending.lines.length * ENDING_LINE_S + 1.5) * 1000);
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#ffffff', duration: 1400, peak: 0.6 });
+  },
+
+  // Os dois jogadores ouvem a música do final do solo nos créditos; ela some
+  // devagar quando o último quadro apaga (duo normal e vertical slice).
+  playEndingMusic(totalMs) {
+    const music = window.coopEndingMusic || new Audio(ENDING_MUSIC);
+    window.coopEndingMusic = music;
+    music.currentTime = 0;
+    music.volume = 0.85;
+    music.play().catch(() => {});
+    window.setTimeout(() => {
+      const fade = window.setInterval(() => {
+        music.volume = Math.max(0, music.volume - 0.05);
+        if (music.volume > 0) return;
+        window.clearInterval(fade);
+        music.pause();
+        if (window.coopEndingMusic === music) window.coopEndingMusic = null;
+      }, 150);
+    }, totalMs);
   },
 
   updateEnding(now) {

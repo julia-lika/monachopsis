@@ -362,7 +362,9 @@ function updateAmbience() {
   const coop = window.quantumCoop;
   // Nas Poolrooms o som é o da piscina (phase-zero.js syncPoolSound).
   const playing = Boolean(coop?.active && coop.role === 'explorer' && window.quantumPlayer?.active) &&
-    !(window.quantumPlayer?.mapTheme === 'poolrooms' && window.quantumPlayer?.floor > 0);
+    !(window.quantumPlayer?.mapTheme === 'poolrooms' && window.quantumPlayer?.floor > 0) &&
+    // Nos créditos do duo só a música do final toca (operator-corridor.js).
+    !window.coopEndingMusic;
   if (playing && !ambience) {
     ambience = new SeamlessLoop('assets/audio/explorer-ambience.mp3', 0.45);
   }
