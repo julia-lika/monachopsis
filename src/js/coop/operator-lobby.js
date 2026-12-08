@@ -98,7 +98,7 @@ function toggleMute() {
   const muted = host.toggleMute();
   window.quantumCoop.muted = muted;
   scene()?.emit('coop-mute-changed', { muted });
-  hint(muted ? 'MICROFONE MUDO — O explorador não ouve você. Aperte V para falar.' : 'MICROFONE ABERTO — O explorador ouve você.');
+  hint(muted ? 'Mic mudo: o explorador não te ouve. Aperte V pra falar.' : 'Mic aberto: o explorador te ouve.');
 }
 
 // ---------- monitor e botão (um componente na cena) ----------
@@ -143,12 +143,12 @@ AFRAME.registerComponent('operator-lobby', {
     };
     this.onMicClick = () => {
       if (this.distanceTo(this.micButton) < MIC_DISTANCE + 0.8) this.pressMic();
-      else hint('MICROFONE — Chegue mais perto do botão (ou aperte V).');
+      else hint('Chegue mais perto do botão (ou aperte V).');
     };
     this.onMuteChanged = () => this.drawMic();
     this.onClick = () => {
       if (this.distanceToButton() < PRESS_DISTANCE + 0.6) this.press('clique');
-      else hint('VARREDURA — Chegue mais perto do botão.');
+      else hint('Chegue mais perto do botão.');
     };
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
     window.addEventListener('keydown', this.onKey);
@@ -366,7 +366,7 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',
-        body: 'Pegue o chip e conecte no computador do balcão.\\n\\nO telão passa a mostrar o mapa do explorador.',
+        body: 'Pegue o chip e encoste no computador.\\n\\nO mapa do explorador aparece no telão.',
       });
     });
     const slides = document.querySelector('[quantum-slides]');
@@ -399,11 +399,11 @@ AFRAME.registerComponent('operator-lobby', {
     if (result.ok) {
       this.flashUntil = now + 900;
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 400, peak: 0.25 });
-      hint('VARREDURA FEITA — A IA perdeu a vez e o explorador está livre.');
+      hint('Varredura feita! O explorador está livre.');
     } else if (result.reason === 'recarregando') {
-      hint(`VARREDURA RECARREGANDO — Pronta em ${Math.ceil(host.scanCooldown() / 1000)} segundos.`);
+      hint(`A varredura volta em ${Math.ceil(host.scanCooldown() / 1000)} s.`);
     } else {
-      hint('VARREDURA — O explorador ainda não entrou.');
+      hint('O explorador ainda não entrou.');
     }
   },
 
@@ -579,8 +579,8 @@ AFRAME.registerComponent('operator-lobby', {
     // Sem o explorador no jogo, o código da sala ocupa a tela (sem texto atrás).
     const showCode = !playing && !host.limbo;
     const step = window.quantumPlayer?.gear?.qps
-      ? 'PASSO 2: CONECTE O QPS NO COMPUTADOR DO BALCÃO'
-      : 'PASSO 1: PEGUE O QPS NA MESA DA PAREDE ESQUERDA';
+      ? 'AGORA ENCOSTE O QPS NO COMPUTADOR'
+      : 'PEGUE O QPS NA MESA DA ESQUERDA';
     if (!linked) {
       drawStatic(ctx, 20, 20, mapSize, mapSize, showCode ? null : 'SEM SINAL DO QPS', step);
     } else if (host.limbo) {
@@ -733,7 +733,7 @@ async function startOperator() {
       if (kind === 'code') window.quantumCoop.code = payload;
       if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
       if (kind === 'arrival') {
-        hint('O EXPLORADOR CHEGOU — Ele está aqui com você!');
+        hint('O explorador chegou! Ele está aqui com você.');
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 900, peak: 0.35 });
       }
     },

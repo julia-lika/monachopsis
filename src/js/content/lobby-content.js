@@ -35,42 +35,42 @@ export const LOBBY_SIGNS = [
     // (célula 1,1, olhando para +X): é a primeira coisa que ele vê.
     cellX: 3.15, cellZ: 1.35, y: 1.78, rotation: -90,
     title: 'FASE 0 // LOBBY', subtitle: 'TREINAMENTO',
-    body: 'Bem-vindo, agente.\n\nAndar: marche no lugar (VR) ou WASD. Shift corre.\n\nAbra o computador aqui embaixo e depois pegue os 3 equipamentos nas mesas do salão.',
+    body: 'Oi, agente!\n\nLeia o computador aqui embaixo e pegue os 3 itens nas mesas.\n\nPra andar: WASD (Shift corre) ou marche no lugar.',
   },
   {
     wall: 'left', cellZ: 4.2, y: 1.85,
     title: 'ESTAÇÃO 1: Q-LINK', subtitle: 'O RELÓGIO',
-    body: 'Seu relógio: mostra sanidade, energia e o objetivo.\n\nPegue na mesa (E). Para ler, olhe para o pulso esquerdo (H).',
+    body: 'Seu relógio: mostra sanidade e energia.\n\nPegue com E. Pra ver, olhe o pulso esquerdo (H).',
   },
   {
     wall: 'right', cellZ: 4.2,
     title: 'ÁGUA DE AMÊNDOA', subtitle: 'SUPRIMENTO',
-    body: 'Beba para recuperar sanidade e energia.\n\nPegue a garrafa e leve à boca (E, E).',
+    body: 'Devolve sanidade e energia.\n\nE pra pegar, E de novo pra beber.',
   },
   {
     wall: 'left', cellZ: 6.7, y: 1.85,
     title: 'ESTAÇÃO 2: VISOR ZETA', subtitle: 'OS ÓCULOS',
-    body: 'Mostra as paredes roxas, que podem abrir. Quanto mais transparente, mais chance.\n\nPegue (E). Ligue com as mãos nas laterais da cabeça (Z).',
+    body: 'Mostra as paredes roxas que podem abrir.\n\nPegue com E. Liga com Z (ou mãos na cabeça).',
   },
   {
     wall: 'right', cellZ: 6.5, y: 2.32, height: 0.62,
     title: 'PAREDE DE TREINO', subtitle: 'TUNELAMENTO + SUPERPOSIÇÃO',
-    body: 'Ciano: olhe e aperte X (VR: palmas) para atravessar.\nRoxa: ligue o visor (Z) e encoste quando estiver transparente.',
+    body: 'Ciano: olhe e aperte X (ou junte as palmas).\nRoxa: ligue o visor e encoste quando ficar transparente.',
   },
   {
     wall: 'right', cellZ: 8.6,
     title: 'ENTIDADE', subtitle: 'PERIGO',
-    body: 'Ela caça você. Não olhe para ela: cubra os olhos com as mãos.',
+    body: 'Não olhe pra ela. Cubra os olhos com as mãos.',
   },
   {
     wall: 'left', cellZ: 9.2, y: 1.85, height: 0.95,
     title: 'ESTAÇÃO 3: QPS', subtitle: 'O CHIP QUÂNTICO',
-    body: 'Desenha o mapa ao seu redor e acha a porta.\n\nPegue (E). Para ver o mapa, olhe para o pulso direito (M).',
+    body: 'Mostra o mapa e acha a porta.\n\nPegue com E. Pra ver, olhe o pulso direito (M).',
   },
   {
     wall: 'far', cellX: 6.4, height: 0.6,
     title: 'SAÍDA', subtitle: 'ANDAR 01',
-    body: 'Pegue os 3 equipamentos e leia o computador. Aí a porta abre.\n\nBoa sorte, agente.',
+    body: 'Pegou tudo e leu o computador? A porta abre.\n\nBoa sorte!',
   },
 ];
 
@@ -79,11 +79,11 @@ export const LOBBY_TRAINING_WALLS = [
   {
     cellZ: 6.5, cells: 2, color: '#44ffcc',
     title: 'ATRAVESSE AQUI', floorText: 'SALTO DE FASE — APERTE X',
-    hint: 'PAREDE CIANO — Olhe para ela e aperte X (VR: palmas) para atravessar.',
+    hint: 'Olhe pra parede e aperte X (ou junte as palmas) pra atravessar.',
   },
   {
     cellZ: 10, cells: 1, color: '#b46bff',
     title: 'VISOR ZETA', floorText: 'LIGUE O VISOR (Z) E ENCOSTE',
-    hint: 'PAREDE ROXA — Ligue o visor (Z) e encoste quando ela estiver transparente.',
+    hint: 'Ligue o visor (Z) e encoste quando ela ficar transparente.',
   },
 ];

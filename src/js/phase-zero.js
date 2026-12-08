@@ -41,7 +41,7 @@ const MISSION_STORAGE_KEY = 'quantum-backrooms-mission-v1';
 // sempre abre no Level 0 (Backrooms); as Poolrooms valem só depois de escolhidas
 // (um jogo salvo nelas continua nelas pelo CONTINUAR).
 let selectedMap = normalizeMapId(null);
-const GEAR_LABELS = { qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)', qps: 'QPS (chip)' };
+const GEAR_LABELS = { qlink: 'o relógio', visor: 'o visor', qps: 'o QPS' };
 // Raio de medição contínua do QPS, em células (~4,2 m). Sem QPS, só o que o
 // jogador vê de perto define a porta.
 const QPS_RADIUS_CELLS = 4;
@@ -203,7 +203,7 @@ function setMissionRead(read) {
 // O que ainda falta para a porta do lobby abrir: os 3 instrumentos e a missão.
 function lobbyMissing() {
   const missing = missingGear().map((key) => GEAR_LABELS[key]);
-  if (!window.quantumPlayer.missionRead) missing.push('LER A MISSÃO no computador da mesa');
+  if (!window.quantumPlayer.missionRead) missing.push('ler o computador');
   return missing;
 }
 
@@ -236,11 +236,11 @@ function checkDoorMeasurement() {
 
 // Único texto fixo do canto inferior (no lobby). As outras dicas somem em 20 s
 // e, no lobby, este texto volta no lugar delas.
-const SOLO_LOBBY_HINT = 'LOBBY DE TREINAMENTO — Pegue os três instrumentos nas mesas e leia a missão no computador.';
-const OPERATOR_HINT = 'VOCÊ É O OPERADOR — Pegue o QPS na mesa e conecte no computador para ver o mapa do explorador no telão.';
-const DUO_LOBBY_HINT = 'SEU LOBBY — Leia a transmissão no computador, pegue o Q-LINK e o Visor Zeta e siga pela porta.';
-const DUO_ARRIVAL_HINT = 'SALA DO OPERADOR — Você chegou! Os partygoers fugiram. O operador está aqui com você.';
-const DUO_FINALE_HINT = 'PARTYGOERS NA PORTA — Mire a lata neles e borrife: F no PC, pinça ou gatilho no VR.';
+const SOLO_LOBBY_HINT = 'Pegue os 3 itens nas mesas e leia o computador.';
+const OPERATOR_HINT = 'Você é o operador. Pegue o QPS na mesa e encoste no computador.';
+const DUO_LOBBY_HINT = 'Leia o computador, pegue o relógio e o visor e siga pela porta.';
+const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
+const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
 const lobbyHint = () => {
   if (operatorMode()) return OPERATOR_HINT;
   if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : DUO_LOBBY_HINT;
@@ -741,7 +741,7 @@ function bindControls() {
 
 function transitionToNextFloor() {
   if (operatorMode()) {
-    setHint('VOCÊ É O OPERADOR — Você fica aqui. Quem desce é o explorador.');
+    setHint('Você fica aqui. Quem desce é o explorador.');
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
@@ -769,7 +769,7 @@ function transitionToNextFloor() {
   // Cooperativo: o operador confere a porta e manda a próxima fase.
   if (coop()) {
     if (coop().kind === 'arrival') {
-      setHint('MISSÃO CUMPRIDA — Você chegou à sala do operador.');
+      setHint('Você chegou! Essa é a sala do operador.');
       window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
       return;
     }
@@ -792,7 +792,7 @@ function transitionToNextFloor() {
   // No lobby a porta já está aberta; nos andares, só depois de medir o QPS.
   if (transitioning || (!game.current.measured && game.current.floor !== LOBBY_FLOOR)) return;
   if (game.current.floor === LOBBY_FLOOR && lobbyMissing().length) {
-    setHint(`AINDA NÃO — Falta pegar: ${lobbyMissing().join(', ')}.`);
+    setHint(`Ainda não. Falta: ${lobbyMissing().join(', ')}.`);
     window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
     return;
   }
@@ -1166,16 +1166,16 @@ function bindGameEvents() {
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
     const next = {
-      qlink: 'Q-LINK NO PULSO — Olhe o pulso esquerdo (ou H) para ver sanidade e energia.',
-      visor: 'VISOR ZETA — Mãos nas laterais da cabeça (ou Z) liga e desliga.',
-      qps: 'QPS — Mede o labirinto perto de você. Olhe o pulso direito (ou M) para ver o mapa.',
+      qlink: 'Relógio no pulso! Olhe o pulso esquerdo (H) pra ver.',
+      visor: 'Visor pego! Liga e desliga com Z (ou mãos na cabeça).',
+      qps: 'QPS pego! Olhe o pulso direito (M) pra ver o mapa.',
     }[gear];
     const missing = lobbyMissing();
-    if (operatorMode() && gear === 'qps') setHint('QPS NA MÃO — Agora conecte no computador do balcão.');
+    if (operatorMode() && gear === 'qps') setHint('QPS na mão! Agora encoste no computador.');
     else if (operatorMode()) setHint(OPERATOR_HINT);
-    else if (coop() && gear === 'qlink') setHint('Q-LINK NO PULSO — Olhe o pulso esquerdo (ou H) para ver sanidade e energia.');
-    else if (coop()) setHint('VISOR NA MÃO — Mãos nas laterais da cabeça (ou Z) para ligar. A porta leva à fase 1.');
-    else setHint(missing.length ? `${next}. Falta: ${missing.join(', ')}` : `${next}. Tudo pronto: a porta amarela leva ao ANDAR 01 ${selectedMapText()}`);
+    else if (coop() && gear === 'qlink') setHint(next);
+    else if (coop()) setHint(`${next} Depois é só seguir pela porta.`);
+    else setHint(missing.length ? `${next} Falta: ${missing.join(', ')}.` : `${next} Tudo pronto: a porta amarela leva ao andar 1 ${selectedMapText()}.`);
     renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
@@ -1183,14 +1183,14 @@ function bindGameEvents() {
     if (exploring()) return;
     if (coop()) {
       setHint(coop().kind === 'arrival'
-        ? 'OPERADOR LOCALIZADO — Ele está aqui com você.'
-        : 'ARQUIVOS LIDOS — Ache o repelente de sorrisos na fase 5 e leve até o operador.');
+        ? 'O operador está aqui com você.'
+        : 'Agora é com você: ache o repelente na fase 5 e leve até o operador.');
       return;
     }
     if (window.quantumPlayer.missionRead) return;
     setMissionRead(true);
     const missing = lobbyMissing();
-    setHint(missing.length ? `MISSÃO LIDA — Falta pegar: ${missing.join(', ')}.` : `MISSÃO LIDA — Tudo pronto. A porta amarela leva ao andar 1 ${selectedMapText()}.`);
+    setHint(missing.length ? `Missão lida! Falta: ${missing.join(', ')}.` : `Missão lida! Tudo pronto: a porta amarela leva ao andar 1 ${selectedMapText()}.`);
   });
   scene.addEventListener('interaction-hint', ({ detail }) => {
     if (isActive()) setHint(detail.text);
@@ -1226,7 +1226,7 @@ function bindGameEvents() {
     coop()?.send({ t: 'repellent' });
   });
   scene.addEventListener('operator-qps-linked', () => {
-    setHint('QPS CONECTADO — O telão agora mostra o labirinto do explorador.');
+    setHint('Pronto! O mapa do explorador está no telão.');
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
     // Um gole (solo e explorador do duo).
@@ -1242,7 +1242,7 @@ function bindGameEvents() {
     syncAtmosphere();
     persistProgress();
     setHint(detail?.training
-      ? 'ÁGUA DE AMÊNDOA DE TREINO BEBIDA — sanidade e energia restauradas; outra garrafa aparece em 10 s'
+      ? 'Sanidade e energia de volta! Outra garrafa aparece em 10 s.'
       : 'ÁGUA DE AMÊNDOA — sanidade e energia restauradas');
     renderTelemetry();
   });
@@ -1428,8 +1428,8 @@ function beginCoopGame() {
     window.quantumPlayer.active = isActive();
   }
   setHint(elements['backrooms-scene'].is('vr-mode')
-    ? 'SEU LOBBY — Chegue à sala do operador, 5 fases adiante. Pegue o Q-LINK e o visor nas mesas.'
-    : 'SEU LOBBY — Chegue à sala do operador, 5 fases adiante. Ande com WASD e olhe com o mouse.');
+    ? 'Pegue o relógio e o visor e siga pela porta. O operador te espera 5 fases adiante.'
+    : 'Pegue o relógio e o visor e siga pela porta. WASD anda, o mouse olha.');
   syncAtmosphere();
   renderTelemetry();
 }

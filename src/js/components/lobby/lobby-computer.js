@@ -219,13 +219,11 @@ AFRAME.registerComponent('lobby-computer', {
     const at = order.indexOf(step);
     const mark = (index) => (at > index || step === 'done' ? '[X]' : at === index || (index === 1 && step === 'linking') ? '[>]' : '[ ]');
     const lines = [
-      'O QPS liga o mapa do explorador no telão.',
+      `${mark(0)} 1. Pegue o chip na mesa.`,
+      `${mark(1)} 2. Toque no computador.`,
+      `${step === 'done' ? '[X]' : '[ ]'} 3. O mapa aparece no telão.`,
       '',
-      `${mark(0)} 1. Pegue o chip na mesa da parede esquerda.`,
-      `${mark(1)} 2. Volte e toque no computador (clique, E ou mão).`,
-      `${step === 'done' ? '[X]' : '[ ]'} 3. Olhe o telão: o mapa aparece.`,
-      '',
-      step === 'done' ? 'Pronto! Guie o explorador pela voz.' : step === 'linking' ? 'Sincronizando... fique perto.' : '',
+      step === 'done' ? 'Pronto! Agora guie o explorador pela voz.' : step === 'linking' ? 'Conectando... fique perto.' : '',
     ];
     return {
       title: 'TUTORIAL // QPS DO OPERADOR',
