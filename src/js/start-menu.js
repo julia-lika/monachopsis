@@ -24,10 +24,10 @@ const sliceCard = $('mode-slice');
 // no modo de ~3 min (window.quantumSlice, lido em operator-lobby.js). O
 // explorador só digita o código: quem decide o modo é a sala do operador.
 // ?slice na URL já abre o painel nesse modo.
-const COOP_LABEL = 'COOPERATIVO — ESCOLHA SEU PAPEL';
-const SLICE_LABEL = 'VERTICAL SLICE (3 MIN) — ESCOLHA SEU PAPEL';
+const COOP_LABEL = 'Cooperativo. Escolha seu papel';
+const SLICE_LABEL = 'Vertical slice. Escolha seu papel';
 const EXPLORER_DESC = $('coop-explorer-desc')?.textContent || '';
-const SLICE_EXPLORER_DESC = 'Digita o código da sala do operador e atravessa 2 fases curtas até a sala dele. O relógio e o visor já vêm com você.';
+const SLICE_EXPLORER_DESC = 'Digite o código da sala e atravesse 2 fases curtas até o operador.';
 function setSlice(on) {
   if (window.quantumCoop?.active) return;
   window.quantumSlice = on;

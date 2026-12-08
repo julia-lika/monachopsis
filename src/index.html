@@ -1224,6 +1224,226 @@
       #start-screen #coop-enter,
       #start-screen #coop-study,
       #start-screen .explore-options button { font-size: 1.05rem; }
+
+      /* ===== Menu VHS: letreiro de fita, sem vidro nem roxo =====
+         Texto branco em VT323 com fantasma vermelho/verde-água (aberração
+         cromática), lista simples à esquerda e "<" no item escolhido. */
+      #start-screen {
+        --vhs-white: #f4f4f0;
+        --vhs-dim: #a8a89c;
+        --vhs-ghost: -2px 0 0 rgba(255, 42, 61, 0.85), 2px 0 0 rgba(34, 255, 208, 0.75);
+        --vhs-ghost-big: -4px 0 0 rgba(255, 42, 61, 0.85), 4px 0 0 rgba(34, 255, 208, 0.75);
+        place-items: center start;
+        padding-left: clamp(24px, 8vw, 140px);
+        background: #050504 !important;
+        text-align: left;
+        letter-spacing: 0.04em;
+        color: var(--vhs-white);
+      }
+      #start-screen .map-backdrop { filter: brightness(0.42) saturate(0.55) contrast(1.15) sepia(0.25) !important; }
+      /* Escurece o lado do texto, como o corredor do menu de referência. */
+      #start-screen::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background:
+          linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.15) 100%),
+          radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
+      }
+      #start-screen .dream-vhs {
+        opacity: 1 !important;
+        z-index: 2;
+        background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px) !important;
+      }
+      #start-screen .dream-grain { opacity: 0.28 !important; z-index: 2; }
+      #start-screen .vhs-osd {
+        opacity: 1 !important;
+        font-family: "VT323", "Courier New", monospace;
+        color: var(--vhs-white);
+        text-shadow: var(--vhs-ghost);
+        z-index: 4;
+      }
+      #start-screen .dream-whisper { z-index: 4; }
+      #start-screen .dream-whisper,
+      #start-screen .dream-whisper span {
+        font-family: "VT323", "Courier New", monospace !important;
+        color: var(--vhs-dim);
+        letter-spacing: 0.08em;
+      }
+      #start-screen .start-card {
+        z-index: 3;
+        width: min(88vw, 560px);
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: none;
+      }
+      #start-screen .start-mark { display: none; }
+      #start-screen .start-card h1 {
+        margin: 0 0 4px;
+        color: var(--vhs-white);
+        font-size: clamp(3rem, 8vw, 5.6rem);
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        text-shadow: var(--vhs-ghost-big);
+        animation: vhs-jitter 6s steps(1) infinite;
+      }
+      #start-screen .start-card > p:first-of-type {
+        margin: 0 0 clamp(28px, 7vh, 64px);
+        font-family: "VT323", "Courier New", monospace;
+        font-size: 1.15rem;
+        letter-spacing: 0.06em;
+        text-transform: none;
+        color: var(--vhs-dim);
+      }
+      #start-screen .menu-label {
+        margin: 0 0 10px;
+        font-size: 1.05rem;
+        letter-spacing: 0.06em;
+        color: var(--vhs-dim);
+      }
+      #start-screen .mode-options { display: flex; flex-direction: column; gap: 2px; }
+      /* Botões viram linhas do menu: sem caixa, sem pílula, sem brilho roxo. */
+      #start-screen button,
+      #start-screen .mode-card,
+      #start-screen .explore-options button,
+      #start-screen #map-select button,
+      #start-screen #start-game,
+      #start-screen #continue-game,
+      #start-screen #coop-host,
+      #start-screen #coop-connect,
+      #start-screen #coop-enter,
+      #start-screen #coop-study,
+      #start-screen .menu-back {
+        display: block;
+        width: auto;
+        margin: 0;
+        padding: 4px 0;
+        border: none !important;
+        border-radius: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        color: var(--vhs-white);
+        font-family: "VT323", "Courier New", monospace;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        text-align: left;
+        text-shadow: var(--vhs-ghost);
+        cursor: pointer;
+      }
+      #start-screen .mode-card { gap: 0; }
+      #start-screen .mode-title,
+      #start-screen #start-game,
+      #start-screen #continue-game { font-size: clamp(1.9rem, 4.2vw, 2.7rem) !important; font-weight: 400; letter-spacing: 0.03em; }
+      #start-screen .mode-title { text-transform: none; }
+      /* A descrição só aparece no item escolhido, numa linha curta. */
+      #start-screen .mode-desc {
+        display: none;
+        max-width: 440px;
+        margin: 2px 0 6px;
+        font-family: "VT323", "Courier New", monospace;
+        font-size: 1.1rem;
+        letter-spacing: 0.04em;
+        color: var(--vhs-dim);
+        text-shadow: none;
+      }
+      #start-screen .mode-card:hover .mode-desc,
+      #start-screen .mode-card:focus-visible .mode-desc { display: block; }
+      #start-screen .mode-save { color: var(--vhs-dim); text-shadow: none; font-size: 1rem !important; }
+      #start-screen .mode-card:hover .mode-title::after,
+      #start-screen .mode-card:focus-visible .mode-title::after,
+      #start-screen #start-game:hover::after,
+      #start-screen #start-game:focus-visible::after,
+      #start-screen #continue-game:hover::after,
+      #start-screen #continue-game:focus-visible::after,
+      #start-screen .explore-options button:hover:not(:disabled)::after,
+      #start-screen #map-select button:hover::after,
+      #start-screen #coop-host:hover::after,
+      #start-screen #coop-connect:hover::after,
+      #start-screen #coop-enter:hover::after,
+      #start-screen .menu-back:hover::after { content: " <"; }
+      #start-screen button:focus-visible { outline: none; }
+      #start-screen .explore-card[aria-disabled="true"] { opacity: 0.4; }
+      #start-screen .explore-options { gap: 0; margin: 6px 0; }
+      #start-screen .explore-options button,
+      #start-screen #map-select button { font-size: 1.6rem !important; }
+      #start-screen .explore-options button small,
+      #start-screen #map-select button small {
+        display: inline;
+        margin-left: 10px;
+        font-size: 0.7em;
+        color: var(--vhs-dim);
+        text-shadow: none;
+      }
+      #start-screen #map-select { text-align: left; color: var(--vhs-dim); }
+      #start-screen #map-select .map-options { display: flex; flex-direction: column; gap: 0; margin: 6px 0 14px; }
+      #start-screen #map-select button[aria-pressed="true"] { color: var(--vhs-white); }
+      #start-screen #map-select button[aria-pressed="false"] { color: var(--vhs-dim); text-shadow: none; }
+      #start-screen #map-select button[aria-pressed="true"]::before { content: "> "; }
+      #start-screen .menu-back { margin-top: 14px; font-size: 1.2rem !important; color: var(--vhs-dim); text-shadow: none; }
+      #start-screen .menu-back:hover { color: var(--vhs-white); text-shadow: var(--vhs-ghost); }
+      #start-screen .role-card {
+        margin: 0 0 16px;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: none;
+      }
+      #start-screen .role-title { font-size: 1.6rem !important; color: var(--vhs-white); text-shadow: var(--vhs-ghost); letter-spacing: 0.03em; }
+      #start-screen .role-title small { color: var(--vhs-dim); text-shadow: none; }
+      #start-screen .role-desc,
+      #start-screen .role-hint,
+      #start-screen #coop-status,
+      #start-screen #coop-voice {
+        font-family: "VT323", "Courier New", monospace;
+        font-size: 1.05rem !important;
+        letter-spacing: 0.03em;
+        line-height: 1.3;
+        color: var(--vhs-dim);
+        text-align: left;
+      }
+      #start-screen #coop-host,
+      #start-screen #coop-connect,
+      #start-screen #coop-enter,
+      #start-screen #coop-study { font-size: 1.5rem !important; }
+      #start-screen #coop-code {
+        border: none;
+        border-bottom: 2px solid var(--vhs-white);
+        border-radius: 0;
+        background: transparent;
+        color: var(--vhs-white);
+        text-shadow: var(--vhs-ghost);
+        font-family: "VT323", "Courier New", monospace;
+        font-size: 1.8rem !important;
+      }
+      #start-screen .start-card { scrollbar-color: rgba(244, 244, 240, 0.3) transparent; }
+      #start-screen [hidden] { display: none !important; }
+      #start-screen .dream-whisper { text-align: center; }
+      #start-screen #coop-panel {
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: none;
+        color: var(--vhs-dim);
+      }
+      #start-screen #coop-panel a { color: var(--vhs-white); }
+      #start-screen #coop-panel .coop-row { align-items: baseline; gap: 16px; }
+      #start-screen #coop-code { width: 4.2em; padding: 0 4px; letter-spacing: 0.2em; border: none !important; border-bottom: 2px solid var(--vhs-white) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; }
+      @keyframes vhs-jitter {
+        0%, 92%, 100% { transform: none; }
+        93% { transform: translateX(2px); }
+        95% { transform: translateX(-3px) skewX(-2deg); }
+        97% { transform: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #start-screen .start-card h1 { animation: none; }
+      }
     </style>
     <script src="js/debug-overlay.js"></script>
     <script src="js/sfx.js?v=20261203-sanity1"></script>
@@ -1235,7 +1455,7 @@
     <script type="module" src="js/map-generator.js?v=20261207-fim1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/start-menu.js?v=20261208-slice1"></script>
+    <script type="module" src="js/start-menu.js?v=20261208-vhsmenu"></script>
     <script type="module" src="js/phase-zero.js?v=20261208-mapa2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=20261208-visor"></script>
@@ -1246,7 +1466,7 @@
     <script src="js/components/wrist-hud.js?v=20261207-swim1"></script>
     <script src="js/components/qps-map.js?v=20261203-keys1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=20261208-slice1"></script>
+    <script src="js/components/vr-start-menu.js?v=20261208-vhsmenu"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261202-duo1"></script>
     <script src="js/components/lobby/lobby-computer.js?v=20261208-vhs"></script>
@@ -1293,27 +1513,27 @@
       <div class="start-card">
         <div class="start-mark">⬡</div>
         <h1>MONACHOPSIS</h1>
-        <p>UM EXPERIMENTO DE INCERTEZA ESPACIAL</p>
+        <p>um experimento de incerteza espacial</p>
         <div id="menu-mode" class="menu-step">
-          <div class="menu-label">COMO VOCÊ QUER JOGAR?</div>
+          
           <div class="mode-options">
             <button id="mode-solo" type="button" class="mode-card">
-              <span class="mode-title">UM JOGADOR</span>
-              <span class="mode-desc">Atravesse sozinho os andares de um labirinto que muda a cada medição quântica. Depois você escolhe o mapa.</span>
+              <span class="mode-title">Um jogador</span>
+              <span class="mode-desc">Sozinho, 10 andares. O labirinto muda a cada medição.</span>
               <span id="mode-solo-save" class="mode-save" hidden></span>
             </button>
             <button id="coop-open" type="button" class="mode-card">
-              <span class="mode-title">COOPERATIVO</span>
-              <span class="mode-desc">Dois jogadores: um atravessa o labirinto e o outro o guia pela voz, de uma sala segura.</span>
+              <span class="mode-title">Cooperativo</span>
+              <span class="mode-desc">Dois jogadores. Um anda, o outro guia pela voz.</span>
             </button>
             <!-- Vertical slice do duo (coop-world.js SLICE): ~3 min para quem nunca jogou. -->
             <button id="mode-slice" type="button" class="mode-card">
-              <span class="mode-title">VERTICAL SLICE · 3 MIN</span>
-              <span class="mode-desc">O cooperativo em 3 minutos, para a primeira vez: 2 fases roteirizadas e o final.</span>
+              <span class="mode-title">Vertical slice</span>
+              <span class="mode-desc">O cooperativo em 3 minutos. Bom para a primeira vez.</span>
             </button>
             <!-- Pós-jogo (free-roam.js): aparece bloqueado até a primeira vitória. -->
             <button id="mode-explore" type="button" class="mode-card explore-card" aria-disabled="true">
-              <span class="mode-title">EXPLORAÇÃO LIVRE</span>
+              <span class="mode-title">Exploração livre</span>
               <span id="mode-explore-desc" class="mode-desc">Bloqueada. Vença o modo solo ou o cooperativo para andar pelos mapas já jogados, com as criaturas paralisadas.</span>
             </button>
           </div>
@@ -1326,7 +1546,7 @@
             <button type="button" data-explore="coop">LABIRINTO DO DUO<small>FASES 1 A 5</small></button>
           </div>
           <p class="role-hint">Sem sanidade para perder: a porta de cada andar já está aberta e leva ao próximo. Esc volta ao menu.</p>
-          <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
+          <button type="button" class="menu-back" data-menu-back>Voltar</button>
         </div>
         <div id="menu-solo" class="menu-step" hidden>
           <div id="map-select" role="group" aria-label="Mapa do modo solo">
@@ -1336,31 +1556,31 @@
               <button type="button" data-map="poolrooms" aria-pressed="false">POOLROOMS<small>NÍVEL 0</small></button>
             </div>
           </div>
-          <button id="start-game" type="button">ENTRAR NO LOBBY</button>
-          <button id="continue-game" type="button" hidden>CONTINUAR</button>
-          <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
+          <button id="start-game" type="button">Entrar</button>
+          <button id="continue-game" type="button" hidden>Continuar</button>
+          <button type="button" class="menu-back" data-menu-back>Voltar</button>
         </div>
         <div id="coop-panel" hidden>
-          <div id="coop-label" class="menu-label">COOPERATIVO — ESCOLHA SEU PAPEL</div>
+          <div id="coop-label" class="menu-label">Escolha seu papel</div>
           <div class="role-card">
-            <div class="role-title">OPERADOR <small>DESKTOP OU VR</small></div>
-            <p class="role-desc">Fica numa sala segura no lobby. No telão vê o labirinto inteiro do explorador e cada jogada da IA que tenta encurralá-lo com paredes em superposição. Abre a sala, passa o código e guia o explorador pela voz.</p>
-            <button id="coop-host" type="button">SER O OPERADOR</button>
+            <div class="role-title">Operador <small>desktop ou VR</small></div>
+            <p class="role-desc">Vê o mapa no telão e guia pela voz.</p>
+            <button id="coop-host" type="button">Ser o operador</button>
           </div>
           <div class="role-card">
-            <div class="role-title">EXPLORADOR <small>VR OU DESKTOP</small></div>
-            <p id="coop-explorer-desc" class="role-desc">Digita o código da sala do operador, começa num lobby só seu e atravessa 5 fases até chegar à sala dele, só com a sanidade e o microfone.</p>
+            <div class="role-title">Explorador <small>VR ou desktop</small></div>
+            <p id="coop-explorer-desc" class="role-desc">Digite o código da sala e atravesse 5 fases até o operador.</p>
             <div class="coop-row">
               <input id="coop-code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD" aria-label="Código da sala" />
-              <button id="coop-connect" type="button">CONECTAR COMO EXPLORADOR</button>
+              <button id="coop-connect" type="button">Conectar</button>
             </div>
-            <p class="role-hint">No desktop: WASD, mouse, Z (visor) e V (muta o microfone). Use fone para a voz não voltar.</p>
+            <p class="role-hint">Use fone. V muta o mic.</p>
           </div>
           <div id="coop-status">A VOZ VAI PELA PRÓPRIA CONEXÃO: PERMITA O MICROFONE</div>
           <button id="coop-enter" type="button" hidden>ENTRAR COMO EXPLORADOR (DESKTOP OU VR)</button>
           <div id="coop-voice">VOZ: DESLIGADA</div>
           <button id="coop-study" type="button" hidden>BAIXAR REGISTRO DO ESTUDO</button>
-          <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
+          <button type="button" class="menu-back" data-menu-back>Voltar</button>
         </div>
       </div>
     </section>
