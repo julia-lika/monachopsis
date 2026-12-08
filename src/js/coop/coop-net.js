@@ -6,6 +6,8 @@
 // conversam por BroadcastChannel. Serve para testar sem rede (sem voz).
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+import { radioVoice } from './radio-voice.js?v=radio1';
+
 const PEER_PREFIX = 'quantum-backrooms-sala-';
 
 export function randomRoomCode(random = Math.random) {
@@ -213,7 +215,7 @@ function base64ToBytes(text) {
 
 // Voz pelo plano B: o microfone é gravado em pedaços de 500 ms (Opus) e o
 // outro lado toca em sequência com MediaSource. Atraso de ~0,5–1 s.
-function relayVoice(audio, events) {
+function relayVoice(audio, events, radio) {
   let recorder = null;
   let seq = 0;
   let source = null;
@@ -279,6 +281,7 @@ function relayVoice(audio, events) {
         const current = source;
         audio.srcObject = null;
         audio.src = URL.createObjectURL(current);
+        radio?.element();
         current.addEventListener('sourceopen', () => {
           if (source !== current || current.readyState !== 'open') return;
           try {
@@ -324,7 +327,8 @@ function peerLink(link, events) {
   const audio = new Audio();
   audio.autoplay = true;
   const mode = networkMode();
-  const voice = relayVoice(audio, events);
+  const radio = radioVoice(audio);
+  const voice = relayVoice(audio, events, radio);
   let relayPeer = null;
   let relayHello = null;
   let relayPing = null;
@@ -518,9 +522,11 @@ function peerLink(link, events) {
     call = remoteCall;
     remoteCall.on('stream', (stream) => {
       audio.srcObject = stream;
+      radio.stream(stream);
       audio.play().catch(() => events.emit('voice', { state: 'blocked', reason: 'clique na página para liberar o áudio' }));
       events.emit('voice', { state: 'on' });
     });
+    remoteCall.on('close', () => radio.stop());
     remoteCall.on('close', () => events.emit('voice', { state: 'off', reason: 'chamada encerrada' }));
   }
 
@@ -684,6 +690,7 @@ function peerLink(link, events) {
     if (link.relay) relaySend('bye');
     voice.stop();
     call?.close();
+    radio.stop();
     connection?.close();
     peer.destroy();
   };

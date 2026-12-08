@@ -1,0 +1,224 @@
+// Voz do parceiro com cara de rádio (walkie-talkie): banda estreita, um pouco
+// de distorção, chiado de fundo e um "tchk" de squelch quando a pessoa começa
+// e termina de falar. Se o navegador não tiver Web Audio, a voz toca normal.
+
+const OPEN_LEVEL = 0.02; // volume (RMS) que conta como "começou a falar"
+const CLOSE_LEVEL = 0.012;
+const HANGOVER_MS = 380; // silêncio até considerar que parou de falar
+const HISS_IDLE = 0.006; // chiado bem baixo com o rádio em espera
+const HISS_TALK = 0.035; // chiado durante a fala
+
+function distortionCurve(amount) {
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i += 1) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+function noiseBuffer(ctx, seconds) {
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let crackle = 0;
+  for (let i = 0; i < data.length; i += 1) {
+    // ruído branco com uns estalos esparsos de estática
+    if (Math.random() < 0.0004) crackle = (Math.random() * 2 - 1) * 0.9;
+    crackle *= 0.93;
+    data[i] = (Math.random() * 2 - 1) * 0.6 + crackle;
+  }
+  return buffer;
+}
+
+export function radioVoice(audio) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return { stream() {}, element() {}, stop() {} };
+
+  let ctx = null;
+  let input = null; // primeiro nó da cadeia de voz
+  let hissGain = null;
+  let analyser = null;
+  let streamSource = null;
+  let elementSource = null;
+  let squelchBuffer = null;
+  let talking = false;
+  let quietSince = 0;
+  let timer = null;
+
+  function resume() {
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
+  function build() {
+    if (ctx) return true;
+    try {
+      ctx = new Context();
+    } catch {
+      return false;
+    }
+    ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, resume, { passive: true }));
+
+    // Voz: corta graves e agudos (banda de rádio ~300-3000 Hz), realça o
+    // médio, satura um pouco e comprime.
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 380;
+    highpass.Q.value = 0.9;
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 2900;
+    lowpass.Q.value = 1.1;
+    const presence = ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 1600;
+    presence.Q.value = 1.2;
+    presence.gain.value = 7;
+    const drive = ctx.createGain();
+    drive.gain.value = 2.2;
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = distortionCurve(18);
+    shaper.oversample = '2x';
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -26;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.18;
+    const voiceOut = ctx.createGain();
+    voiceOut.gain.value = 0.85;
+
+    input = highpass;
+    highpass.connect(lowpass).connect(presence).connect(drive).connect(shaper).connect(comp).connect(voiceOut).connect(ctx.destination);
+
+    // Detector de fala, olhando a voz antes da distorção.
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    presence.connect(analyser);
+
+    // Chiado contínuo, filtrado para soar como estática de rádio.
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = noiseBuffer(ctx, 3);
+    hiss.loop = true;
+    const hissBand = ctx.createBiquadFilter();
+    hissBand.type = 'bandpass';
+    hissBand.frequency.value = 2400;
+    hissBand.Q.value = 0.6;
+    hissGain = ctx.createGain();
+    hissGain.gain.value = 0;
+    hiss.connect(hissBand).connect(hissGain).connect(ctx.destination);
+    hiss.start();
+
+    squelchBuffer = noiseBuffer(ctx, 0.25);
+    resume();
+    return true;
+  }
+
+  // "Tchk": estouro curto de estática + um clique grave, como apertar e
+  // soltar o botão do rádio.
+  function squelch(open) {
+    const t = ctx.currentTime;
+    const burst = ctx.createBufferSource();
+    burst.buffer = squelchBuffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = open ? 3200 : 2200;
+    band.Q.value = 0.8;
+    const gain = ctx.createGain();
+    const length = open ? 0.09 : 0.16;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.32, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    burst.connect(band).connect(gain).connect(ctx.destination);
+    burst.start(t);
+    burst.stop(t + length + 0.02);
+
+    const click = ctx.createOscillator();
+    click.type = 'square';
+    click.frequency.setValueAtTime(open ? 1100 : 700, t);
+    click.frequency.exponentialRampToValueAtTime(open ? 380 : 180, t + 0.03);
+    const clickGain = ctx.createGain();
+    clickGain.gain.setValueAtTime(0.0001, t);
+    clickGain.gain.exponentialRampToValueAtTime(0.12, t + 0.002);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    click.connect(clickGain).connect(ctx.destination);
+    click.start(t);
+    click.stop(t + 0.05);
+  }
+
+  function setHiss(level) {
+    hissGain.gain.setTargetAtTime(level, ctx.currentTime, 0.04);
+  }
+
+  function watch() {
+    if (timer) return;
+    const data = new Float32Array(analyser.fftSize);
+    setHiss(HISS_IDLE);
+    timer = window.setInterval(() => {
+      analyser.getFloatTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
+      const rms = Math.sqrt(sum / data.length);
+      const now = performance.now();
+      if (!talking && rms > OPEN_LEVEL) {
+        talking = true;
+        squelch(true);
+        setHiss(HISS_TALK);
+      } else if (talking) {
+        if (rms > CLOSE_LEVEL) quietSince = now;
+        else if (now - quietSince > HANGOVER_MS) {
+          talking = false;
+          squelch(false);
+          setHiss(HISS_IDLE);
+        }
+      }
+      if (talking && rms > CLOSE_LEVEL) quietSince = now;
+    }, 30);
+  }
+
+  function detach() {
+    if (streamSource) {
+      try { streamSource.disconnect(); } catch { /* ok */ }
+      streamSource = null;
+    }
+    if (elementSource) {
+      try { elementSource.disconnect(); } catch { /* ok */ }
+    }
+  }
+
+  return {
+    // Voz direta (WebRTC). O elemento <audio> continua tocando a stream, mudo:
+    // o Chrome só entrega áudio remoto ao Web Audio se ele estiver tocando.
+    stream(stream) {
+      if (!build()) return;
+      detach();
+      try {
+        streamSource = ctx.createMediaStreamSource(stream);
+      } catch {
+        return;
+      }
+      if (!elementSource) audio.muted = true;
+      streamSource.connect(input);
+      watch();
+    },
+    // Voz pelo servidor (relay): o próprio elemento <audio> vira a fonte.
+    element() {
+      if (!build()) return;
+      detach();
+      try {
+        elementSource = elementSource || ctx.createMediaElementSource(audio);
+      } catch {
+        return;
+      }
+      audio.muted = false;
+      elementSource.connect(input);
+      watch();
+    },
+    stop() {
+      detach();
+      window.clearInterval(timer);
+      timer = null;
+      if (talking) squelch(false);
+      talking = false;
+      if (hissGain) setHiss(0);
+    },
+  };
+}
