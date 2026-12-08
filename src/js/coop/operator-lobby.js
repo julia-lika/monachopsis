@@ -10,7 +10,7 @@ import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=20261208-musica1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-duastv1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placa1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);

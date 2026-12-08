@@ -7,7 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=20261207-waldosia1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-duastv1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placa1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -157,7 +157,13 @@ function tidySliceLobby() {
     if (el.dataset.sliceSign) return;
     el.dataset.sliceSign = key;
     const sign = SLICE_SIGNS[key];
-    el.setAttribute('terminal-panel', { title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), height: key === 'tv' ? 0.75 : 1.1 });
+    el.setAttribute('terminal-panel', {
+      title: sign.title,
+      subtitle: sign.subtitle,
+      body: sign.body.replace(/\n/g, '\\n'),
+      // A das criaturas cobre as duas TVs.
+      ...(key === 'tv' ? { width: 2.6, height: 0.6 } : { height: 1.1 }),
+    });
   });
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
@@ -168,8 +174,8 @@ function tidySliceLobby() {
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
 // (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A placa
-// das criaturas fica entre as duas. A nova vai junto com o lobby (mesmo pai),
-// então some quando o mapa troca.
+// das criaturas ("Essas são as criaturas que você irá enfrentar") fica acima
+// das duas. A nova vai junto com o lobby (mesmo pai), então some quando o mapa troca.
 const SLICE_TV_GAP = 1.4;
 function addSliceTvs() {
   const tv = document.querySelector('[entity-tv]:not([data-slice-tv])');

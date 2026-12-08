@@ -14,9 +14,10 @@ export const SLICE_SIGNS = {
     title: 'EXPLORADOR // VR', subtitle: 'COMANDOS',
     body: 'Analógico  andar\nBraçadas  nadar\nPinça na testa  visor\nPinça no item  pegar\nGarrafa na boca  beber\nPinça na lata  borrifar',
   },
+  // Placa larga acima das duas TVs (coop-explorer.js addSliceTvs).
   tv: {
-    title: 'TV // AS CRIATURAS', subtitle: 'OLHE ANTES',
-    body: 'Uma TV para cada.\nFase 1: o umibozu.\nFase 2: a Bactéria.',
+    title: 'AS CRIATURAS', subtitle: 'OLHE BEM',
+    body: 'Essas são as criaturas\nque você irá enfrentar.',
   },
   operator: {
     title: 'OPERADOR // COMANDOS', subtitle: 'DESKTOP E VR',
