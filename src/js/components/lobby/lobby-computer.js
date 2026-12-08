@@ -180,7 +180,7 @@ AFRAME.registerComponent('lobby-computer', {
       },
       'slice-operator': {
         title: 'TERMINAL DO OPERADOR',
-        subtitle: 'QPS CONECTADO ●',
+        subtitle: 'VERTICAL SLICE',
         body: this.open ? 'ARQUIVOS ABERTOS\nLendo...' : 'MAPA NO TELÃO\nCOMO GUIAR\n\n3 ARQUIVOS',
       },
       arrival: {
