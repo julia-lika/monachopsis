@@ -1337,8 +1337,14 @@ AFRAME.registerComponent('operator-corridor', {
         this.sendPower();
         if (!sprayed) hint('O EXPLORADOR CHEGOU — Ele está no corredor, atrás dos partygoers. Ele vai usar o repelente.');
       } else if (!sprayed) {
-        // O explorador nasce no corredor, mais adiante, de frente para o bando.
+        // O explorador nasce no corredor, mais adiante, de frente para o bando
+        // (phase-zero.js já o põe lá ao chegar; isto só corrige se ele ficou no salão).
         window.setTimeout(() => {
+          const head = document.getElementById('player-head');
+          if (head && this.layout) {
+            head.object3D.getWorldPosition(this.world);
+            if (this.world.z > this.layout.z0) return;
+          }
           this.el.sceneEl.emit('player-teleport', {
             x: geo.doorX + FINALE_SPAWN_ALONG,
             z: geo.hallZ,

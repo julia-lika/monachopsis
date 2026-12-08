@@ -845,6 +845,20 @@ function resetPlayerPosition() {
   elements['backrooms-scene'].emit('player-teleport', startPosition(MAZE_SIZE, cellSize));
 }
 
+// Duo: ao chegar à sala do operador, o explorador nasce direto no corredor, de
+// frente para os partygoers (o mesmo ponto de operator-corridor.js,
+// FINALE_SPAWN_ALONG). Antes ele nascia no salão e ia para o corredor depois.
+const COOP_ARRIVAL_ALONG = 5.5;
+function coopArrivalSpawn() {
+  const corridor = window.LOBBY_CORRIDOR;
+  if (!corridor) return null;
+  const origin = -((CELL_SIZE * MAZE_SIZE) / 2) + CELL_SIZE / 2;
+  const at = (cell) => origin + cell * CELL_SIZE;
+  const doorX = at(corridor.doorCell);
+  const hallZ = at(corridor.hallZ);
+  return { x: doorX + COOP_ARRIVAL_ALONG, z: hallZ, face: { x: doorX, z: hallZ } };
+}
+
 // Sanidade zerada: o jogador se perde e recomeça do andar 1.
 // Jumpscare do smiler ao zerar a sanidade: o mesmo no solo e no duo.
 const SANITY_SOUND = 'assets/audio/sanity-jumpscare.mp3';
@@ -1486,7 +1500,9 @@ function enterCoopFloor(message) {
       state.current = createPhaseState(message.bits);
       // Perder a sanidade apaga o visor, mas os óculos continuam com você.
       if (message.reason === 'sanity' || message.reason === 'join') setVisor(createSurvivalState());
-      resetPlayerPosition();
+      const arrivalSpawn = message.kind === 'arrival' && !coop()?.sprayed ? coopArrivalSpawn() : null;
+      if (arrivalSpawn) elements['backrooms-scene'].emit('player-teleport', arrivalSpawn);
+      else resetPlayerPosition();
     }
     if (coop()) {
       coop().phase = message.floor;
