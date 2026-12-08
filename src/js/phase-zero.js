@@ -241,9 +241,15 @@ const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.
 const DUO_LOBBY_HINT = 'Leia o computador. Pegue o relógio e o visor. Siga a porta.';
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
+// Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
+const SLICE_OPERATOR_HINT = 'Você é o operador. O mapa dele já está no telão. Guie pela voz.';
+const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Siga pela porta.';
+// Sanidade zerada no slice: volta no mesmo lugar, com esta sanidade (sem limbo).
+const SLICE_REVIVE_SANITY = 30;
+const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
-  if (operatorMode()) return OPERATOR_HINT;
-  if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : DUO_LOBBY_HINT;
+  if (operatorMode()) return window.quantumCoop?.slice ? SLICE_OPERATOR_HINT : OPERATOR_HINT;
+  if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : (slice() ? SLICE_LOBBY_HINT : DUO_LOBBY_HINT);
   return SOLO_LOBBY_HINT;
 };
 
@@ -856,6 +862,17 @@ function loseSanity() {
     // O operador recomeça o andar 1 e manda de volta (enterCoopFloor).
     if (coopRequest) return;
     playSanitySound();
+    // Vertical slice: o susto e volta no mesmo lugar (o limbo é longo demais para 3 min).
+    if (slice()) {
+      flash('ghost-strike', 900);
+      elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 1400, peak: 0.75 });
+      setSanity(SLICE_REVIVE_SANITY);
+      syncAtmosphere();
+      renderTelemetry();
+      setHint('QUASE — Você voltou com pouca sanidade. Fale com o operador.');
+      coop().send({ t: 'slice-revive' });
+      return;
+    }
     // Primeiro o limbo do anjo: levar o anjo até a flor devolve o explorador
     // para onde estava; encostar nas paredes é GAME OVER (recomeça a fase).
     const limbo = window.quantumLimbo;
@@ -1427,7 +1444,8 @@ function beginCoopGame() {
   } finally {
     window.quantumPlayer.active = isActive();
   }
-  setHint(elements['backrooms-scene'].is('vr-mode')
+  if (slice()) setHint(elements['backrooms-scene'].is('vr-mode') ? SLICE_LOBBY_HINT : `${SLICE_LOBBY_HINT} WASD anda, Z liga o visor.`);
+  else setHint(elements['backrooms-scene'].is('vr-mode')
     ? 'Pegue o relógio e o visor. Siga a porta.'
     : 'Pegue o relógio e o visor. Siga a porta. WASD anda.');
   syncAtmosphere();
@@ -1488,6 +1506,10 @@ function enterCoopFloor(message) {
       if (message.reason === 'join' && coop().kind === 'phase' && !window.quantumPlayer.gear.qlink) {
         setGear({ ...window.quantumPlayer.gear, qlink: true });
       }
+      // Vertical slice: o relógio e o visor já vêm equipados (sem mesas no lobby).
+      if (message.slice && !(window.quantumPlayer.gear.qlink && window.quantumPlayer.gear.visor)) {
+        setGear({ ...window.quantumPlayer.gear, qlink: true, visor: true });
+      }
     }
     // No lobby e na sala do operador a porta já está aberta.
     if (message.kind && message.kind !== 'phase') game.current = { ...game.current, measured: true };
@@ -1534,7 +1556,8 @@ function coopPhaseName(message) {
 
 function coopEnterHint(message) {
   if (message.kind === 'arrival') return DUO_FINALE_HINT;
-  if (message.floor === 1) return 'FASE 1 DE 5 — Paredes que tremem podem virar parede ou passagem. Ouça o operador.';
+  if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — Ache o repelente e leve até o operador.`;
+  if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — Paredes roxas podem virar parede ou passagem. Ouça o operador.`;
   return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
 }
 

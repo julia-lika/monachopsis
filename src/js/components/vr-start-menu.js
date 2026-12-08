@@ -179,7 +179,10 @@ AFRAME.registerComponent('vr-start-menu', {
       const explore = $('mode-explore');
       const exploreOpen = explore?.getAttribute('aria-disabled') === 'false';
       const exploreNote = $('mode-explore-desc')?.textContent || '';
-      add('mode-explore', 'EXPLORAÇÃO LIVRE', 60, 546, 936, 104, () => explore?.click(), {
+      add('mode-slice', 'VERTICAL SLICE · 3 MIN', 538, 546, 458, 104, () => $('mode-slice')?.click(), {
+        sub: 'O DUO EM 3 MINUTOS',
+      });
+      add('mode-explore', 'EXPLORAÇÃO LIVRE', 60, 546, 458, 104, () => explore?.click(), {
         disabled: !exploreOpen,
         sub: exploreOpen ? exploreNote.replace(/^.*Liberado:\s*/, 'LIBERADO: ').replace(/\.$/, '') : 'BLOQUEADA — VENÇA O SOLO OU O COOPERATIVO',
       });
@@ -333,7 +336,7 @@ AFRAME.registerComponent('vr-start-menu', {
     const label = step === 'mode' ? 'COMO VOCÊ QUER JOGAR?'
       : (step === 'solo' ? 'ESCOLHA O MAPA'
         : step === 'explore' ? 'EXPLORAÇÃO LIVRE — AS CRIATURAS ESTÃO PARALISADAS'
-        : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : 'COOPERATIVO — ESCOLHA SEU PAPEL'));
+        : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : (window.quantumSlice ? 'VERTICAL SLICE (3 MIN) — ESCOLHA SEU PAPEL' : 'COOPERATIVO — ESCOLHA SEU PAPEL')));
     ctx.fillStyle = INK;
     ctx.font = `34px ${MONO}`;
     ctx.fillText(label, W / 2, 186);

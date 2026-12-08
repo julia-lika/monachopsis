@@ -3,13 +3,13 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261207-livre2';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261208-slice1';
 import { drawOperatorMap } from './operator-map.js?v=20261207-itens1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
-import { COOP } from './coop-world.js?v=20261207-ia2';
+import { COOP } from './coop-world.js?v=20261208-slice1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=20261207-livre2';
+import './operator-corridor.js?v=20261208-slice1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -346,6 +346,14 @@ AFRAME.registerComponent('operator-lobby', {
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
     // O explorador na sala não pega o QPS do operador.
     if (this.data.guest) document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
+    // Vertical slice: o QPS já vem conectado (sem tutorial nem mesa).
+    if (host?.slice && !this.data.guest) {
+      keepStations([]);
+      document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
+      document.querySelectorAll('[terminal-panel]').forEach((el) => {
+        if (/ESTAÇÃO 1|QPS \/\/ TUTORIAL/.test(el.getAttribute('terminal-panel')?.title || '')) el.object3D.visible = false;
+      });
+    }
     const world = window.quantumWorld;
     if (!world) return;
     const at = (cell) => world.origin + cell * world.cellSize;
@@ -360,7 +368,7 @@ AFRAME.registerComponent('operator-lobby', {
       const panel = el.getAttribute('terminal-panel');
       if (!/ESTAÇÃO 1/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
       el.dataset.operatorDesk = 'true';
-      el.object3D.visible = true;
+      el.object3D.visible = !host?.slice;
       const position = el.getAttribute('position');
       el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
       el.setAttribute('terminal-panel', {
@@ -588,6 +596,7 @@ AFRAME.registerComponent('operator-lobby', {
       // Limbo do anjo: o operador não vê nada, só estática e o tempo.
       drawStatic(ctx, 20, 20, mapSize, mapSize, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
     } else if (window.coopCorridorThreat) drawInterference(ctx, 20, 20, mapSize, mapSize);
+    if (host.summary) drawSliceSummary(ctx, 20, 20, mapSize, host.summary);
 
     if (showCode) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
@@ -633,7 +642,7 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillStyle = '#ffe69b';
     ctx.font = 'bold 28px "Courier New", monospace';
     const door = state.doorCandidates[state.door];
-    ctx.fillText(phaseName(state.floor), x, y);
+    ctx.fillText(phaseName(state.floor, state.phases), x, y);
     y += 38;
     ctx.font = '24px "Courier New", monospace';
     ctx.fillStyle = '#d8bc75';
@@ -725,12 +734,19 @@ async function startOperator() {
     $('coop-connect').disabled = false;
     return;
   }
-  window.quantumCoop = { active: true, role: 'operator', code: null, muted: false, toggleMute };
+  const slice = Boolean(window.quantumSlice);
+  window.quantumCoop = { active: true, role: 'operator', code: null, muted: false, toggleMute, slice };
   setStatus('PERMITA O MICROFONE (VOZ E CONEXÃO NA MESMA REDE)...');
   const room = normalizeRoomCode(new URLSearchParams(location.search).get('sala'));
   host = await createCoopHost({
     ...(room.length === 4 ? { code: room } : {}),
+    slice,
     onChange: (kind, payload) => {
+      if (kind === 'tutorial') {
+        hint('VARREDURA! Corra até o botão no fundo da sala antes de a parede fechar.');
+        scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 600, peak: 0.25 });
+        return;
+      }
       if (kind === 'code') window.quantumCoop.code = payload;
       if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
       if (kind === 'arrival') {
@@ -742,7 +758,14 @@ async function startOperator() {
   window.quantumCoop.code = host.code;
   window.coopOperator = host;
   $('coop-voice').textContent = `VOZ: ${host.voice}`;
-  setStatus(`SALA ${host.code} ABERTA — VOCÊ É O OPERADOR (L OU O BOTÃO ABAIXO BAIXAM O REGISTRO DO ESTUDO)`);
+  setStatus(slice
+    ? `VERTICAL SLICE — SALA ${host.code} ABERTA. PASSE O CÓDIGO PARA O EXPLORADOR`
+    : `SALA ${host.code} ABERTA — VOCÊ É O OPERADOR (L OU O BOTÃO ABAIXO BAIXAM O REGISTRO DO ESTUDO)`);
+  // Vertical slice: pula o tutorial do QPS (o telão já liga com o mapa).
+  if (slice && window.quantumPlayer) {
+    window.quantumPlayer.qpsLinked = true;
+    window.quantumPlayer.gear = { ...window.quantumPlayer.gear, qps: true };
+  }
   if ($('coop-study')) $('coop-study').hidden = false;
   $('continue-game').hidden = true;
   // O painel do circuito e a string medida são do modo solo (quântico).
@@ -827,7 +850,7 @@ function drawExplorerQps(canvas) {
   ctx.font = '20px "Courier New", monospace';
   ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
   const state = host?.world?.state;
-  ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
+  ctx.fillText(state ? phaseName(state.floor, state.phases).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
   if (host?.limbo) drawStatic(ctx, pad, pad + 72, size, size, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
   else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
@@ -962,6 +985,32 @@ function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORT
   ctx.font = `${Math.round(w / 32)}px "Courier New", monospace`;
   ctx.fillStyle = '#d8bc75';
   wrap(ctx, detail, w - 60).slice(0, 2).forEach((line, index) => ctx.fillText(line, x + w / 2, y + h / 2 + 28 + index * Math.round(w / 26)));
+  ctx.restore();
+}
+
+// Vertical slice: resumo da partida no telão, depois do repelente.
+function drawSliceSummary(ctx, x, y, size, summary) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(4, 4, 3, 0.88)';
+  ctx.fillRect(x, y, size, size);
+  ctx.textAlign = 'center';
+  const cx = x + size / 2;
+  ctx.fillStyle = '#39ff88';
+  ctx.font = 'bold 40px "Courier New", monospace';
+  ctx.fillText('VOCÊS CONSEGUIRAM', cx, y + 150);
+  ctx.fillStyle = '#ffe69b';
+  ctx.font = 'bold 120px "Courier New", monospace';
+  ctx.fillText(summary.time, cx, y + 300);
+  ctx.font = '30px "Courier New", monospace';
+  ctx.fillStyle = '#d8bc75';
+  [
+    `O labirinto tentou prender vocês ${summary.moves} vezes`,
+    `${summary.walls} paredes fecharam · ${summary.cages} jaula(s)`,
+    `${summary.scans} varredura(s) do operador`,
+  ].forEach((line, index) => ctx.fillText(line, cx, y + 400 + index * 46));
+  ctx.fillStyle = '#ff9628';
+  ctx.font = 'bold 26px "Courier New", monospace';
+  ctx.fillText('O JOGO COMPLETO TEM 5 FASES E UMA IA QUE APRENDE', cx, y + 600);
   ctx.restore();
 }
 

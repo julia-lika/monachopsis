@@ -18,6 +18,22 @@ const continueButton = $('continue-game');
 const save = $('mode-solo-save');
 const exploreCard = $('mode-explore');
 const exploreDesc = $('mode-explore-desc');
+const sliceCard = $('mode-slice');
+
+// Vertical slice do duo: o mesmo painel de papéis, mas o operador abre a sala
+// no modo de ~3 min (window.quantumSlice, lido em operator-lobby.js). O
+// explorador só digita o código: quem decide o modo é a sala do operador.
+// ?slice na URL já abre o painel nesse modo.
+const COOP_LABEL = 'COOPERATIVO — ESCOLHA SEU PAPEL';
+const SLICE_LABEL = 'VERTICAL SLICE (3 MIN) — ESCOLHA SEU PAPEL';
+const EXPLORER_DESC = $('coop-explorer-desc')?.textContent || '';
+const SLICE_EXPLORER_DESC = 'Digita o código da sala do operador e atravessa 2 fases curtas até a sala dele. O relógio e o visor já vêm com você.';
+function setSlice(on) {
+  if (window.quantumCoop?.active) return;
+  window.quantumSlice = on;
+  if ($('coop-label')) $('coop-label').textContent = on ? SLICE_LABEL : COOP_LABEL;
+  if ($('coop-explorer-desc')) $('coop-explorer-desc').textContent = on ? SLICE_EXPLORER_DESC : EXPLORER_DESC;
+}
 
 // Exploração livre: o cartão fica bloqueado até a primeira vitória, e cada
 // mapa só abre depois de vencido.
@@ -57,6 +73,15 @@ function sync() {
   syncExplore();
 }
 
+$('coop-open')?.addEventListener('click', () => setSlice(false));
+sliceCard?.addEventListener('click', () => {
+  setSlice(true);
+  coop.hidden = false;
+  solo.hidden = true;
+  if (explore) explore.hidden = true;
+  sync();
+  $('coop-host')?.focus();
+});
 $('mode-solo')?.addEventListener('click', () => {
   solo.hidden = false;
   coop.hidden = true;
@@ -73,6 +98,7 @@ exploreCard?.addEventListener('click', () => {
   explore.querySelector('[data-explore]:not(:disabled)')?.focus();
 });
 document.querySelectorAll('[data-menu-back]').forEach((button) => button.addEventListener('click', () => {
+  setSlice(false);
   solo.hidden = true;
   coop.hidden = true;
   if (explore) explore.hidden = true;
@@ -85,4 +111,8 @@ if (continueButton) new MutationObserver(sync).observe(continueButton, { attribu
 window.addEventListener('free-roam-unlocked', sync);
 // Voltou ao menu (Esc): confere de novo o que está liberado.
 if (screen) new MutationObserver(() => { if (!screen.hidden) sync(); }).observe(screen, { attributes: true, attributeFilter: ['hidden'] });
+if (new URLSearchParams(location.search).has('slice')) {
+  setSlice(true);
+  if (coop) coop.hidden = false;
+}
 sync();

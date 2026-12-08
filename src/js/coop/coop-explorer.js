@@ -125,8 +125,10 @@ function tidyLobby() {
   // Sem mesas vazias: no lobby do explorador fica só a do visor; na sala do
   // operador, só a do QPS (como no lobby dele).
   // Na sala do operador fica a mesma mesa que no lobby dele (a do Q-LINK, com o QPS).
-  keepStations(arrival ? [STATION_Z.qlink] : [STATION_Z.qlink, STATION_Z.visor]);
-  const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
+  // Vertical slice: o relógio e o visor já vêm com ele, então não sobra mesa.
+  const slice = Boolean(coop.floor?.slice);
+  keepStations(arrival || slice ? (arrival ? [STATION_Z.qlink] : []) : [STATION_Z.qlink, STATION_Z.visor]);
+  const gone = arrival || slice ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
 
@@ -249,6 +251,16 @@ function handleMessage(message) {
     case 'op':
       updateOperatorAvatar(message);
       break;
+    case 'slice-summary':
+      // Vertical slice: o resumo da partida entra nos créditos (operator-corridor.js).
+      window.coopSliceSummary = {
+        moves: Number(message.moves) || 0,
+        walls: Number(message.walls) || 0,
+        scans: Number(message.scans) || 0,
+        cages: Number(message.cages) || 0,
+        time: typeof message.time === 'string' ? message.time.slice(0, 8) : '0:00',
+      };
+      break;
     case 'power': {
       // Porta/luz do corredor do operador: gastam a energia do seu visor.
       const before = window.quantumCoop.operatorPower;
@@ -273,6 +285,7 @@ async function connect() {
     return;
   }
   link?.close();
+  window.coopSliceSummary = null;
   $('coop-connect').disabled = true;
   setStatus('CONECTANDO...');
   try {

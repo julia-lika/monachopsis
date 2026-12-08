@@ -519,7 +519,7 @@
       .role-hint { margin: 6px 0 0; opacity: 0.8; }
 
       #start-screen .explore-card {
-        grid-column: 1 / -1;
+        grid-column: auto;
       }
 
       #start-screen .explore-card[aria-disabled="true"] {
@@ -1235,8 +1235,8 @@
     <script type="module" src="js/map-generator.js?v=20261207-fim1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/start-menu.js?v=20261207-livre2"></script>
-    <script type="module" src="js/phase-zero.js?v=20261208-visor"></script>
+    <script type="module" src="js/start-menu.js?v=20261208-slice1"></script>
+    <script type="module" src="js/phase-zero.js?v=20261208-slice2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=20261208-visor"></script>
     <script src="js/components/player-locomotion.js?v=20261207-nado3"></script>
@@ -1246,7 +1246,7 @@
     <script src="js/components/wrist-hud.js?v=20261207-swim1"></script>
     <script src="js/components/qps-map.js?v=20261203-keys1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=20261207-livre1"></script>
+    <script src="js/components/vr-start-menu.js?v=20261208-slice1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=20261202-duo1"></script>
     <script src="js/components/lobby/lobby-computer.js?v=20261208-vhs"></script>
@@ -1266,7 +1266,7 @@
     <script type="module" src="js/components/map-theme.js?v=20261207-alto1"></script>
     <script src="js/components/pool-props.js?v=20261207-swim1"></script>
     <script src="js/components/water-monster.js?v=20261207-livre2"></script>
-    <script type="module" src="js/components/quantum-map.js?v=20261208-vhs"></script>
+    <script type="module" src="js/components/quantum-map.js?v=20261208-slice1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
@@ -1306,6 +1306,11 @@
               <span class="mode-title">COOPERATIVO</span>
               <span class="mode-desc">Dois jogadores: um atravessa o labirinto e o outro o guia pela voz, de uma sala segura.</span>
             </button>
+            <!-- Vertical slice do duo (coop-world.js SLICE): ~3 min para quem nunca jogou. -->
+            <button id="mode-slice" type="button" class="mode-card">
+              <span class="mode-title">VERTICAL SLICE · 3 MIN</span>
+              <span class="mode-desc">O cooperativo em 3 minutos, para a primeira vez: 2 fases roteirizadas e o final.</span>
+            </button>
             <!-- Pós-jogo (free-roam.js): aparece bloqueado até a primeira vitória. -->
             <button id="mode-explore" type="button" class="mode-card explore-card" aria-disabled="true">
               <span class="mode-title">EXPLORAÇÃO LIVRE</span>
@@ -1336,7 +1341,7 @@
           <button type="button" class="menu-back" data-menu-back>← VOLTAR</button>
         </div>
         <div id="coop-panel" hidden>
-          <div class="menu-label">COOPERATIVO — ESCOLHA SEU PAPEL</div>
+          <div id="coop-label" class="menu-label">COOPERATIVO — ESCOLHA SEU PAPEL</div>
           <div class="role-card">
             <div class="role-title">OPERADOR <small>DESKTOP OU VR</small></div>
             <p class="role-desc">Fica numa sala segura no lobby. No telão vê o labirinto inteiro do explorador e cada jogada da IA que tenta encurralá-lo com paredes em superposição. Abre a sala, passa o código e guia o explorador pela voz.</p>
@@ -1344,7 +1349,7 @@
           </div>
           <div class="role-card">
             <div class="role-title">EXPLORADOR <small>VR OU DESKTOP</small></div>
-            <p class="role-desc">Digita o código da sala do operador, começa num lobby só seu e atravessa 5 fases até chegar à sala dele, só com a sanidade e o microfone.</p>
+            <p id="coop-explorer-desc" class="role-desc">Digita o código da sala do operador, começa num lobby só seu e atravessa 5 fases até chegar à sala dele, só com a sanidade e o microfone.</p>
             <div class="coop-row">
               <input id="coop-code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD" aria-label="Código da sala" />
               <button id="coop-connect" type="button">CONECTAR COMO EXPLORADOR</button>
@@ -1510,7 +1515,7 @@
     </a-scene>
 
     <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
-    <script type="module" src="js/coop/coop-explorer.js?v=20261207-waldosia1"></script>
-    <script type="module" src="js/coop/operator-lobby.js?v=20261208-vhs"></script>
+    <script type="module" src="js/coop/coop-explorer.js?v=20261208-slice1"></script>
+    <script type="module" src="js/coop/operator-lobby.js?v=20261208-slice1"></script>
   </body>
 </html>

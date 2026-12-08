@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, createCoopWorld } from './coop-world.js?v=20261207-ia2';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=20261208-slice1';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=20261203-relay4';
@@ -29,10 +29,22 @@ function writeJson(key, value) {
   }
 }
 
-export function phaseName(floor) {
+export function phaseName(floor, phases = COOP.phases) {
   if (floor <= 0) return 'LOBBY DO EXPLORADOR';
-  if (floor > COOP.phases) return 'SALA DO OPERADOR';
-  return `FASE ${floor} DE ${COOP.phases}`;
+  if (floor > phases) return 'SALA DO OPERADOR';
+  return `FASE ${floor} DE ${phases}`;
+}
+
+// Vertical slice: o resumo que aparece nos créditos dos dois jogadores.
+export function sliceSummary(phasesStats, seconds) {
+  const total = phasesStats.reduce((sum, stats) => ({
+    moves: sum.moves + (stats?.moves || 0),
+    walls: sum.walls + (stats?.collapses?.wall || 0),
+    scans: sum.scans + (stats?.scans || 0),
+    cages: sum.cages + (stats?.cages || 0),
+  }), { moves: 0, walls: 0, scans: 0, cages: 0 });
+  const safe = Math.max(0, Math.round(seconds || 0));
+  return { ...total, seconds: safe, time: `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}` };
 }
 
 export function describeEvent(event) {
@@ -57,28 +69,39 @@ export function describeEvent(event) {
       return { scan: 'Jaula desfeita pela varredura', timeout: 'A jaula se desfez sozinha', escaped: 'O explorador saiu da jaula' }[event.reason];
     case 'scanned':
       return 'Varredura feita: a IA perdeu a vez';
+    case 'tutorial':
+      return event.kind === 'scan' ? 'CORRA ATÉ A VARREDURA (fundo da sala) antes de a parede fechar!' : null;
     default:
       return null;
   }
 }
 
-export async function createCoopHost({ code = randomRoomCode(), onChange = () => {} } = {}) {
+export async function createCoopHost({ code = randomRoomCode(), onChange = () => {}, slice = false } = {}) {
   const params = new URLSearchParams(location.search);
   // Semente reprodutível: ?semente=N (mesmos andares e mesmas escolhas aleatórias).
-  const seed = Number(params.get('semente')) || Math.floor(Math.random() * 1e9);
+  // O vertical slice usa sempre a mesma semente (mesmos labirintos), salvo ?semente.
+  const seed = Number(params.get('semente')) || (slice ? SLICE.seed : Math.floor(Math.random() * 1e9));
   const random = seededRandom(seed);
   // ?rl=novo começa a IA do zero; senão ela continua aprendendo de partidas anteriores.
-  const savedTable = params.get('rl') === 'novo' ? null : readJson(RL_STORAGE_KEY);
+  // No slice a IA é roteirizada: não lê nem grava a tabela.
+  const savedTable = slice || params.get('rl') === 'novo' ? null : readJson(RL_STORAGE_KEY);
   const agent = createAgent({ random, table: savedTable || {} });
   const drawBits = () => Array.from({ length: 12 }, () => (random() < 0.5 ? '0' : '1')).join('');
   const sessionStart = performance.now();
-  const world = createCoopWorld({ drawBits, random, agent, now: sessionStart });
+  const world = createCoopWorld({ drawBits, random, agent, now: sessionStart, slice });
+  const nameOf = (floor) => phaseName(floor, world.state.phases);
+  window.coopSliceSummary = null;
 
   const host = {
     world,
     link: null,
     code,
     seed,
+    slice,
+    // Slice: estatísticas de cada fase já jogada (para o resumo dos créditos).
+    sliceStats: [],
+    sliceStartAt: null,
+    sliceVisitAt: null,
     status: 'ABRINDO A SALA...',
     voice: 'DESLIGADA',
     explorerActive: false,
@@ -95,6 +118,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       seed,
       startedAt: new Date().toISOString(),
       rlFromPrevious: Boolean(savedTable),
+      mode: slice ? 'vertical-slice' : 'duo',
       events: [],
     },
   };
@@ -146,6 +170,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       seconds: Math.round(world.phaseSeconds(performance.now())),
       stats: JSON.parse(JSON.stringify(state.stats)),
     });
+    if (slice && state.stats) host.sliceStats.push(JSON.parse(JSON.stringify(state.stats)));
   }
 
   function handleEvents(events) {
@@ -156,13 +181,16 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       const { type, ...data } = event;
       record(type === 'decision' || type === 'learned' ? `ia-${type}` : type, data);
       if (type === 'warn') onChange('warn', event);
+      // Slice: o cerco vem junto com um partygoer no corredor do operador.
+      if (slice && type === 'warn' && event.kind === 'cage' && host.sliceVisitAt == null) host.sliceVisitAt = performance.now();
+      if (type === 'tutorial') onChange('tutorial', event);
       if (type === 'counter') log('A IA percebeu a varredura e vai atacar enquanto ela recarrega');
       if (type === 'trapped') fx.push('trapped');
       if (type === 'blocked') fx.push('blocked');
       if (type === 'collapsed') fx.push(event.outcome === 'wall' ? 'collapse-wall' : 'collapse-passage');
       if (type === 'released') fx.push(event.reason === 'scan' ? 'released' : 'escaped');
     });
-    if (events.some((event) => event.type === 'learned')) writeJson(RL_STORAGE_KEY, agent.table());
+    if (!slice && events.some((event) => event.type === 'learned')) writeJson(RL_STORAGE_KEY, agent.table());
     sendWorld(fx);
   }
 
@@ -232,9 +260,10 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
           record('sanity', { value: Math.round(message.sanity), caged: Boolean(world.state.cage) });
         }
         if (host.explorerActive && !wasActive) {
+          if (slice && host.sliceStartAt == null) host.sliceStartAt = now;
           world.startClock(now);
           record('phase-enter', { kind: world.state.kind, bits: world.state.bitstring });
-          log(`O explorador entrou: ${phaseName(world.state.floor)}`);
+          log(`O explorador entrou: ${nameOf(world.state.floor)}`);
           if (world.state.kind === 'arrival') {
             record('arrival', {});
             onChange('arrival');
@@ -248,7 +277,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         if (world.nextFloor(now)) {
           host.explorerActive = false;
           record('phase-change', { from, to: world.state.floor });
-          log(`O explorador passou pela porta: ${phaseName(world.state.floor)}`);
+          log(`O explorador passou pela porta: ${nameOf(world.state.floor)}`);
           sendFloor('stairs');
         }
         break;
@@ -261,6 +290,12 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'spray':
         if (!host.sprayed && world.state.kind === 'arrival') {
           host.sprayed = true;
+          if (slice) {
+            host.summary = sliceSummary(host.sliceStats, (now - (host.sliceStartAt ?? now)) / 1000);
+            window.coopSliceSummary = host.summary;
+            record('slice-summary', host.summary);
+            send({ t: 'slice-summary', ...host.summary });
+          }
           // Venceram o duo: o operador também ganha a exploração livre do labirinto.
           unlockFreeRoam('coop');
           record('spray', {});
@@ -275,6 +310,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'repellent':
         if (!host.repellent) {
           host.repellent = true;
+          world.flag('repellent');
           record('repellent', {});
           log('O explorador achou o REPELENTE DE SORRISOS');
         }
@@ -285,13 +321,17 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'limbo':
         handleLimbo(message, now);
         break;
+      case 'slice-revive':
+        record('slice-revive', {});
+        log('O explorador zerou a sanidade e voltou no mesmo lugar (vertical slice)');
+        break;
       case 'sanity-lost':
         host.limbo = null;
         endPhase('sanity');
         world.restart(now);
         host.explorerActive = false;
         record('sanity-lost', {});
-        log(`O explorador perdeu a sanidade: volta ao começo da ${phaseName(world.state.floor)}`);
+        log(`O explorador perdeu a sanidade: volta ao começo da ${nameOf(world.state.floor)}`);
         sendFloor('sanity');
         break;
       default:
@@ -378,7 +418,9 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   if (host.mic) host.voice = 'MICROFONE PRONTO';
   record('session-start', { seed, code, rlFromPrevious: host.study.rlFromPrevious });
   openRoom(code);
-  log(`Sala aberta (semente ${seed}). O explorador começa no lobby dele; a IA joga nas ${COOP.phases} fases`);
+  log(slice
+    ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases roteirizadas e o final`
+    : `Sala aberta (semente ${seed}). O explorador começa no lobby dele; a IA joga nas ${COOP.phases} fases`);
   window.setInterval(() => {
     if (host.playing()) handleEvents(world.update(performance.now()));
   }, TICK_MS);

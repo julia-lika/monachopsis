@@ -124,6 +124,32 @@ conexão.
   (`operador.html` também leva ao jogo como operador)
   (sem voz).
 
+## Vertical slice do duo (3 minutos)
+
+Para quem joga o cooperativo pela primeira vez (apresentações, testes com
+público). Na tela inicial, **VERTICAL SLICE · 3 MIN** abre o mesmo painel de
+papéis: o operador clica em SER O OPERADOR e o explorador digita o código, como
+no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abre
+o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).
+
+- **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
+  tutorial). O explorador já vem com o relógio e o visor (sem mesas).
+- **Fase 1, a regra**: um corte que sempre colapsa em parede (o labirinto
+  fecha) e, logo depois, um corte com aviso longo, e o telão manda o operador
+  correr até a VARREDURA.
+- **Fase 2, o pico**: a lata do repelente e uma Água de Amêndoa ficam no
+  caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o explorador
+  numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do operador:
+  correr até a varredura ou fechar a porta, que gasta a energia do visor dele.
+- **Final**: o corredor com os partygoers, o repelente, a porta abre e os
+  créditos mostram o tempo, quantas vezes o labirinto tentou prender a dupla,
+  as paredes que fecharam e as varreduras (também no telão do operador).
+- Sem as fases 2 a 4, sem o limbo do anjo (zerar a sanidade dá o susto e volta
+  no mesmo lugar com 30% de sanidade), sem visitas aleatórias do partygoer.
+- A IA é roteirizada: não lê nem grava a tabela de Q-learning. A semente é
+  fixa (`SLICE.seed`, ou `?semente=N`), então os labirintos são sempre os
+  mesmos. O registro do estudo marca `mode: vertical-slice`.
+
 ## IBM Quantum
 
 O navegador nunca recebe o token da IBM. A API Python em `backend/` é acessada
