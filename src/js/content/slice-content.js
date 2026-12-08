@@ -16,7 +16,7 @@ export const SLICE_SIGNS = {
   },
   tv: {
     title: 'TV // AS CRIATURAS', subtitle: 'OLHE ANTES',
-    body: 'Fase 1: o umibozu.\nFase 2: a Bactéria.\nA TV mostra os dois.',
+    body: 'Uma TV para cada.\nFase 1: o umibozu.\nFase 2: a Bactéria.',
   },
   operator: {
     title: 'OPERADOR // COMANDOS', subtitle: 'DESKTOP E VR',
@@ -40,7 +40,7 @@ export const SLICE_FILES = {
     {
       title: 'TV // AS CRIATURAS', subtitle: 'CONHEÇA ANTES',
       body: [
-        'A TV na parede alterna entre as duas.',
+        'As duas TVs na parede mostram quem te espera.',
         '',
         '• Fase 1, na água: o umibozu. Se ele encostar, sua sanidade vai embora. Nade pra longe.',
         '• Fase 2: a Bactéria. Não encare: cubra os olhos.',

@@ -30,14 +30,7 @@ function tvTextureFrom(selector, repeatX, repeatY) {
 
 // Jogo solo nas Poolrooms (o lobby é sempre Backrooms; o mapa escolhido fica
 // no menu). No duo a TV mostra o corredor ao vivo.
-// Vertical slice do duo, lobby do explorador: a TV alterna entre as duas
-// criaturas do slice, o umibozu (fase 1, Poolrooms) e a Bactéria (fase 2).
-const SLICE_TV_SWITCH_MS = 12000;
 function poolroomsSelected() {
-  const coop = window.quantumCoop;
-  if (coop?.active && coop.role === 'explorer' && coop.floor?.slice && window.quantumPlayer?.floor === 0) {
-    return Math.floor(performance.now() / SLICE_TV_SWITCH_MS) % 2 === 0;
-  }
   if (window.quantumCoop?.active) return false;
   return window.quantumPlayer?.mapTheme === 'poolrooms'
     || document.getElementById('start-screen')?.dataset.map === 'poolrooms';
@@ -47,6 +40,9 @@ AFRAME.registerComponent('entity-tv', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
     model: { type: 'string', default: 'assets/models/bacteria-backrooms.glb' },
+    // auto: segue o mapa/duo. pool: sempre o umibozu (CAM 07). bacteria: sempre
+    // a Bactéria (CAM 03). O lobby do explorador no vertical slice tem uma de cada.
+    feed: { type: 'string', default: 'auto' },
   },
 
   init() {
@@ -449,7 +445,7 @@ AFRAME.registerComponent('entity-tv', {
   },
 
   tick(time, delta) {
-    const liveFeed = window.coopCorridorFeed?.feedReady?.();
+    const liveFeed = this.data.feed === 'auto' && window.coopCorridorFeed?.feedReady?.();
     if (time - this.lastFrame < (liveFeed ? TV_LIVE_FRAME_MS : TV_FRAME_MS)) return;
     const elapsed = Math.min(0.2, (time - this.lastFrame) / 1000);
     this.lastFrame = time;
@@ -474,13 +470,13 @@ AFRAME.registerComponent('entity-tv', {
       light.intensity = index === 1 && Math.random() < 0.3 ? 0.15 : 1.4;
     });
 
-    const live = window.coopCorridorFeed;
+    const live = this.data.feed === 'auto' ? window.coopCorridorFeed : null;
     if (live?.feedReady?.()) {
       this.drawOverlay(time, live);
       this.renderLive(live);
       return;
     }
-    if (poolroomsSelected()) {
+    if (this.data.feed === 'pool' || (this.data.feed === 'auto' && poolroomsSelected())) {
       this.showPoolVideo(true);
       return;
     }

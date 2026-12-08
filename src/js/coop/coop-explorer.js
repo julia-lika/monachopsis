@@ -7,7 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=20261207-waldosia1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-slice1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-duastv1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -161,8 +161,32 @@ function tidySliceLobby() {
   });
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
+  addSliceTvs();
   keepStations([]);
   document.querySelectorAll('[data-item="qlink"], [data-item="qps"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
+}
+
+// Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
+// (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A placa
+// das criaturas fica entre as duas. A nova vai junto com o lobby (mesmo pai),
+// então some quando o mapa troca.
+const SLICE_TV_GAP = 1.4;
+function addSliceTvs() {
+  const tv = document.querySelector('[entity-tv]:not([data-slice-tv])');
+  if (!tv || !tv.parentNode || tv.dataset.sliceBase === 'true') return;
+  const position = tv.getAttribute('position');
+  if (!position) return;
+  tv.dataset.sliceBase = 'true';
+  tv.setAttribute('entity-tv', 'feed', 'bacteria');
+  const pool = document.createElement('a-entity');
+  pool.dataset.sliceTv = 'true';
+  pool.setAttribute('position', { x: position.x, y: position.y, z: position.z - SLICE_TV_GAP });
+  pool.setAttribute('rotation', tv.getAttribute('rotation'));
+  pool.setAttribute('entity-tv', 'feed: pool');
+  tv.parentNode.appendChild(pool);
+  const sign = document.querySelector('[data-slice-sign="tv"]');
+  const signAt = sign?.getAttribute('position');
+  if (signAt) sign.setAttribute('position', { x: signAt.x, y: signAt.y, z: position.z - SLICE_TV_GAP / 2 });
 }
 
 // Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,
