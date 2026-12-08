@@ -98,7 +98,7 @@ function toggleMute() {
   const muted = host.toggleMute();
   window.quantumCoop.muted = muted;
   scene()?.emit('coop-mute-changed', { muted });
-  hint(muted ? 'Mic mudo: o explorador não te ouve. Aperte V pra falar.' : 'Mic aberto: o explorador te ouve.');
+  hint(muted ? 'Mic mudo. V para falar.' : 'Mic aberto. Ele te ouve.');
 }
 
 // ---------- monitor e botão (um componente na cena) ----------
@@ -366,7 +366,8 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',
-        body: 'Pegue o chip e encoste no computador.\\n\\nO mapa do explorador aparece no telão.',
+        heading: 'QPS',
+        body: 'Pegue o chip.\\nEncoste no computador.\\nO mapa vai pro telão.',
       });
     });
     const slides = document.querySelector('[quantum-slides]');
@@ -399,7 +400,7 @@ AFRAME.registerComponent('operator-lobby', {
     if (result.ok) {
       this.flashUntil = now + 900;
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 400, peak: 0.25 });
-      hint('Varredura feita! O explorador está livre.');
+      hint('Varredura feita. Ele está livre.');
     } else if (result.reason === 'recarregando') {
       hint(`A varredura volta em ${Math.ceil(host.scanCooldown() / 1000)} s.`);
     } else {

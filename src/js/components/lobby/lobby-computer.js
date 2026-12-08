@@ -386,7 +386,7 @@ AFRAME.registerComponent('lobby-computer', {
     if (!silent && this.story() === 'operator' && this.operatorStep() === 'connect') {
       this.linking = true;
       this.linkStart = now;
-      this.el.sceneEl.emit('interaction-hint', { text: 'CONECTANDO O QPS — Sincronizando com o explorador...' });
+      this.el.sceneEl.emit('interaction-hint', { text: 'Conectando o QPS...' });
       this.open = false;
     }
     // Aberto e com mais arquivos: passa para o próximo em vez de fechar.

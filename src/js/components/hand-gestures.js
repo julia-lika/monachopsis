@@ -38,7 +38,7 @@ const GEAR_TOUCH_RADIUS = 0.28;
 const DESKTOP_GRAB_RADIUS = 1.3;
 // Equipamentos que se pegam uma vez e ficam com o jogador.
 const GEAR_TYPES = new Set(['qps', 'qlink', 'visor', 'repellent']);
-const GEAR_NAMES = { qps: 'QPS (chip quântico)', qlink: 'Q-LINK (relógio)', visor: 'VISOR ZETA (óculos)', repellent: 'REPELENTE DE SORRISOS (spray)' };
+const GEAR_NAMES = { qps: 'QPS', qlink: 'Relógio', visor: 'Visor', repellent: 'Repelente' };
 const DESKTOP_DRINK_MS = 700;
 
 AFRAME.registerComponent('hand-gestures', {
@@ -329,13 +329,13 @@ AFRAME.registerComponent('hand-gestures', {
     if (nearest.gear !== this.desktopNearbyQps) {
       this.desktopNearbyQps = nearest.gear;
       if (nearest.gear) {
-        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — Aperte E (ou Q) ou clique para pegar.` });
+        this.el.sceneEl.emit('interaction-hint', { text: `${GEAR_NAMES[nearest.gear.dataset.item]} — E para pegar.` });
       }
     }
     if (nearest['almond-water'] !== this.desktopNearby) {
       this.desktopNearby = nearest['almond-water'];
       if (this.desktopNearby && !this.desktopHeld) {
-        this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA — Aperte E para pegar.' });
+        this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA — E para pegar.' });
       }
     }
     // O caderno do lobby também usa E: avisa quando a tecla já está ocupada.
@@ -380,7 +380,7 @@ AFRAME.registerComponent('hand-gestures', {
     this.drinkStart = 0;
     playOnce(BOTTLE_SOUND, 0.8);
     item.removeAttribute('animation');
-    this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA NA MÃO — Aperte E de novo para beber.' });
+    this.el.sceneEl.emit('interaction-hint', { text: 'ÁGUA DE AMÊNDOA — E para beber.' });
   },
 
   // Garrafa presa à câmera; ao beber, sobe até a boca e inclina.

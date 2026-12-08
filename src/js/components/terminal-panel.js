@@ -155,6 +155,47 @@
     ctx.shadowBlur = 0;
   }
 
+  // Placa no estilo do menu: fundo escuro translúcido, sem moldura, título
+  // grande e frases curtas em VT323 branca com aberração cromática.
+  function drawVhsPanel(canvas, { title = '', heading = '', body = '', fontSize = 30, footer = '', image = null } = {}) {
+    const ctx = canvas.getContext('2d');
+    const { width, height } = canvas;
+    const pad = Math.round(width * 0.06);
+    const font = 'VT323, "Courier New", monospace';
+    const vhsText = window.drawVhsText || ((c, t, x, y) => c.fillText(t, x, y));
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1);
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    const titleSize = Math.round(fontSize * 2.7);
+    ctx.font = `${titleSize}px ${font}`;
+    vhsText(ctx, heading || title, pad, pad, 6);
+    let y = pad + titleSize * 1.05;
+    const bodySize = Math.round(fontSize * 1.9);
+    ctx.font = `${bodySize}px ${font}`;
+    const hasImage = image && image.complete && image.naturalWidth > 0;
+    const imageColumn = hasImage ? Math.round(width * 0.32) : 0;
+    if (hasImage) {
+      const boxH = height - y - pad;
+      const scale = Math.min(imageColumn / image.naturalWidth, boxH / image.naturalHeight);
+      const drawW = image.naturalWidth * scale;
+      const drawH = image.naturalHeight * scale;
+      ctx.drawImage(image, width - pad - imageColumn + (imageColumn - drawW) / 2, y + (boxH - drawH) / 2, drawW, drawH);
+    }
+    wrapText(ctx, body, width - pad * 2 - (hasImage ? imageColumn + pad * 0.5 : 0)).forEach((line) => {
+      if (line) vhsText(ctx, line, pad, y, 3);
+      y += bodySize * (line ? 1.0 : 0.5);
+    });
+    if (footer) {
+      ctx.font = `${Math.round(fontSize * 0.95)}px ${font}`;
+      ctx.fillStyle = 'rgba(244, 244, 240, 0.6)';
+      ctx.fillText(footer, pad, height - pad - fontSize);
+    }
+  }
+
   window.drawTerminal = drawTerminal;
 
   AFRAME.registerComponent('terminal-panel', {
@@ -170,6 +211,9 @@
       blink: { type: 'boolean', default: false },
       // Imagem opcional (URL), desenhada na coluna da direita do painel.
       image: { type: 'string', default: '' },
+      // 'vhs' = placa no estilo do menu (letreiro de fita), com `heading` no lugar do título.
+      look: { type: 'string', default: 'terminal' },
+      heading: { type: 'string', default: '' },
     },
 
     init() {
@@ -180,6 +224,7 @@
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.material);
       this.el.setObject3D('mesh', this.mesh);
       this.lastBlink = -1;
+      if (this.data.look === 'vhs') window.whenVhsFontReady?.(() => this.draw());
     },
 
     update() {
@@ -220,7 +265,8 @@
     draw() {
       // O texto da placa vem com "\n" escrito no atributo; converte para quebra de linha.
       const body = this.data.body.replace(/\\n/g, '\n');
-      drawTerminal(this.canvas, { ...this.data, body, image: this.image });
+      if (this.data.look === 'vhs') drawVhsPanel(this.canvas, { ...this.data, body, image: this.image });
+      else drawTerminal(this.canvas, { ...this.data, body, image: this.image });
       this.texture.needsUpdate = true;
       this.drawn = true;
     },

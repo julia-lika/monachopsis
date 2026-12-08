@@ -11,6 +11,33 @@ const SUBTITLE_TITLE_PX = 30;
 const SUBTITLE_BODY_PX = 46;
 const SUBTITLE_LINE_PX = 58;
 
+// Letreiro de fita VHS (como o menu): VT323 branca com um fantasma vermelho
+// à esquerda e um verde-azulado à direita (aberração cromática).
+const VHS_FONT = 'VT323, "Courier New", monospace';
+function drawVhsText(ctx, text, x, y, offset = 3, color = '#f4f4f0') {
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = '#ff2a3d';
+  ctx.fillText(text, x - offset, y);
+  ctx.fillStyle = '#22ffd0';
+  ctx.fillText(text, x + offset, y);
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+window.drawVhsText = drawVhsText;
+
+// A VT323 chega depois do primeiro desenho: redesenha quando ela carregar.
+function whenVhsFontReady(callback) {
+  if (!document.fonts?.load) return;
+  document.fonts.load('40px VT323').then(() => document.fonts.ready).then(callback).catch(() => {});
+}
+window.whenVhsFontReady = whenVhsFontReady;
+
 AFRAME.registerComponent('canvas-text', {
   schema: {
     value: { type: 'string', default: '' },
@@ -37,6 +64,7 @@ AFRAME.registerComponent('canvas-text', {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.material);
     this.mesh.renderOrder = this.data.overlay === false ? 0 : 999;
     this.el.setObject3D('canvas-text', this.mesh);
+    if (this.data.style === 'subtitle' || this.data.style === 'vhs') whenVhsFontReady(() => this.update());
   },
 
   update() {
@@ -48,11 +76,14 @@ AFRAME.registerComponent('canvas-text', {
     const terminal = style === 'terminal';
     // 'horror' = frase grande de susto: serifada, sem fundo, com brilho vermelho.
     const horror = style === 'horror';
+    const vhs = style === 'vhs';
     const fontPx = horror ? CANVAS_TEXT_HORROR_FONT_PX : CANVAS_TEXT_FONT_PX;
     const linePx = horror ? CANVAS_TEXT_HORROR_LINE_PX : CANVAS_TEXT_LINE_PX;
     const canvasWidth = Math.round(width * CANVAS_TEXT_PX_PER_METER);
     const ctx = this.canvas.getContext('2d');
-    const font = terminal
+    const font = vhs
+      ? `${Math.round(CANVAS_TEXT_FONT_PX * 1.35)}px ${VHS_FONT}`
+      : terminal
       ? `bold ${CANVAS_TEXT_FONT_PX}px "Courier New", monospace`
       : horror
         ? `bold ${fontPx}px Georgia, "Times New Roman", serif`
@@ -86,7 +117,8 @@ AFRAME.registerComponent('canvas-text', {
     ctx.shadowBlur = terminal ? 4 : horror ? 14 : 6;
     ctx.fillStyle = color;
     lines.forEach((line, index) => {
-      ctx.fillText(line, x, 8 + linePx * (index + 0.5));
+      if (vhs) drawVhsText(ctx, line, x, 8 + linePx * (index + 0.5), 2);
+      else ctx.fillText(line, x, 8 + linePx * (index + 0.5));
     });
 
     this.texture.needsUpdate = true;
@@ -110,8 +142,8 @@ AFRAME.registerComponent('canvas-text', {
     }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     const pad = 34;
-    const titleFont = `800 ${SUBTITLE_TITLE_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
-    const bodyFont = `600 ${SUBTITLE_BODY_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+    const titleFont = `${Math.round(SUBTITLE_TITLE_PX * 1.3)}px ${VHS_FONT}`;
+    const bodyFont = `${Math.round(SUBTITLE_BODY_PX * 1.25)}px ${VHS_FONT}`;
     ctx.font = bodyFont;
     const lines = body ? this.wrap(ctx, body, canvasWidth - pad * 2) : [];
     const titleH = title ? SUBTITLE_TITLE_PX + 14 : 0;
@@ -133,27 +165,18 @@ AFRAME.registerComponent('canvas-text', {
     ctx.arcTo(0, canvasHeight, 0, 0, r);
     ctx.arcTo(0, 0, canvasWidth, 0, r);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(6, 10, 8, 0.82)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(57, 255, 136, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     let y = pad * 0.7;
     if (title) {
       ctx.font = titleFont;
-      ctx.fillStyle = color;
-      ctx.shadowColor = 'rgba(57, 255, 136, 0.4)';
-      ctx.shadowBlur = 6;
-      ctx.fillText(title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2);
+      drawVhsText(ctx, title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2, 2, color);
       y += titleH;
     }
     ctx.font = bodyFont;
-    ctx.fillStyle = '#f3efe2';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 4;
-    lines.forEach((line, index) => ctx.fillText(line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5)));
+    lines.forEach((line, index) => drawVhsText(ctx, line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5), 3));
     this.texture.needsUpdate = true;
     this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
   },

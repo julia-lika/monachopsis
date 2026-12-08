@@ -236,9 +236,9 @@ function checkDoorMeasurement() {
 
 // Único texto fixo do canto inferior (no lobby). As outras dicas somem em 20 s
 // e, no lobby, este texto volta no lugar delas.
-const SOLO_LOBBY_HINT = 'Pegue os 3 itens nas mesas e leia o computador.';
-const OPERATOR_HINT = 'Você é o operador. Pegue o QPS na mesa e encoste no computador.';
-const DUO_LOBBY_HINT = 'Leia o computador, pegue o relógio e o visor e siga pela porta.';
+const SOLO_LOBBY_HINT = 'Leia o computador. Pegue os 3 itens.';
+const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.';
+const DUO_LOBBY_HINT = 'Leia o computador. Pegue o relógio e o visor. Siga a porta.';
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
 const lobbyHint = () => {
@@ -250,7 +250,7 @@ const lobbyHint = () => {
 function setHint(message) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
   elements['desktop-hint'].setAttribute('canvas-text', {
-    value: message, align: 'center', color: '#39ff88', width: 1.2, style: 'subtitle',
+    value: message, align: 'center', color: '#f4f4f0', width: 1.2, style: 'subtitle',
   });
   // Mesmo texto repetido não dispara componentchanged: reinicia os 10 s aqui (todo aviso some sozinho).
   elements['desktop-hint'].components['auto-hide']?.restart();
@@ -1166,16 +1166,16 @@ function bindGameEvents() {
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
     const next = {
-      qlink: 'Relógio no pulso! Olhe o pulso esquerdo (H) pra ver.',
-      visor: 'Visor pego! Liga e desliga com Z (ou mãos na cabeça).',
-      qps: 'QPS pego! Olhe o pulso direito (M) pra ver o mapa.',
+      qlink: 'Relógio pego. H mostra.',
+      visor: 'Visor pego. Z liga.',
+      qps: 'QPS pego. M mostra o mapa.',
     }[gear];
     const missing = lobbyMissing();
-    if (operatorMode() && gear === 'qps') setHint('QPS na mão! Agora encoste no computador.');
+    if (operatorMode() && gear === 'qps') setHint('QPS na mão. Encoste no computador.');
     else if (operatorMode()) setHint(OPERATOR_HINT);
     else if (coop() && gear === 'qlink') setHint(next);
-    else if (coop()) setHint(`${next} Depois é só seguir pela porta.`);
-    else setHint(missing.length ? `${next} Falta: ${missing.join(', ')}.` : `${next} Tudo pronto: a porta amarela leva ao andar 1 ${selectedMapText()}.`);
+    else if (coop()) setHint(`${next} Agora, a porta.`);
+    else setHint(missing.length ? `${next} Falta: ${missing.join(', ')}.` : `${next} Tudo pronto. A porta amarela está aberta.`);
     renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
@@ -1184,13 +1184,13 @@ function bindGameEvents() {
     if (coop()) {
       setHint(coop().kind === 'arrival'
         ? 'O operador está aqui com você.'
-        : 'Agora é com você: ache o repelente na fase 5 e leve até o operador.');
+        : 'Ache o repelente na fase 5. Leve até o operador.');
       return;
     }
     if (window.quantumPlayer.missionRead) return;
     setMissionRead(true);
     const missing = lobbyMissing();
-    setHint(missing.length ? `Missão lida! Falta: ${missing.join(', ')}.` : `Missão lida! Tudo pronto: a porta amarela leva ao andar 1 ${selectedMapText()}.`);
+    setHint(missing.length ? `Missão lida. Falta: ${missing.join(', ')}.` : 'Missão lida. Tudo pronto. A porta amarela está aberta.');
   });
   scene.addEventListener('interaction-hint', ({ detail }) => {
     if (isActive()) setHint(detail.text);
@@ -1226,7 +1226,7 @@ function bindGameEvents() {
     coop()?.send({ t: 'repellent' });
   });
   scene.addEventListener('operator-qps-linked', () => {
-    setHint('Pronto! O mapa do explorador está no telão.');
+    setHint('Pronto. O mapa está no telão.');
   });
   scene.addEventListener('almond-water-drunk', ({ detail }) => {
     // Um gole (solo e explorador do duo).
@@ -1242,7 +1242,7 @@ function bindGameEvents() {
     syncAtmosphere();
     persistProgress();
     setHint(detail?.training
-      ? 'Sanidade e energia de volta! Outra garrafa aparece em 10 s.'
+      ? 'Sanidade e energia de volta.'
       : 'ÁGUA DE AMÊNDOA — sanidade e energia restauradas');
     renderTelemetry();
   });
@@ -1428,8 +1428,8 @@ function beginCoopGame() {
     window.quantumPlayer.active = isActive();
   }
   setHint(elements['backrooms-scene'].is('vr-mode')
-    ? 'Pegue o relógio e o visor e siga pela porta. O operador te espera 5 fases adiante.'
-    : 'Pegue o relógio e o visor e siga pela porta. WASD anda, o mouse olha.');
+    ? 'Pegue o relógio e o visor. Siga a porta.'
+    : 'Pegue o relógio e o visor. Siga a porta. WASD anda.');
   syncAtmosphere();
   renderTelemetry();
 }
