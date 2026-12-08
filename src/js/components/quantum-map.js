@@ -1,6 +1,7 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-alto1';
 import { buildLobby } from './lobby/lobby-builder.js?v=20261208-mapa';
+import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
@@ -436,6 +437,14 @@ AFRAME.registerComponent('quantum-map', {
     const coop = window.quantumCoop;
     const lastPhase = coop?.active && coop.role === 'explorer' && coop.kind === 'phase' &&
       coop.phase >= (coop.floor?.phases ?? 5);
+    // Vertical slice: a lata fica no caminho até a porta (a ~45%) e uma garrafa
+    // mais adiante, para caber em 3 minutos sem caça ao tesouro.
+    const onPath = coop?.floor?.slice && coop.kind === 'phase' ? slicePathCells(map.maze, map.doorCandidates?.[coop.floor.door]) : null;
+    if (onPath && lastPhase) cells[0] = onPath.repellent;
+    if (onPath) {
+      items[0].cell = onPath.water;
+      this.itemCells.push(onPath.water);
+    }
     if (lastPhase && !window.quantumPlayer?.repellent && cells[0]) {
       items.push({ type: 'repellent', cell: cells[0] });
       this.itemCells.push(cells[0]);

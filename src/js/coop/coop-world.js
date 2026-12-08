@@ -17,6 +17,7 @@ import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=20261
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
+import { slicePathCells } from './slice-path.js?v=20261208-slice1';
 
 export const COOP = {
   // Fases do labirinto (depois da última vem a sala do operador).
@@ -153,11 +154,40 @@ function stillOpen(maze, cells, from, door) {
   return Boolean(shortestPath(test, from, door));
 }
 
-export function phaseKind(floor) {
+export function phaseKind(floor, phases = COOP.phases) {
   if (floor <= 0) return 'lobby';
-  if (floor > COOP.phases) return 'arrival';
+  if (floor > phases) return 'arrival';
   return 'phase';
 }
+
+// VERTICAL SLICE (~3 min, para quem joga o duo pela primeira vez): 2 fases e o
+// final, com a IA ROTEIRIZADA (sem aprender) para cada momento cair na hora:
+//   fase 1: um corte que sempre colapsa em parede (o labirinto fecha) e, logo
+//           depois, um corte com aviso longo para o operador aprender a VARREDURA;
+//   fase 2: o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
+//           cerca o explorador numa jaula e um partygoer vem pelo corredor do
+//           operador ao mesmo tempo (operator-corridor.js). Depois, um último corte.
+// `delayMs`: espera desde a entrada na fase (1ª jogada) ou desde o colapso anterior.
+export const SLICE = {
+  phases: 2,
+  seed: 20261208,
+  // Saída cuja distância a pé desde a entrada (em células) fica mais perto
+  // destes valores: curta o bastante para 3 min, longa para os cortes caberem.
+  doorTarget: { 1: 24, 2: 28 },
+  // Um mapa de cada: a fase 1 nas Backrooms e a 2 (o pico) nas Poolrooms, com o
+  // nado e o umibozu (o explorador desenha o tema; a IA e o labirinto são os mesmos).
+  themes: { 1: 'backrooms', 2: 'poolrooms' },
+  script: {
+    1: [
+      { kind: 'block', band: [4, 8], p: 1, warnMs: 5000, delayMs: 4000 },
+      { kind: 'block', band: [3, 7], p: 1, warnMs: 10000, delayMs: 2500, tutorial: 'scan' },
+    ],
+    2: [
+      { kind: 'cage', p: 1, warnMs: 5000, delayMs: 3000, after: 'repellent', fallbackS: 28 },
+      { kind: 'block', band: [4, 8], p: 0.7, warnMs: 6000, delayMs: 9000 },
+    ],
+  },
+};
 
 export function createCoopWorld({
   drawBits = () => '010110101100',
@@ -165,8 +195,18 @@ export function createCoopWorld({
   now = 0,
   floor = 0,
   agent = createAgent({ random }),
+  slice = false,
 } = {}) {
+  const phaseCount = slice ? SLICE.phases : COOP.phases;
+  const kindOf = (value) => phaseKind(value, phaseCount);
   const world = {
+    slice,
+    phases: phaseCount,
+    // Slice: em que passo do roteiro a fase está e o que já aconteceu.
+    script: [],
+    scriptIndex: 0,
+    theme: 'backrooms',
+    flags: {},
     floor: 0,
     kind: 'lobby',
     bitstring: '',
@@ -241,7 +281,7 @@ export function createCoopWorld({
   }
 
   function loadFloor(nextFloor, bits, at) {
-    const kind = phaseKind(nextFloor);
+    const kind = kindOf(nextFloor);
     const map = kind === 'phase' ? generateQuantumMap(bits) : generateLobbyMap();
     world.floor = nextFloor;
     world.kind = kind;
@@ -256,6 +296,15 @@ export function createCoopWorld({
       ? pickFloorCells(map.maze, map.bitstring, 3, [{ x: 1, z: 1 }, { x: 2, z: 1 }, { x: 1, z: 2 }, map.stairs]).slice(1)
       : [];
     world.door = kind === 'phase' ? Math.floor(random() * Math.max(1, world.doorCandidates.length)) : 0;
+    if (slice && kind === 'phase') world.door = sliceDoor(SLICE.doorTarget[nextFloor] ?? 24);
+    if (slice && kind === 'phase') {
+      const onPath = slicePathCells(world.maze, world.doorCandidates[world.door]);
+      if (onPath) world.itemCells.push(onPath.repellent, onPath.water);
+    }
+    world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
+    world.script = slice && kind === 'phase' ? (SLICE.script[nextFloor] || []) : [];
+    world.scriptIndex = 0;
+    world.flags = {};
     world.measured = true;
     world.pending = [];
     world.aiWalls = [];
@@ -274,6 +323,22 @@ export function createCoopWorld({
 
   function doorCell() {
     return world.doorCandidates[world.door];
+  }
+
+  // Slice: a saída cuja distância a pé desde a entrada fica mais perto do alvo.
+  function sliceDoor(target) {
+    const start = { x: 1, z: 1 };
+    const ranked = world.doorCandidates
+      .map((cell, index) => ({ index, length: shortestPath(world.maze, start, cell)?.length ?? Infinity }))
+      .sort((a, b) => Math.abs(a.length - target) - Math.abs(b.length - target));
+    return (ranked[0] || { index: 0 }).index;
+  }
+
+  // Quando vem a próxima jogada: no slice, a do roteiro (ou nunca, se acabou).
+  function scheduleNext(at, fallback) {
+    if (!slice) return fallback;
+    const step = world.script[world.scriptIndex];
+    return step ? at + step.delayMs : Infinity;
   }
 
   function explorerCell() {
@@ -361,7 +426,7 @@ export function createCoopWorld({
     if (!world.cage) return false;
     restore(world.cage.cells);
     world.cage = null;
-    world.nextMoveAt = Math.max(world.nextMoveAt, world.lastNow + gap());
+    world.nextMoveAt = slice ? scheduleNext(world.lastNow) : Math.max(world.nextMoveAt, world.lastNow + gap());
     return true;
   }
 
@@ -470,6 +535,46 @@ export function createCoopWorld({
     bump();
   }
 
+  // Slice: a próxima jogada do roteiro (sem aprendizado; a tabela fica intacta).
+  function scriptedMove(at, events) {
+    const here = explorerCell();
+    const door = doorCell();
+    const step = world.script[world.scriptIndex];
+    if (!here || !door || !step) return;
+    if (step.after && !world.flags[step.after] && phaseSeconds(at) < (step.fallbackS ?? 0)) return;
+    // Explorador muito mal: o roteiro espera (sem jaula com a sanidade baixa).
+    if (world.sanity < 25 || (step.kind === 'cage' && world.sanity < 35)) {
+      world.nextMoveAt = at + 3000;
+      return;
+    }
+    world.scriptIndex += 1;
+    world.moves += 1;
+    world.stats.moves += 1;
+    events.push({ type: 'decision', action: step.kind, scripted: true });
+    if (step.kind === 'cage') {
+      world.pending.push({ kind: 'cage', action: 'cage', p: step.p, label: labelAt(here), at: at + step.warnMs, since: at, options: [], cells: [] });
+      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: step.warnMs, p: step.p });
+      bump();
+      return;
+    }
+    const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: step.band, all: true });
+    if (!found.length) {
+      // Perto demais da porta para cortar: pula para o próximo passo.
+      world.nextMoveAt = scheduleNext(at);
+      return;
+    }
+    aheadFirst(found, here);
+    const plan = found[0];
+    const option = { cells: plan.cells, p: step.p, label: labelAt(plan.cells[0]), detour: plan.detour };
+    world.pending.push({
+      kind: 'block', action: 'scripted', label: option.label, options: [option], cells: option.cells, at: at + step.warnMs, since: at,
+    });
+    events.push({ type: 'warn', kind: 'block', label: option.label, ms: step.warnMs, split: false, p: step.p });
+    // Depois do aviso (o último texto na tela do operador é o da varredura).
+    if (step.tutorial) events.push({ type: 'tutorial', kind: step.tutorial });
+    bump();
+  }
+
   // Colapso (regra de Born): a superposição vira parede num dos lugares ou passagem.
   function resolve(item, at, events) {
     const roll = random();
@@ -521,7 +626,7 @@ export function createCoopWorld({
     events.push({ type: 'blocked', label: picked.label, cells: placed.length });
   }
 
-  loadFloor(floor, phaseKind(floor) === 'phase' ? (drawBits(floor) || '010110101100') : '000000000000', now);
+  loadFloor(floor, kindOf(floor) === 'phase' ? (drawBits(floor) || '010110101100') : '000000000000', now);
 
   const api = {
     get state() {
@@ -543,7 +648,12 @@ export function createCoopWorld({
       world.pending = [];
       if (world.phaseStartAt == null) world.phaseStartAt = at;
       world.progressAt = at;
-      if (!world.cage) world.nextMoveAt = at + COOP.firstMoveMs;
+      if (!world.cage) world.nextMoveAt = slice ? scheduleNext(at) : at + COOP.firstMoveMs;
+    },
+
+    // Slice: algo que o roteiro espera (ex.: 'repellent', o explorador pegou a lata).
+    flag(name) {
+      world.flags[name] = true;
     },
 
     phaseSeconds(at) {
@@ -569,7 +679,7 @@ export function createCoopWorld({
       world.pending.filter((item) => item.at <= at).forEach((item) => {
         world.pending = world.pending.filter((other) => other !== item);
         resolve(item, at, events);
-        world.nextMoveAt = at + gap();
+        world.nextMoveAt = scheduleNext(at, at + gap());
       });
 
       // Paredes antigas da IA se desfazem (se o explorador não estiver nelas).
@@ -596,7 +706,10 @@ export function createCoopWorld({
         }
       }
 
-      if (!world.cage && !world.pending.length && at >= world.nextMoveAt) planMove(at, events);
+      if (!world.cage && !world.pending.length && at >= world.nextMoveAt) {
+        if (slice) scriptedMove(at, events);
+        else planMove(at, events);
+      }
       return events;
     },
 
@@ -616,9 +729,9 @@ export function createCoopWorld({
       if (world.pending.length) bump();
       world.pending = [];
       if (releaseCage()) events.push({ type: 'released', reason: 'scan' });
-      world.nextMoveAt = Math.max(world.nextMoveAt, at + gap());
+      world.nextMoveAt = slice ? scheduleNext(at) : Math.max(world.nextMoveAt, at + gap());
       // IA esperta: a varredura vai ficar recarregando, então ela ataca logo.
-      if (pressure(at) >= 0.5) {
+      if (!slice && pressure(at) >= 0.5) {
         world.nextMoveAt = at + COOP.counterAfterScanMs + random() * 2000;
         events.push({ type: 'counter' });
       }
@@ -632,7 +745,7 @@ export function createCoopWorld({
       if (Math.hypot(world.explorer.x - door.x, world.explorer.z - door.z) > COOP.stairsRadius) return false;
       rateFloor(at);
       const next = world.floor + 1;
-      loadFloor(next, phaseKind(next) === 'phase' ? (drawBits(next) || '010110101100') : '000000000000', at);
+      loadFloor(next, kindOf(next) === 'phase' ? (drawBits(next) || '010110101100') : '000000000000', at);
       world.explorer = null;
       return true;
     },
@@ -651,7 +764,9 @@ export function createCoopWorld({
       return {
         floor: world.floor,
         kind: world.kind,
-        phases: COOP.phases,
+        phases: phaseCount,
+        slice,
+        theme: world.theme,
         bits: world.bitstring,
         maze: world.maze.map((row) => row.join('')),
         superposed: [],

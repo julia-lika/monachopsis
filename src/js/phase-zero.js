@@ -241,9 +241,13 @@ const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.
 const DUO_LOBBY_HINT = 'Leia o computador. Pegue o relógio e o visor. Siga a porta.';
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
+// Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
+const SLICE_OPERATOR_HINT = 'Você é o operador. O mapa dele já está no telão. Guie pela voz.';
+const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Siga pela porta.';
+const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
-  if (operatorMode()) return OPERATOR_HINT;
-  if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : DUO_LOBBY_HINT;
+  if (operatorMode()) return window.quantumCoop?.slice ? SLICE_OPERATOR_HINT : OPERATOR_HINT;
+  if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : (slice() ? SLICE_LOBBY_HINT : DUO_LOBBY_HINT);
   return SOLO_LOBBY_HINT;
 };
 
@@ -511,6 +515,8 @@ function syncAtmosphere() {
 
 // Backrooms ou Poolrooms: só o modo solo fora do lobby usa o mapa escolhido.
 function currentTheme() {
+  // Vertical slice do duo: cada fase traz o mapa dela (Backrooms ou Poolrooms).
+  if (coop() && game.current.floor > 0 && coop().floor?.theme) return normalizeMapId(coop().floor.theme);
   if (exploring()) return themeForFloor({ map: FREE_ROAM_MAPS[freeRoam].theme, floor: game.current.floor, solo: true });
   return themeForFloor({ map: game.current.map, floor: game.current.floor, solo: soloCampaign() });
 }
@@ -682,7 +688,7 @@ function toggleVisor() {
   renderTelemetry();
   setHint(survival.visor
     ? 'VISOR LIGADO — As paredes roxas oscilam. Passe quando estiverem abertas.'
-    : 'VISOR DESLIGADO — Mãos nas laterais da cabeça (ou Z) para ligar de novo.');
+    : 'VISOR DESLIGADO — Pinça na testa (ou Z) para ligar de novo.');
   coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
 
@@ -1427,7 +1433,8 @@ function beginCoopGame() {
   } finally {
     window.quantumPlayer.active = isActive();
   }
-  setHint(elements['backrooms-scene'].is('vr-mode')
+  if (slice()) setHint(elements['backrooms-scene'].is('vr-mode') ? SLICE_LOBBY_HINT : `${SLICE_LOBBY_HINT} WASD anda, Z liga o visor.`);
+  else setHint(elements['backrooms-scene'].is('vr-mode')
     ? 'Pegue o relógio e o visor. Siga a porta.'
     : 'Pegue o relógio e o visor. Siga a porta. WASD anda.');
   syncAtmosphere();
@@ -1488,6 +1495,10 @@ function enterCoopFloor(message) {
       if (message.reason === 'join' && coop().kind === 'phase' && !window.quantumPlayer.gear.qlink) {
         setGear({ ...window.quantumPlayer.gear, qlink: true });
       }
+      // Vertical slice: o relógio e o visor já vêm equipados (sem mesas no lobby).
+      if (message.slice && !(window.quantumPlayer.gear.qlink && window.quantumPlayer.gear.visor)) {
+        setGear({ ...window.quantumPlayer.gear, qlink: true, visor: true });
+      }
     }
     // No lobby e na sala do operador a porta já está aberta.
     if (message.kind && message.kind !== 'phase') game.current = { ...game.current, measured: true };
@@ -1534,7 +1545,12 @@ function coopPhaseName(message) {
 
 function coopEnterHint(message) {
   if (message.kind === 'arrival') return DUO_FINALE_HINT;
-  if (message.floor === 1) return 'FASE 1 DE 5 — Paredes que tremem podem virar parede ou passagem. Ouça o operador.';
+  if (message.slice && message.theme === 'poolrooms') {
+    const swim = elements['backrooms-scene'].is('vr-mode') ? 'Nade com braçadas' : 'Na água, aperte ESPAÇO sem parar';
+    return `POOLROOMS — ${swim}. Fuja do que está na água e ache o repelente.`;
+  }
+  if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — Ache o repelente e leve até o operador.`;
+  if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — Paredes roxas podem virar parede ou passagem. Ouça o operador.`;
   return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
 }
 
@@ -1621,7 +1637,7 @@ function syncMusic() {
   const floor = game.current.floor;
   // Andares das Poolrooms: sem as músicas das Backrooms (o som da piscina
   // e o de nado tocam no lugar, ver syncPoolSound).
-  const pool = soloWorld() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
+  const pool = (soloWorld() || slice()) && floor > 0 && currentTheme() === 'poolrooms' && isActive();
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
   // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
   const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
@@ -1657,7 +1673,7 @@ function fadeLoop(loop, target, full) {
   else if (loop.volume === 0 && !loop.paused) loop.pause();
 }
 function syncPoolSound() {
-  const pool = soloWorld() && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
+  const pool = (soloWorld() || slice()) && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
   const swimming = pool && Boolean(window.quantumPlayer?.swimming);
   if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
   if (swimming && !poolSwimSound) poolSwimSound = new SeamlessLoop('assets/audio/poolrooms-swimming.mp3', 0);

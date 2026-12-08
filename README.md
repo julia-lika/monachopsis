@@ -124,6 +124,34 @@ conexão.
   (`operador.html` também leva ao jogo como operador)
   (sem voz).
 
+## Vertical slice do duo (3 minutos)
+
+Para quem joga o cooperativo pela primeira vez (apresentações, testes com
+público). Na tela inicial, **VERTICAL SLICE · 3 MIN** abre o mesmo painel de
+papéis: o operador clica em SER O OPERADOR e o explorador digita o código, como
+no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abre
+o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).
+
+- **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
+  tutorial). O explorador já vem com o relógio e o visor (sem mesas).
+- **Fase 1, a regra**: um corte que sempre colapsa em parede (o labirinto
+  fecha) e, logo depois, um corte com aviso longo, e o telão manda o operador
+  correr até a VARREDURA.
+- **Fase 2, o pico, nas Poolrooms**: a fase 1 é nas Backrooms e a 2 no
+  alagado das Poolrooms, com o nado e o umibozu (o operador vê o mapa em
+  verde-água e o umibozu quando ele chega perto do explorador). A lata do
+  repelente e uma Água de Amêndoa ficam no caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o explorador
+  numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do operador:
+  correr até a varredura ou fechar a porta, que gasta a energia do visor dele.
+- **Final**: o corredor com os partygoers, o repelente, a porta abre e os
+  créditos mostram o tempo, quantas vezes o labirinto tentou prender a dupla,
+  as paredes que fecharam e as varreduras (também no telão do operador).
+- Sem as fases 2 a 4 e sem visitas aleatórias do partygoer. O limbo do anjo
+  continua: zerar a sanidade leva a Waldosia e Opia, como no duo normal.
+- A IA é roteirizada: não lê nem grava a tabela de Q-learning. A semente é
+  fixa (`SLICE.seed`, ou `?semente=N`), então os labirintos são sempre os
+  mesmos. O registro do estudo marca `mode: vertical-slice`.
+
 ## IBM Quantum
 
 O navegador nunca recebe o token da IBM. A API Python em `backend/` é acessada
@@ -194,7 +222,7 @@ Controles no desktop: `WASD` movimenta, `H` abre o painel do pulso, `Q` pega o
 QPS, `E` pega e bebe a Almond Water (e abre o caderno do lobby), `Z` alterna o
 Visor Zeta, `X` executa um salto de fase e `P` pausa o stream. No headset, os controladores usam
 laser para apontar ao console e o gatilho mede o estado. Com as mãos, o Visor Zeta
-liga e desliga com as duas mãos nas laterais da cabeça, como quem baixa um óculos.
+liga e desliga com uma pinça (polegar e indicador) em qualquer ponto da testa, de uma têmpora à outra.
 Com o visor ligado no VR, o mapa do QPS e o circuito quântico aparecem na parte
 de baixo do campo de visão. No desktop, `H` e `M` mostram o Q-LINK e o mapa como
 painéis fixos na tela, ao lado do painel do circuito.

@@ -87,6 +87,19 @@ const ENDING_LINES = [
   ['MONACHOPSIS', 'obrigado por jogar'],
 ];
 
+// Vertical slice: os créditos trazem o resumo da partida (coop-host.js
+// sliceSummary; o operador guarda e o explorador recebe em window.coopSliceSummary).
+function endingLines() {
+  const summary = window.coopSliceSummary;
+  if (!summary) return ENDING_LINES;
+  return [
+    ['VOCÊS SE ENCONTRARAM', `${summary.time} do lobby até aqui.`],
+    [`O LABIRINTO TENTOU ${summary.moves} VEZES`, `${summary.walls} paredes fecharam. ${summary.scans} varredura(s) abriram caminho.`],
+    ['UMA VOZ NO ESCURO', 'O jogo completo tem 5 fases e uma IA que aprende com vocês.'],
+    ['MONACHOPSIS', 'obrigado por jogar'],
+  ];
+}
+
 // Caixa de um nó (só as malhas visíveis), no espaço local de `space`.
 function localBox(node, space) {
   const box = new THREE.Box3();
@@ -416,6 +429,11 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   scheduleVisit(now = performance.now()) {
+    // Vertical slice: só a visita roteirizada (junto com a jaula, em updateMonster).
+    if (window.coopOperator?.slice) {
+      this.nextVisit = Infinity;
+      return;
+    }
     const [min, max] = this.visited ? VISIT_GAP : FIRST_VISIT;
     this.nextVisit = now + min + Math.random() * (max - min);
   },
@@ -532,6 +550,12 @@ AFRAME.registerComponent('operator-corridor', {
       return;
     }
     if (this.nextVisit === null) this.scheduleVisit(now);
+    const sliceVisit = window.coopOperator?.slice && window.coopOperator.sliceVisitAt != null && !this.sliceVisited;
+    if (this.monsterState === 'away' && sliceVisit) {
+      this.sliceVisited = true;
+      this.startVisit();
+      return;
+    }
     if (this.monsterState === 'away') {
       if (now >= this.nextVisit) this.startVisit();
       return;
@@ -1386,7 +1410,7 @@ AFRAME.registerComponent('operator-corridor', {
     mesh.renderOrder = 999;
     mesh.position.set(0, 0, -0.85);
     document.getElementById('head')?.object3D.add(mesh);
-    this.ending = { start: now, canvas, texture, mesh, drawn: -1 };
+    this.ending = { start: now, canvas, texture, mesh, drawn: -1, lines: endingLines() };
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#ffffff', duration: 1400, peak: 0.6 });
   },
 
@@ -1394,7 +1418,7 @@ AFRAME.registerComponent('operator-corridor', {
     const ending = this.ending;
     if (ending.done) return;
     const t = (now - ending.start) / 1000;
-    const total = ENDING_LINES.length * ENDING_LINE_S;
+    const total = ending.lines.length * ENDING_LINE_S;
     if (t > total + 1.5) {
       ending.mesh.parent?.remove(ending.mesh);
       ending.mesh.geometry.dispose();
@@ -1407,9 +1431,9 @@ AFRAME.registerComponent('operator-corridor', {
     const frame = Math.floor(t * 20);
     if (frame === ending.drawn) return;
     ending.drawn = frame;
-    const index = Math.min(ENDING_LINES.length - 1, Math.floor(t / ENDING_LINE_S));
+    const index = Math.min(ending.lines.length - 1, Math.floor(t / ENDING_LINE_S));
     const local = t - index * ENDING_LINE_S;
-    const last = index === ENDING_LINES.length - 1;
+    const last = index === ending.lines.length - 1;
     let alpha = Math.min(1, local / 0.8);
     if (!last) alpha = Math.min(alpha, (ENDING_LINE_S - local) / 0.6);
     else alpha = Math.min(alpha, (total + 1.5 - t) / 1.5);
@@ -1428,7 +1452,7 @@ AFRAME.registerComponent('operator-corridor', {
     ctx.fillStyle = grad;
     ctx.fillRect(-256, -256, 512, 512);
     ctx.restore();
-    const [title, sub] = ENDING_LINES[index];
+    const [title, sub] = ending.lines[index];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(255, 230, 155, 0.6)';
