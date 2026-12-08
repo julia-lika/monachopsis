@@ -3,13 +3,14 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261208-pool1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=20261208-slice3';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
 import { normalizeRoomCode } from './coop-net.js?v=20261203-relay4';
-import { COOP } from './coop-world.js?v=20261208-pool1';
+import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=20261208-musica1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-slice1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -346,13 +347,12 @@ AFRAME.registerComponent('operator-lobby', {
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
     // O explorador na sala não pega o QPS do operador.
     if (this.data.guest) document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
-    // Vertical slice: o QPS já vem conectado (sem tutorial nem mesa).
+    // Vertical slice: o QPS já vem conectado (sem tutorial nem mesa) e a placa
+    // da mesa vira a dos comandos do operador. Sem o telão de slides.
     if (host?.slice && !this.data.guest) {
       keepStations([]);
       document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
-      document.querySelectorAll('[terminal-panel]').forEach((el) => {
-        if (/ESTAÇÃO 1|QPS \/\/ TUTORIAL/.test(el.getAttribute('terminal-panel')?.title || '')) el.object3D.visible = false;
-      });
+      document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
     }
     const world = window.quantumWorld;
     if (!world) return;
@@ -368,9 +368,14 @@ AFRAME.registerComponent('operator-lobby', {
       const panel = el.getAttribute('terminal-panel');
       if (!/ESTAÇÃO 1/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
       el.dataset.operatorDesk = 'true';
-      el.object3D.visible = !host?.slice;
+      el.object3D.visible = true;
       const position = el.getAttribute('position');
       el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
+      if (host?.slice && !this.data.guest) {
+        const sign = SLICE_SIGNS.operator;
+        el.setAttribute('terminal-panel', { title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), height: 1.25 });
+        return;
+      }
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',

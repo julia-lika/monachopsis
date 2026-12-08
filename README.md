@@ -133,16 +133,20 @@ no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abr
 o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).
 
 - **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
-  tutorial). O explorador já vem com o relógio e o visor (sem mesas).
-- **Fase 1, a regra**: um corte que sempre colapsa em parede (o labirinto
-  fecha) e, logo depois, um corte com aviso longo, e o telão manda o operador
-  correr até a VARREDURA.
-- **Fase 2, o pico, nas Poolrooms**: a fase 1 é nas Backrooms e a 2 no
-  alagado das Poolrooms, com o nado e o umibozu (o operador vê o mapa em
-  verde-água e o umibozu quando ele chega perto do explorador). A lata do
-  repelente e uma Água de Amêndoa ficam no caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o explorador
-  numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do operador:
-  correr até a varredura ou fechar a porta, que gasta a energia do visor dele.
+  tutorial). O explorador já vem com o relógio e o visor. Sem mesas, itens e
+  paredes de treino nem telão de slides: só as placas de comandos (explorador:
+  desktop e VR; operador: uma placa com os dois) e a TV, que no lobby do
+  explorador alterna entre o umibozu e a Bactéria. Os arquivos do computador
+  (`src/js/content/slice-content.js`) explicam o nado, as criaturas e o final.
+- **Fase 1, a regra, nas Poolrooms**: alagado com nado e umibozu (o operador vê
+  o mapa em verde-água e o umibozu quando ele chega perto). Um corte que sempre
+  colapsa em parede e, logo depois, um corte com aviso longo, e o telão manda o
+  operador correr até a VARREDURA.
+- **Fase 2, o pico, nas Backrooms**: a lata do repelente e uma Água de Amêndoa
+  ficam no caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o
+  explorador numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do
+  operador: correr até a varredura ou fechar a porta, que gasta a energia do
+  visor dele.
 - **Final**: o corredor com os partygoers, o repelente, a porta abre e os
   créditos mostram o tempo, quantas vezes o labirinto tentou prender a dupla,
   as paredes que fecharam e as varreduras (também no telão do operador).

@@ -162,9 +162,9 @@ export function phaseKind(floor, phases = COOP.phases) {
 
 // VERTICAL SLICE (~3 min, para quem joga o duo pela primeira vez): 2 fases e o
 // final, com a IA ROTEIRIZADA (sem aprender) para cada momento cair na hora:
-//   fase 1: um corte que sempre colapsa em parede (o labirinto fecha) e, logo
+//   fase 1 (Poolrooms): um corte que sempre colapsa em parede (o labirinto fecha) e, logo
 //           depois, um corte com aviso longo para o operador aprender a VARREDURA;
-//   fase 2: o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
+//   fase 2 (Backrooms): o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
 //           cerca o explorador numa jaula e um partygoer vem pelo corredor do
 //           operador ao mesmo tempo (operator-corridor.js). Depois, um último corte.
 // `delayMs`: espera desde a entrada na fase (1ª jogada) ou desde o colapso anterior.
@@ -173,14 +173,15 @@ export const SLICE = {
   seed: 20261208,
   // Saída cuja distância a pé desde a entrada (em células) fica mais perto
   // destes valores: curta o bastante para 3 min, longa para os cortes caberem.
-  doorTarget: { 1: 24, 2: 28 },
-  // Um mapa de cada: a fase 1 nas Backrooms e a 2 (o pico) nas Poolrooms, com o
-  // nado e o umibozu (o explorador desenha o tema; a IA e o labirinto são os mesmos).
-  themes: { 1: 'backrooms', 2: 'poolrooms' },
+  // As Poolrooms têm células de 1,8 m (contra 1,05 m): a fase 1 é mais curta.
+  doorTarget: { 1: 16, 2: 26 },
+  // Um mapa de cada: a fase 1 nas Poolrooms (nado e umibozu) e a 2, o pico,
+  // nas Backrooms (o explorador desenha o tema; a IA e o labirinto são os mesmos).
+  themes: { 1: 'poolrooms', 2: 'backrooms' },
   script: {
     1: [
-      { kind: 'block', band: [4, 8], p: 1, warnMs: 5000, delayMs: 4000 },
-      { kind: 'block', band: [3, 7], p: 1, warnMs: 10000, delayMs: 2500, tutorial: 'scan' },
+      { kind: 'block', band: [4, 8], p: 1, warnMs: 4000, delayMs: 3000 },
+      { kind: 'block', band: [3, 7], p: 1, warnMs: 10000, delayMs: 2000, tutorial: 'scan' },
     ],
     2: [
       { kind: 'cage', p: 1, warnMs: 5000, delayMs: 3000, after: 'repellent', fallbackS: 28 },

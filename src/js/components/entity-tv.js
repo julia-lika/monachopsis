@@ -30,7 +30,14 @@ function tvTextureFrom(selector, repeatX, repeatY) {
 
 // Jogo solo nas Poolrooms (o lobby é sempre Backrooms; o mapa escolhido fica
 // no menu). No duo a TV mostra o corredor ao vivo.
+// Vertical slice do duo, lobby do explorador: a TV alterna entre as duas
+// criaturas do slice, o umibozu (fase 1, Poolrooms) e a Bactéria (fase 2).
+const SLICE_TV_SWITCH_MS = 12000;
 function poolroomsSelected() {
+  const coop = window.quantumCoop;
+  if (coop?.active && coop.role === 'explorer' && coop.floor?.slice && window.quantumPlayer?.floor === 0) {
+    return Math.floor(performance.now() / SLICE_TV_SWITCH_MS) % 2 === 0;
+  }
   if (window.quantumCoop?.active) return false;
   return window.quantumPlayer?.mapTheme === 'poolrooms'
     || document.getElementById('start-screen')?.dataset.map === 'poolrooms';

@@ -7,6 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=20261207-waldosia1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-slice1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -112,6 +113,10 @@ function tidyLobby() {
   const coop = window.quantumCoop;
   if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
   const arrival = coop.kind === 'arrival';
+  if (!arrival && coop.floor?.slice) {
+    tidySliceLobby();
+    return;
+  }
   document.querySelectorAll('[terminal-panel]').forEach((el) => {
     const title = el.getAttribute('terminal-panel')?.title || '';
     const keep = !arrival && /ESTAÇÃO 1|ESTAÇÃO 2/.test(title);
@@ -130,6 +135,34 @@ function tidyLobby() {
   keepStations(arrival || slice ? (arrival ? [STATION_Z.qlink] : []) : [STATION_Z.qlink, STATION_Z.visor]);
   const gone = arrival || slice ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
   document.querySelectorAll(gone).forEach((el) => el.remove());
+}
+
+// Vertical slice: só os comandos (desktop e VR) e a TV das criaturas. Sem
+// mesas, itens de treino, paredes de treino nem telão de slides.
+const SLICE_PANEL_FOR = [
+  [/^FASE 0/, 'explorerDesktop'],
+  [/^ESTAÇÃO 2/, 'explorerVr'],
+  [/^ENTIDADE/, 'tv'],
+];
+function tidySliceLobby() {
+  document.querySelectorAll('[terminal-panel]').forEach((el) => {
+    if (el.closest('#operator-lobby, #operator-corridor')) return;
+    const title = el.getAttribute('terminal-panel')?.title || '';
+    const key = el.dataset.sliceSign || SLICE_PANEL_FOR.find(([pattern]) => pattern.test(title))?.[1];
+    if (!key) {
+      el.object3D.visible = false;
+      return;
+    }
+    el.object3D.visible = true;
+    if (el.dataset.sliceSign) return;
+    el.dataset.sliceSign = key;
+    const sign = SLICE_SIGNS[key];
+    el.setAttribute('terminal-panel', { title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), height: key === 'tv' ? 0.75 : 1.1 });
+  });
+  document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
+  document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
+  keepStations([]);
+  document.querySelectorAll('[data-item="qlink"], [data-item="qps"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
 }
 
 // Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,

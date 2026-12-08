@@ -140,9 +140,11 @@ AFRAME.registerComponent('lobby-computer', {
   // aqui (clique, E ou toque) é o que liga o mapa do explorador no telão.
   story() {
     const coop = window.quantumCoop;
-    if (coop?.active && coop.role === 'operator') return 'operator';
+    // Vertical slice (content/slice-content.js): arquivos curtos de como jogar.
+    if (coop?.active && coop.role === 'operator') return coop.slice && window.QB_SLICE_CONTENT ? 'slice-operator' : 'operator';
     if (!coop?.active || coop.role !== 'explorer') return 'solo';
-    return coop.kind === 'arrival' ? 'arrival' : 'duo';
+    if (coop.kind === 'arrival') return 'arrival';
+    return coop.floor?.slice && window.QB_SLICE_CONTENT ? 'slice-explorer' : 'duo';
   },
 
   // Rodapé da tela do notebook: com vários arquivos, diz como passar de um para o outro.
@@ -171,6 +173,16 @@ AFRAME.registerComponent('lobby-computer', {
           : 'MISSÃO: RESGATE\nOPERADOR 5 NÍVEIS ABAIXO\n\n2 ARQUIVOS',
       },
       operator: this.operatorScreen(),
+      'slice-explorer': {
+        title: 'DIVISÃO Q',
+        subtitle: 'EXPLORADOR',
+        body: this.open ? 'ARQUIVOS ABERTOS\nLendo...' : 'COMO SOBREVIVER\nNADAR E AS CRIATURAS\n\n3 ARQUIVOS',
+      },
+      'slice-operator': {
+        title: 'TERMINAL DO OPERADOR',
+        subtitle: 'QPS CONECTADO ●',
+        body: this.open ? 'ARQUIVOS ABERTOS\nLendo...' : 'MAPA NO TELÃO\nCOMO GUIAR\n\n3 ARQUIVOS',
+      },
       arrival: {
         title: 'DIVISÃO Q',
         subtitle: 'EXPLORADOR',
@@ -323,6 +335,10 @@ AFRAME.registerComponent('lobby-computer', {
           'Viu um sorriso no escuro? Não vá até ele.',
         ].join('\\n'), IMAGES.partygoer),
       ];
+    }
+    if (story === 'slice-explorer' || story === 'slice-operator') {
+      const files = window.QB_SLICE_CONTENT.SLICE_FILES[story === 'slice-explorer' ? 'explorer' : 'operator'];
+      return files.map((file) => panel(file.title, file.subtitle, file.body.join('\\n'), IMAGES[file.image] || ''));
     }
     if (story === 'arrival') {
       return [panel('ARQUIVO // OPERADOR', 'LOCALIZADO', 'Missão cumprida.\\n\\nO operador está nesta sala. Olhe em volta.', '', { width: 1.3, height: 0.8, fontSize: 30 })];

@@ -45,19 +45,19 @@ test('slice: a porta de cada fase é a de distância mais perto do alvo', () => 
 test('slice fase 1: primeiro corte sempre vira parede, o segundo ensina a varredura', () => {
   const world = sliceWorld(1, 0.99);
   enter(world);
-  assert.equal(run(world, 0, 3800).filter((e) => e.type === 'warn').length, 0);
-  const first = run(world, 4000, 4000);
+  assert.equal(run(world, 0, 2800).filter((e) => e.type === 'warn').length, 0);
+  const first = run(world, 3000, 3000);
   assert.ok(first.some((e) => e.type === 'warn' && e.kind === 'block' && e.p === 1));
   // Mesmo com o sorteio alto (0.99), p = 1 colapsa em parede.
-  const collapse = run(world, 4200, 9200);
+  const collapse = run(world, 3200, 7200);
   assert.ok(collapse.some((e) => e.type === 'collapsed' && e.outcome === 'wall'));
-  const second = run(world, 9400, 12000);
+  const second = run(world, 7400, 9400);
   assert.ok(second.some((e) => e.type === 'tutorial' && e.kind === 'scan'));
-  const scan = world.scan(13000);
+  const scan = world.scan(11000);
   assert.ok(scan.ok);
   assert.ok(scan.events.some((e) => e.type === 'cancelled'));
   // Roteiro acabou: a IA não joga mais nesta fase.
-  assert.equal(run(world, 13200, 60000, 1000).filter((e) => e.type === 'warn').length, 0);
+  assert.equal(run(world, 11200, 60000, 1000).filter((e) => e.type === 'warn').length, 0);
 });
 
 test('slice fase 2: a jaula espera o repelente e então prende o explorador', () => {
@@ -99,9 +99,9 @@ test('slice: a lata e a garrafa ficam no caminho e a IA não corta em cima delas
   });
 });
 
-test('slice: fase 1 nas Backrooms e fase 2 nas Poolrooms', () => {
-  assert.equal(sliceWorld(1).snapshot().theme, 'backrooms');
-  assert.equal(sliceWorld(2).snapshot().theme, 'poolrooms');
+test('slice: fase 1 nas Poolrooms e fase 2 nas Backrooms', () => {
+  assert.equal(sliceWorld(1).snapshot().theme, 'poolrooms');
+  assert.equal(sliceWorld(2).snapshot().theme, 'backrooms');
   assert.equal(sliceWorld(0).snapshot().theme, 'backrooms');
   assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
 });

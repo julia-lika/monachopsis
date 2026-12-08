@@ -1547,7 +1547,7 @@ function coopEnterHint(message) {
   if (message.kind === 'arrival') return DUO_FINALE_HINT;
   if (message.slice && message.theme === 'poolrooms') {
     const swim = elements['backrooms-scene'].is('vr-mode') ? 'Nade com braçadas' : 'Na água, aperte ESPAÇO sem parar';
-    return `POOLROOMS — ${swim}. Fuja do que está na água e ache o repelente.`;
+    return `POOLROOMS — ${swim}. Fique longe do que está na água.`;
   }
   if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — Ache o repelente e leve até o operador.`;
   if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — Paredes roxas podem virar parede ou passagem. Ouça o operador.`;
