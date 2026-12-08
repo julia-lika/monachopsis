@@ -5,8 +5,8 @@
 const OPEN_LEVEL = 0.02; // volume (RMS) que conta como "começou a falar"
 const CLOSE_LEVEL = 0.012;
 const HANGOVER_MS = 380; // silêncio até considerar que parou de falar
-const HISS_IDLE = 0.006; // chiado bem baixo com o rádio em espera
-const HISS_TALK = 0.035; // chiado durante a fala
+const HISS_IDLE = 0.0018; // chiado bem baixo com o rádio em espera
+const HISS_TALK = 0.009; // chiado durante a fala
 
 function distortionCurve(amount) {
   const curve = new Float32Array(1024);
@@ -23,7 +23,7 @@ function noiseBuffer(ctx, seconds) {
   let crackle = 0;
   for (let i = 0; i < data.length; i += 1) {
     // ruído branco com uns estalos esparsos de estática
-    if (Math.random() < 0.0004) crackle = (Math.random() * 2 - 1) * 0.9;
+    if (Math.random() < 0.00012) crackle = (Math.random() * 2 - 1) * 0.5;
     crackle *= 0.93;
     data[i] = (Math.random() * 2 - 1) * 0.6 + crackle;
   }
@@ -58,33 +58,33 @@ export function radioVoice(audio) {
     }
     ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, resume, { passive: true }));
 
-    // Voz: corta graves e agudos (banda de rádio ~300-3000 Hz), realça o
-    // médio, satura um pouco e comprime.
+    // Voz: corta graves e agudos (banda de rádio ~250-4300 Hz), realça
+    // um pouco a presença, satura de leve e comprime sem esmagar.
     const highpass = ctx.createBiquadFilter();
     highpass.type = 'highpass';
-    highpass.frequency.value = 380;
-    highpass.Q.value = 0.9;
+    highpass.frequency.value = 240;
+    highpass.Q.value = 0.7;
     const lowpass = ctx.createBiquadFilter();
     lowpass.type = 'lowpass';
-    lowpass.frequency.value = 2900;
-    lowpass.Q.value = 1.1;
+    lowpass.frequency.value = 4300;
+    lowpass.Q.value = 0.7;
     const presence = ctx.createBiquadFilter();
     presence.type = 'peaking';
-    presence.frequency.value = 1600;
-    presence.Q.value = 1.2;
-    presence.gain.value = 7;
+    presence.frequency.value = 2000;
+    presence.Q.value = 0.9;
+    presence.gain.value = 3.5;
     const drive = ctx.createGain();
-    drive.gain.value = 2.2;
+    drive.gain.value = 1.15;
     const shaper = ctx.createWaveShaper();
-    shaper.curve = distortionCurve(18);
+    shaper.curve = distortionCurve(3);
     shaper.oversample = '2x';
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -26;
-    comp.ratio.value = 8;
+    comp.threshold.value = -20;
+    comp.ratio.value = 3.5;
     comp.attack.value = 0.003;
     comp.release.value = 0.18;
     const voiceOut = ctx.createGain();
-    voiceOut.gain.value = 0.85;
+    voiceOut.gain.value = 1.1;
 
     input = highpass;
     highpass.connect(lowpass).connect(presence).connect(drive).connect(shaper).connect(comp).connect(voiceOut).connect(ctx.destination);
@@ -125,7 +125,7 @@ export function radioVoice(audio) {
     const gain = ctx.createGain();
     const length = open ? 0.09 : 0.16;
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.32, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.14, t + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
     burst.connect(band).connect(gain).connect(ctx.destination);
     burst.start(t);
@@ -137,7 +137,7 @@ export function radioVoice(audio) {
     click.frequency.exponentialRampToValueAtTime(open ? 380 : 180, t + 0.03);
     const clickGain = ctx.createGain();
     clickGain.gain.setValueAtTime(0.0001, t);
-    clickGain.gain.exponentialRampToValueAtTime(0.12, t + 0.002);
+    clickGain.gain.exponentialRampToValueAtTime(0.05, t + 0.002);
     clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     click.connect(clickGain).connect(ctx.destination);
     click.start(t);
