@@ -1435,6 +1435,68 @@
       #start-screen #coop-panel a { color: var(--vhs-white); }
       #start-screen #coop-panel .coop-row { align-items: baseline; gap: 16px; }
       #start-screen #coop-code { width: 4.2em; padding: 0 4px; letter-spacing: 0.2em; border: none !important; border-bottom: 2px solid var(--vhs-white) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; }
+      /* ===== Meio-termo: botões de fita =====
+         Cada opção é um botão com moldura fina e fundo escuro; no hover ele
+         acende (fundo branco, texto escuro). Descrições sempre visíveis. */
+      #start-screen .mode-options { gap: 10px; }
+      #start-screen .mode-card,
+      #start-screen #start-game,
+      #start-screen #continue-game,
+      #start-screen .explore-options button,
+      #start-screen #map-select button,
+      #start-screen #coop-host,
+      #start-screen #coop-connect,
+      #start-screen #coop-enter,
+      #start-screen #coop-study {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 16px !important;
+        border: 2px solid rgba(244, 244, 240, 0.55) !important;
+        background: rgba(0, 0, 0, 0.55) !important;
+        transition: background 0.12s steps(2), color 0.12s steps(2), border-color 0.12s steps(2);
+      }
+      #start-screen #coop-connect { width: auto; }
+      #start-screen #map-select .map-options { gap: 8px; }
+      #start-screen #start-game { margin-top: 4px; border-color: var(--vhs-white) !important; }
+      #start-screen #continue-game { margin-top: 8px; }
+      #start-screen .mode-title,
+      #start-screen #start-game,
+      #start-screen #continue-game { font-size: clamp(1.6rem, 3.2vw, 2.1rem) !important; }
+      #start-screen .mode-desc { display: block; margin: 2px 0 0; color: #c9c9bd; }
+      #start-screen .mode-card:hover,
+      #start-screen .mode-card:focus-visible,
+      #start-screen #start-game:hover,
+      #start-screen #start-game:focus-visible,
+      #start-screen #continue-game:hover,
+      #start-screen #continue-game:focus-visible,
+      #start-screen .explore-options button:hover:not(:disabled),
+      #start-screen .explore-options button:focus-visible:not(:disabled),
+      #start-screen #map-select button:hover,
+      #start-screen #map-select button:focus-visible,
+      #start-screen #coop-host:hover:not(:disabled),
+      #start-screen #coop-host:focus-visible,
+      #start-screen #coop-connect:hover,
+      #start-screen #coop-connect:focus-visible,
+      #start-screen #coop-enter:hover,
+      #start-screen #coop-study:hover {
+        border-color: var(--vhs-white) !important;
+        background: var(--vhs-white) !important;
+        color: #0a0a08 !important;
+        text-shadow: none !important;
+      }
+      #start-screen .mode-card:hover .mode-desc,
+      #start-screen .mode-card:focus-visible .mode-desc,
+      #start-screen button:hover small { color: #3a3a32 !important; }
+      #start-screen .explore-card[aria-disabled="true"] { border-style: dashed !important; }
+      #start-screen .explore-card[aria-disabled="true"]:hover { background: rgba(0, 0, 0, 0.55) !important; color: var(--vhs-white) !important; border-color: rgba(244, 244, 240, 0.55) !important; }
+      #start-screen .explore-card[aria-disabled="true"]:hover .mode-desc { color: #c9c9bd !important; }
+      #start-screen .explore-card[aria-disabled="true"]:hover .mode-title::after { content: ""; }
+      /* Mapa escolhido: moldura cheia e marcador. */
+      #start-screen #map-select button[aria-pressed="true"] { border-color: var(--vhs-white) !important; }
+      #start-screen #map-select button[aria-pressed="false"] { color: var(--vhs-dim); }
+      #start-screen .menu-back { padding: 6px 0 !important; }
+      #start-screen .menu-back::before { content: "< "; }
+      #start-screen .menu-back:hover::after { content: ""; }
       @keyframes vhs-jitter {
         0%, 92%, 100% { transform: none; }
         93% { transform: translateX(2px); }
