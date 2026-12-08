@@ -682,7 +682,7 @@ function toggleVisor() {
   renderTelemetry();
   setHint(survival.visor
     ? 'VISOR LIGADO — As paredes roxas oscilam. Passe quando estiverem abertas.'
-    : 'VISOR DESLIGADO — Mãos nas laterais da cabeça (ou Z) para ligar de novo.');
+    : 'VISOR DESLIGADO — Pinça na testa (ou Z) para ligar de novo.');
   coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
 

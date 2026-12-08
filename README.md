@@ -194,7 +194,7 @@ Controles no desktop: `WASD` movimenta, `H` abre o painel do pulso, `Q` pega o
 QPS, `E` pega e bebe a Almond Water (e abre o caderno do lobby), `Z` alterna o
 Visor Zeta, `X` executa um salto de fase e `P` pausa o stream. No headset, os controladores usam
 laser para apontar ao console e o gatilho mede o estado. Com as mãos, o Visor Zeta
-liga e desliga com as duas mãos nas laterais da cabeça, como quem baixa um óculos.
+liga e desliga com uma pinça (polegar e indicador) em qualquer ponto da testa, de uma têmpora à outra.
 Com o visor ligado no VR, o mapa do QPS e o circuito quântico aparecem na parte
 de baixo do campo de visão. No desktop, `H` e `M` mostram o Q-LINK e o mapa como
 painéis fixos na tela, ao lado do painel do circuito.
