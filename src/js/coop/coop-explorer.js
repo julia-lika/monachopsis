@@ -7,7 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=20261207-waldosia1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-party1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -137,11 +137,13 @@ function tidyLobby() {
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
 
-// Vertical slice: só os comandos (desktop e VR) e a TV das criaturas. Sem
-// mesas, itens de treino, paredes de treino nem telão de slides.
+// Vertical slice: a placa de comandos (PC e VR juntos), os arquivos dos
+// partygoers e do repelente como placas fixas e a placa das TVs. Sem mesas,
+// itens e paredes de treino, telão de slides nem o computador (sem pop-ups).
 const SLICE_PANEL_FOR = [
-  [/^FASE 0/, 'explorerDesktop'],
-  [/^ESTAÇÃO 2/, 'explorerVr'],
+  [/^FASE 0/, 'explorer'],
+  [/^ESTAÇÃO 1/, 'repellent'],
+  [/^ESTAÇÃO 2/, 'partygoers'],
   [/^ENTIDADE/, 'tv'],
 ];
 function tidySliceLobby() {
@@ -161,10 +163,13 @@ function tidySliceLobby() {
       title: sign.title,
       subtitle: sign.subtitle,
       body: sign.body.replace(/\n/g, '\\n'),
-      // A das criaturas cobre as duas TVs.
-      ...(key === 'tv' ? { width: 2.6, height: 0.6 } : { height: 1.1 }),
+      image: sign.image || '',
+      width: sign.width ?? 1.35,
+      height: sign.height ?? 0.9,
+      ...(sign.fontSize ? { fontSize: sign.fontSize } : {}),
     });
   });
+  document.querySelectorAll('[lobby-computer]').forEach((el) => { el.object3D.visible = false; });
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
   addSliceTvs();

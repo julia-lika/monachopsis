@@ -261,7 +261,8 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Aviso na tela: qual arquivo está aberto e como ir para o próximo.
   announceFile(files) {
-    if (files.length < 2) return;
+    // Vertical slice: sem o aviso flutuante (o painel do arquivo já basta).
+    if (files.length < 2 || this.story().startsWith('slice')) return;
     const index = this.fileIndex || 0;
     const name = files[index].title;
     const next = index < files.length - 1 ? 'Clique de novo para o próximo.' : 'Clique de novo para fechar.';
@@ -394,6 +395,8 @@ AFRAME.registerComponent('lobby-computer', {
   },
 
   toggle(silent = false) {
+    // Escondido (lobby do explorador no vertical slice): não abre.
+    if (!silent && !this.el.object3D.visible) return;
     const now = performance.now();
     if (now - this.lastToggle < 800) return;
     this.lastToggle = now;

@@ -134,10 +134,10 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
 
 - **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
   tutorial). O explorador já vem com o relógio e o visor. Sem mesas, itens e
-  paredes de treino nem telão de slides: só as placas de comandos (explorador:
-  desktop e VR; operador: uma placa com os dois) e a TV, que no lobby do
-  explorador alterna entre o umibozu e a Bactéria. Os arquivos do computador
-  (`src/js/content/slice-content.js`) explicam o nado, os partygoers e o final.
+  paredes de treino nem telão de slides: uma placa de comandos por papel (cada
+  ação com o comando do PC e o do VR lado a lado) e, no lobby do explorador,
+  duas TVs (o umibozu e a Bactéria) e os arquivos dos partygoers e do repelente
+  como placas fixas, sem o computador. Textos em `src/js/content/slice-content.js`.
 - **Fase 1, a regra, nas Poolrooms**: alagado com nado e umibozu (o operador vê
   o mapa em verde-água e o umibozu quando ele chega perto). Um corte que sempre
   colapsa em parede e, logo depois, um corte com aviso longo, e o telão manda o

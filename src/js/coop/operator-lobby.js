@@ -10,7 +10,7 @@ import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=20261208-musica1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-party1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -373,7 +373,9 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
       if (host?.slice && !this.data.guest) {
         const sign = SLICE_SIGNS.operator;
-        el.setAttribute('terminal-panel', { title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), height: 1.25 });
+        el.setAttribute('terminal-panel', {
+          title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), width: sign.width, height: sign.height, fontSize: sign.fontSize,
+        });
         return;
       }
       el.setAttribute('terminal-panel', {
