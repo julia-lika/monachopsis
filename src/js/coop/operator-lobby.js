@@ -366,7 +366,6 @@ AFRAME.registerComponent('operator-lobby', {
       el.setAttribute('terminal-panel', {
         title: 'QPS // TUTORIAL',
         subtitle: 'O CHIP QUÂNTICO',
-        heading: 'QPS',
         body: 'Pegue o chip.\\nEncoste no computador.\\nO mapa vai pro telão.',
       });
     });
@@ -580,127 +579,92 @@ AFRAME.registerComponent('operator-lobby', {
     // Sem o explorador no jogo, o código da sala ocupa a tela (sem texto atrás).
     const showCode = !playing && !host.limbo;
     const step = window.quantumPlayer?.gear?.qps
-      ? 'AGORA ENCOSTE O QPS NO COMPUTADOR'
-      : 'PEGUE O QPS NA MESA DA ESQUERDA';
+      ? 'Encoste o QPS no computador.'
+      : 'Pegue o QPS na mesa.';
     if (!linked) {
-      drawStatic(ctx, 20, 20, mapSize, mapSize, showCode ? null : 'SEM SINAL DO QPS', step);
+      drawStatic(ctx, 20, 20, mapSize, mapSize, showCode ? null : 'Sem sinal', step);
     } else if (host.limbo) {
       // Limbo do anjo: o operador não vê nada, só estática e o tempo.
-      drawStatic(ctx, 20, 20, mapSize, mapSize, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
+      drawStatic(ctx, 20, 20, mapSize, mapSize, `Limbo ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
     } else if (window.coopCorridorThreat) drawInterference(ctx, 20, 20, mapSize, mapSize);
 
     if (showCode) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
       ctx.fillRect(20, 20, mapSize, mapSize);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#d8bc75';
-      ctx.font = 'bold 34px "Courier New", monospace';
-      ctx.fillText('CÓDIGO DA SALA', 400, 290);
-      ctx.fillStyle = '#ffe69b';
-      ctx.font = 'bold 150px "Courier New", monospace';
-      ctx.fillText(host.code, 400, 440);
-      ctx.font = '28px "Courier New", monospace';
-      ctx.fillStyle = '#d8bc75';
-      const waiting = host.connected()
-        ? 'EXPLORADOR CONECTADO — ESPERANDO ELE ENTRAR NO JOGO'
-        : 'O EXPLORADOR DIGITA ESTE CÓDIGO NA TELA INICIAL';
-      const lines = wrap(ctx, waiting, 680);
-      lines.forEach((line, index) => ctx.fillText(line, 400, 520 + index * 38));
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `44px ${MENU_FONT}`;
+      vhs(ctx, 'Código da sala', 400, 270, 2);
+      ctx.font = `190px ${MENU_FONT}`;
+      vhs(ctx, host.code, 400, 430, 4);
+      ctx.font = `38px ${MENU_FONT}`;
+      const waiting = host.connected() ? 'Ele entrou. Esperando...' : 'Ele digita no menu.';
+      vhs(ctx, waiting, 400, 520, 2);
       if (!linked) {
-        ctx.fillStyle = '#ff8a70';
-        ctx.font = 'bold 24px "Courier New", monospace';
-        wrap(ctx, step, 680).forEach((line, index) => ctx.fillText(line, 400, 560 + lines.length * 38 + index * 32));
+        ctx.font = `34px ${MENU_FONT}`;
+        wrap(ctx, step, 680).forEach((part, index) => vhs(ctx, part, 400, 580 + index * 38, 2, '#ff8a70'));
       }
     }
 
-    // Painel lateral: poucas linhas, letra grande.
+    // Painel lateral no estilo do menu: VT323 com aberração cromática, só o essencial.
     const x = 806;
     const w = CANVAS_W - x - 20;
-    let y = 56;
+    let y = 40;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffe69b';
-    ctx.font = 'bold 28px "Courier New", monospace';
-    ctx.fillText(`SALA ${host.code}`, x, y);
-    y += 40;
-    ctx.font = '22px "Courier New", monospace';
-    ctx.fillStyle = host.muted ? '#ff4d5e' : '#d8bc75';
-    ctx.fillText(`Seu mic: ${host.muted ? 'mudo' : 'aberto'} (V)`, x, y);
-    y += 30;
-    ctx.fillStyle = host.explorerMuted ? '#ff4d5e' : '#39ff88';
-    ctx.fillText(`Mic dele: ${host.explorerMuted ? 'mudo' : 'aberto'}`, x, y);
-    y += 50;
-
-    ctx.fillStyle = '#ffe69b';
-    ctx.font = 'bold 28px "Courier New", monospace';
+    ctx.textBaseline = 'top';
+    const line = (text, size, color = '#f4f4f0', gap = 1.1, offset = 2) => {
+      ctx.font = `${size}px ${MENU_FONT}`;
+      wrap(ctx, text, w).forEach((part) => { vhs(ctx, part, x, y, offset, color); y += size * gap; });
+    };
     const door = state.doorCandidates[state.door];
-    ctx.fillText(phaseName(state.floor), x, y);
-    y += 38;
-    ctx.font = '24px "Courier New", monospace';
-    ctx.fillStyle = '#d8bc75';
-    ctx.fillText(`Ele está em ${playing ? regionOf(state, state.explorer) : '--'}`, x, y);
-    y += 32;
-    ctx.fillStyle = '#5ff2ff';
-    ctx.fillText(`Saída em ${door ? regionOf(state, door) : '--'}`, x, y);
-    y += 32;
-    // Itens deste andar (mandados pelo explorador), com a região de cada um.
+    line(menuPhase(state.floor), 52, '#f4f4f0', 1.15, 3);
+    y += 8;
     if (state.kind === 'phase') {
+      line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
+      line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, '#7ff6ff');
       const items = host.items || [];
       const water = items.filter((item) => item.type === 'almond-water');
       const spray = items.find((item) => item.type === 'repellent');
-      ctx.fillStyle = '#3fe8ff';
-      ctx.fillText(water.length ? `Água em ${water.map((item) => regionOf(state, item)).join(', ')}` : 'Água: nenhuma neste andar', x, y);
-      y += 32;
-      ctx.fillStyle = '#ff9628';
-      const phases = state.phases ?? COOP.phases;
-      ctx.fillText(spray ? `Repelente em ${regionOf(state, spray)}` : (host.repellent ? 'Repelente: já está com ele' : `Repelente: só na fase ${phases}`), x, y);
+      if (water.length) line(`Água: ${water.map((item) => regionOf(state, item)).join(', ')}`, 38, '#9fefff');
+      if (spray) line(`Repelente: ${regionOf(state, spray)}`, 38, '#ffb066');
     }
-    y += 46;
+    y += 22;
 
-    // Avisos: o que o explorador não vê.
-    const alerts = [];
-    state.pending.forEach((item) => {
-      const left = Math.max(0, Math.ceil((item.at - now) / 1000));
-      alerts.push(item.kind === 'cage'
-        ? { color: '#c45cff', text: `A IA vai prender ele em ${left} s` }
-        : { color: '#ff4d5e', text: `Parede em ${item.label} fecha em ${left} s` });
-    });
+    // Um aviso por vez: o mais urgente.
+    let alert = null;
     if (state.cage) {
       const left = Math.max(0, Math.ceil((state.cage.since + COOP.cageLifeMs - now) / 1000));
-      alerts.push({ color: '#ff4d5e', text: `Ele está preso! Varredura ou ${left} s` });
+      alert = { color: '#ff5a66', text: `Ele está preso. ${left} s` };
+    } else if (state.pending.length) {
+      const item = state.pending[0];
+      const left = Math.max(0, Math.ceil((item.at - now) / 1000));
+      alert = item.kind === 'cage'
+        ? { color: '#d48cff', text: `Jaula em ${left} s` }
+        : { color: '#ff5a66', text: `Parede fecha em ${left} s` };
+    } else if (state.kind === 'lobby') {
+      alert = { color: '#f4f4f0', text: 'Ele está se preparando.' };
+    } else if (state.kind === 'arrival') {
+      alert = { color: '#7dffa8', text: 'Ele chegou!' };
     }
-    if (state.kind === 'lobby') alerts.push({ color: '#d8bc75', text: 'Ele está no lobby, se preparando' });
-    if (state.kind === 'arrival') alerts.push({ color: '#39ff88', text: 'Ele chegou à sua sala!' });
-    if ((host.items || []).some((item) => item.type === 'repellent')) {
-      alerts.push({ color: '#ff9628', text: 'Repelente no mapa (laranja): guie ele até lá' });
+    if (alert) {
+      const blink = state.cage || state.pending.length ? Math.floor(now / 350) % 2 === 0 : true;
+      if (blink) line(alert.text, 40, alert.color, 1.1, 3);
+      else y += 44;
+      y += 18;
     }
-    ctx.font = 'bold 25px "Courier New", monospace';
-    alerts.slice(0, 2).forEach((alert) => {
-      const blink = Math.floor(now / 350) % 2 === 0;
-      ctx.fillStyle = blink ? alert.color : '#5a2a30';
-      wrap(ctx, alert.text, w).forEach((line) => { ctx.fillText(line, x, y); y += 32; });
-      y += 6;
-    });
-    y += 16;
 
-    // Varredura: o botão fica no fundo do salão.
+    // Varredura e microfone.
     const cooldown = host.scanCooldown();
-    ctx.fillStyle = cooldown > 0 ? '#ff4d5e' : (playing ? '#39ff88' : '#6f613f');
-    ctx.font = 'bold 26px "Courier New", monospace';
-    ctx.fillText(cooldown > 0 ? `VARREDURA EM ${Math.ceil(cooldown / 1000)} s` : 'VARREDURA PRONTA', x, y);
-    y += 16;
+    line(cooldown > 0 ? `Varredura em ${Math.ceil(cooldown / 1000)} s` : 'Varredura pronta', 38, cooldown > 0 ? '#ff5a66' : (playing ? '#7dffa8' : '#f4f4f0'));
     ctx.fillStyle = '#2a261a';
-    ctx.fillRect(x, y, w, 12);
+    ctx.fillRect(x, y, w, 10);
     ctx.fillStyle = cooldown > 0 ? '#ff4d5e' : '#39ff88';
-    ctx.fillRect(x, y, w * (1 - cooldown / COOP.scanCooldownMs), 12);
-    y += 40;
-    ctx.fillStyle = '#d8bc75';
-    ctx.font = '21px "Courier New", monospace';
-    wrap(ctx, 'Botão no fundo do salão: trava a IA e solta a jaula.', w)
-      .forEach((line) => { ctx.fillText(line, x, y); y += 27; });
-    y += 18;
+    ctx.fillRect(x, y, w * (1 - cooldown / COOP.scanCooldownMs), 10);
+    y += 34;
+    line(`Mic ${host.muted ? 'mudo' : 'aberto'} (V)`, 34, host.muted ? '#ff5a66' : '#f4f4f0');
 
     // Legenda do mapa, no pé do painel.
-    drawLegend(ctx, x, CANVAS_H - 178, w);
+    drawLegend(ctx, x, CANVAS_H - 150, w);
     this.texture.needsUpdate = true;
   },
 });
@@ -829,7 +793,7 @@ function drawExplorerQps(canvas) {
   const state = host?.world?.state;
   ctx.fillText(state ? phaseName(state.floor).toUpperCase() : 'SEM SALA', pad, pad + 36);
   const size = width - pad * 2;
-  if (host?.limbo) drawStatic(ctx, pad, pad + 72, size, size, `SEM SINAL — LIMBO ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
+  if (host?.limbo) drawStatic(ctx, pad, pad + 72, size, size, `Limbo ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
   else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
   if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
   ctx.textBaseline = 'alphabetic';
@@ -874,31 +838,38 @@ function drawInterference(ctx, x, y, w, h) {
 
 // Tela sem sinal (QPS ainda não conectado).
 function limboDetail(limbo) {
-  if (limbo.state === 'fail') return limbo.timeout ? 'O TEMPO ACABOU' : 'O ANJO ENCOSTOU NA PAREDE';
-  if (limbo.state === 'win') return 'O EXPLORADOR ESTÁ VOLTANDO';
-  return 'O EXPLORADOR ESTÁ NO LIMBO. A FLOR ESTÁ NO CORREDOR';
+  if (limbo.state === 'fail') return limbo.timeout ? 'O tempo acabou.' : 'O anjo encostou na parede.';
+  if (limbo.state === 'win') return 'Ele está voltando.';
+  return 'Ele está no limbo. A flor está no corredor.';
 }
 
 // O que cada marca do mapa quer dizer (mesmas cores de operator-map.js).
+const MENU_FONT = 'VT323, "Courier New", monospace';
+// Letreiro do menu (canvas-text.js publica drawVhsText); sem ele, texto simples.
+function vhs(ctx, text, x, y, offset = 2, color = '#f4f4f0') {
+  if (window.drawVhsText) window.drawVhsText(ctx, text, x, y, offset, color);
+  else { ctx.fillStyle = color; ctx.fillText(text, x, y); }
+}
+function menuPhase(floor) {
+  if (floor <= 0) return 'Lobby dele';
+  if (floor > COOP.phases) return 'Sua sala';
+  return `Fase ${floor} de ${COOP.phases}`;
+}
+
 const LEGEND = [
-  ['arrow', '#39ff88', 'Explorador'],
+  ['arrow', '#39ff88', 'Ele'],
   ['ring', '#44ffcc', 'Saída'],
-  ['dot', '#3fe8ff', 'Água de amêndoa'],
+  ['dot', '#3fe8ff', 'Água'],
   ['dot', '#ff9628', 'Repelente'],
   ['dot', '#ff3c50', 'Entidade'],
-  ['dash', '#c45cff', 'Parede vai fechar'],
-  ['square', '#7a1e26', 'Parede fechada'],
-  ['cage', '#ff4d5e', 'Jaula'],
+  ['dash', '#c45cff', 'Vai fechar'],
 ];
 
 function drawLegend(ctx, x, y, w) {
   ctx.save();
-  ctx.fillStyle = '#ffe69b';
-  ctx.font = 'bold 22px "Courier New", monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('LEGENDA DO MAPA', x, y);
-  ctx.font = '18px "Courier New", monospace';
+  ctx.font = `30px ${MENU_FONT}`;
   const colW = w / 2;
   LEGEND.forEach(([shape, color, label], index) => {
     const cx = x + (index % 2) * colW + 11;
@@ -929,14 +900,13 @@ function drawLegend(ctx, x, y, w) {
     } else {
       ctx.strokeRect(cx - 9, cy - 9, 18, 18);
     }
-    ctx.fillStyle = '#d8bc75';
-    ctx.fillText(label, cx + 20, cy + 1);
+    vhs(ctx, label, cx + 20, cy + 1, 1);
   });
   ctx.restore();
 }
 
 // label null: só o chiado, sem a faixa de texto.
-function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORTA DO CORREDOR') {
+function drawStatic(ctx, x, y, w, h, label = 'Sem sinal', detail = 'Feche a porta do corredor.') {
   ctx.save();
   ctx.fillStyle = '#0b0b0a';
   ctx.fillRect(x, y, w, h);
@@ -954,14 +924,12 @@ function drawStatic(ctx, x, y, w, h, label = 'SEM SINAL', detail = 'FECHE A PORT
   }
   ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
   ctx.fillRect(x, y + h / 2 - 50, w, 100);
-  ctx.fillStyle = '#ff5a4e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(w / 14)}px "Courier New", monospace`;
-  ctx.fillText(label, x + w / 2, y + h / 2 - 12);
-  ctx.font = `${Math.round(w / 32)}px "Courier New", monospace`;
-  ctx.fillStyle = '#d8bc75';
-  wrap(ctx, detail, w - 60).slice(0, 2).forEach((line, index) => ctx.fillText(line, x + w / 2, y + h / 2 + 28 + index * Math.round(w / 26)));
+  ctx.font = `${Math.round(w / 11)}px ${MENU_FONT}`;
+  vhs(ctx, label, x + w / 2, y + h / 2 - 14, 4, '#ff6a5e');
+  ctx.font = `${Math.round(w / 24)}px ${MENU_FONT}`;
+  wrap(ctx, detail, w - 60).slice(0, 2).forEach((line, index) => vhs(ctx, line, x + w / 2, y + h / 2 + 30 + index * Math.round(w / 24), 2));
   ctx.restore();
 }
 

@@ -52,7 +52,7 @@ AFRAME.registerComponent('training-wall', {
 
     // Letreiro grande no meio do campo.
     const label = document.createElement('a-entity');
-    label.setAttribute('canvas-text', { value: this.data.title, color: '#ffffff', width: 1.5, align: 'center', overlay: false, style: 'vhs' });
+    label.setAttribute('canvas-text', { value: this.data.title, color: '#ffffff', width: 1.5, align: 'center', overlay: false });
     label.setAttribute('position', `0 ${height * 0.62} 0.03`);
     label.setAttribute('scale', '2.2 2.2 1');
     this.el.appendChild(label);

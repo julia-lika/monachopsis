@@ -34,42 +34,42 @@ export const LOBBY_SIGNS = [
     // Painel solto sobre o balcão, logo à frente de onde o jogador nasce
     // (célula 1,1, olhando para +X): é a primeira coisa que ele vê.
     cellX: 3.15, cellZ: 1.35, y: 1.78, rotation: -90,
-    title: 'FASE 0 // LOBBY', subtitle: 'TREINAMENTO', heading: 'Lobby',
+    title: 'FASE 0 // LOBBY', subtitle: 'TREINAMENTO',
     body: 'Leia o computador.\nPegue os 3 itens.\n\nWASD  andar\nShift  correr',
   },
   {
     wall: 'left', cellZ: 4.2, y: 1.85,
-    title: 'ESTAÇÃO 1: Q-LINK', subtitle: 'O RELÓGIO', heading: 'Relógio',
+    title: 'ESTAÇÃO 1: Q-LINK', subtitle: 'O RELÓGIO',
     body: 'Sanidade e energia.\n\nE  pegar\nH  ver no pulso',
   },
   {
     wall: 'right', cellZ: 4.2,
-    title: 'ÁGUA DE AMÊNDOA', subtitle: 'SUPRIMENTO', heading: 'Água de amêndoa',
+    title: 'ÁGUA DE AMÊNDOA', subtitle: 'SUPRIMENTO',
     body: 'Sanidade e energia de volta.\n\nE  pegar\nE  beber',
   },
   {
     wall: 'left', cellZ: 6.7, y: 1.85,
-    title: 'ESTAÇÃO 2: VISOR ZETA', subtitle: 'OS ÓCULOS', heading: 'Visor',
+    title: 'ESTAÇÃO 2: VISOR ZETA', subtitle: 'OS ÓCULOS',
     body: 'Mostra as paredes roxas.\n\nE  pegar\nZ  ligar',
   },
   {
     wall: 'right', cellZ: 6.5, y: 2.32, height: 0.62,
-    title: 'PAREDE DE TREINO', subtitle: 'TUNELAMENTO + SUPERPOSIÇÃO', heading: 'Paredes',
+    title: 'PAREDE DE TREINO', subtitle: 'TUNELAMENTO + SUPERPOSIÇÃO',
     body: 'Ciano: X atravessa.\nRoxa: visor ligado, encoste.',
   },
   {
     wall: 'right', cellZ: 8.6,
-    title: 'ENTIDADE', subtitle: 'PERIGO', heading: 'Ela',
+    title: 'ENTIDADE', subtitle: 'PERIGO',
     body: 'Não olhe.\nCubra os olhos.',
   },
   {
     wall: 'left', cellZ: 9.2, y: 1.85, height: 0.95,
-    title: 'ESTAÇÃO 3: QPS', subtitle: 'O CHIP QUÂNTICO', heading: 'QPS',
+    title: 'ESTAÇÃO 3: QPS', subtitle: 'O CHIP QUÂNTICO',
     body: 'Mostra o mapa.\n\nE  pegar\nM  ver no pulso',
   },
   {
     wall: 'far', cellX: 6.4, height: 0.6,
-    title: 'SAÍDA', subtitle: 'ANDAR 01', heading: 'Saída',
+    title: 'SAÍDA', subtitle: 'ANDAR 01',
     body: 'Tudo pego?\nA porta abre.',
   },
 ];
@@ -78,12 +78,12 @@ export const LOBBY_SIGNS = [
 export const LOBBY_TRAINING_WALLS = [
   {
     cellZ: 6.5, cells: 2, color: '#44ffcc',
-    title: 'Atravesse', floorText: 'SALTO DE FASE — APERTE X',
+    title: 'ATRAVESSE AQUI', floorText: 'SALTO DE FASE — APERTE X',
     hint: 'X atravessa.',
   },
   {
     cellZ: 10, cells: 1, color: '#b46bff',
-    title: 'Visor', floorText: 'LIGUE O VISOR (Z) E ENCOSTE',
+    title: 'VISOR ZETA', floorText: 'LIGUE O VISOR (Z) E ENCOSTE',
     hint: 'Ligue o visor. Encoste quando ficar transparente.',
   },
 ];

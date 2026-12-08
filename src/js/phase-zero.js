@@ -250,7 +250,7 @@ const lobbyHint = () => {
 function setHint(message) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
   elements['desktop-hint'].setAttribute('canvas-text', {
-    value: message, align: 'center', color: '#f4f4f0', width: 1.2, style: 'subtitle',
+    value: message, align: 'center', color: '#39ff88', width: 1.2, style: 'subtitle',
   });
   // Mesmo texto repetido não dispara componentchanged: reinicia os 10 s aqui (todo aviso some sozinho).
   elements['desktop-hint'].components['auto-hide']?.restart();

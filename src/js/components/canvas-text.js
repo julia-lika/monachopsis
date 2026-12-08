@@ -64,7 +64,7 @@ AFRAME.registerComponent('canvas-text', {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.material);
     this.mesh.renderOrder = this.data.overlay === false ? 0 : 999;
     this.el.setObject3D('canvas-text', this.mesh);
-    if (this.data.style === 'subtitle' || this.data.style === 'vhs') whenVhsFontReady(() => this.update());
+    if (this.data.style === 'vhs') whenVhsFontReady(() => this.update());
   },
 
   update() {
@@ -142,8 +142,8 @@ AFRAME.registerComponent('canvas-text', {
     }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     const pad = 34;
-    const titleFont = `${Math.round(SUBTITLE_TITLE_PX * 1.3)}px ${VHS_FONT}`;
-    const bodyFont = `${Math.round(SUBTITLE_BODY_PX * 1.25)}px ${VHS_FONT}`;
+    const titleFont = `800 ${SUBTITLE_TITLE_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+    const bodyFont = `600 ${SUBTITLE_BODY_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
     ctx.font = bodyFont;
     const lines = body ? this.wrap(ctx, body, canvasWidth - pad * 2) : [];
     const titleH = title ? SUBTITLE_TITLE_PX + 14 : 0;
@@ -165,18 +165,27 @@ AFRAME.registerComponent('canvas-text', {
     ctx.arcTo(0, canvasHeight, 0, 0, r);
     ctx.arcTo(0, 0, canvasWidth, 0, r);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillStyle = 'rgba(6, 10, 8, 0.82)';
     ctx.fill();
+    ctx.strokeStyle = 'rgba(57, 255, 136, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     let y = pad * 0.7;
     if (title) {
       ctx.font = titleFont;
-      drawVhsText(ctx, title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2, 2, color);
+      ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(57, 255, 136, 0.4)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2);
       y += titleH;
     }
     ctx.font = bodyFont;
-    lines.forEach((line, index) => drawVhsText(ctx, line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5), 3));
+    ctx.fillStyle = '#f3efe2';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 4;
+    lines.forEach((line, index) => ctx.fillText(line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5)));
     this.texture.needsUpdate = true;
     this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
   },

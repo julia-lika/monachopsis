@@ -7,7 +7,7 @@ import {
   LOBBY_SLIDES,
   LOBBY_TRAINING_WALLS,
   LOBBY_TV,
-} from '../../content/lobby-content.js?v=20261208-vhs';
+} from '../../content/lobby-content.js?v=20261208-mapa';
 
 // Tamanho do salão (map-generator.js publica o layout em window.LOBBY_LAYOUT).
 const LOBBY_SIZE = () => window.LOBBY_LAYOUT || { maxX: 7, maxZ: 11 };
@@ -106,8 +106,6 @@ function addSigns(parent, frame) {
       'terminal-panel': {
         title: sign.title,
         subtitle: sign.subtitle,
-        heading: sign.heading || '',
-        look: 'vhs',
         body: sign.body.replace(/\n/g, '\\n'),
         width: 1.35,
         height: sign.height ?? 0.9,
