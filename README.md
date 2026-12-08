@@ -137,7 +137,7 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
   paredes de treino nem telão de slides: só as placas de comandos (explorador:
   desktop e VR; operador: uma placa com os dois) e a TV, que no lobby do
   explorador alterna entre o umibozu e a Bactéria. Os arquivos do computador
-  (`src/js/content/slice-content.js`) explicam o nado, as criaturas e o final.
+  (`src/js/content/slice-content.js`) explicam o nado, os partygoers e o final.
 - **Fase 1, a regra, nas Poolrooms**: alagado com nado e umibozu (o operador vê
   o mapa em verde-água e o umibozu quando ele chega perto). Um corte que sempre
   colapsa em parede e, logo depois, um corte com aviso longo, e o telão manda o

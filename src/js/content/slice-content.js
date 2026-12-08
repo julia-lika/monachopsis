@@ -1,7 +1,7 @@
 // Textos do VERTICAL SLICE do duo (coop-world.js SLICE): placas de comandos
 // nos lobbies (explorador e operador, VR e desktop) e os arquivos do
-// computador. A fase 1 é nas Poolrooms (nadar, umibozu) e a 2 nas Backrooms
-// (Bactéria, repelente). Textos curtos: o slice inteiro dura ~3 minutos.
+// computador. A fase 1 é nas Poolrooms (nadar) e a 2 nas Backrooms
+// (repelente). As outras criaturas ficam só nas TVs; o arquivo é dos partygoers. Textos curtos: o slice inteiro dura ~3 minutos.
 // Publicado em window.QB_SLICE_CONTENT para os componentes sem import
 // (lobby-computer.js).
 
@@ -39,14 +39,17 @@ export const SLICE_FILES = {
       ],
     },
     {
-      title: 'TV // AS CRIATURAS', subtitle: 'CONHEÇA ANTES',
+      title: 'ARQUIVO // PARTYGOERS', subtitle: 'ENTIDADE',
       body: [
-        'As duas TVs na parede mostram quem te espera.',
+        'Altos, amarelos, sorriso pintado.',
         '',
-        '• Fase 1, na água: o umibozu. Se ele encostar, sua sanidade vai embora. Nade pra longe.',
-        '• Fase 2: a Bactéria. Não encare: cubra os olhos.',
+        '• Cercam a sala do operador.',
+        '• Porta e luz seguram por pouco.',
+        '• Só o REPELENTE afasta de vez.',
+        '',
+        'Viu um sorriso no escuro? Não vá até ele.',
       ],
-      image: 'bacteria',
+      image: 'partygoer',
     },
     {
       title: 'FASE 2 // REPELENTE', subtitle: 'O FINAL',
@@ -73,15 +76,15 @@ export const SLICE_FILES = {
       ],
     },
     {
-      title: 'ARQUIVO // AS CRIATURAS', subtitle: 'O QUE ELE ENFRENTA',
+      title: 'ARQUIVO // PARTYGOERS', subtitle: 'ENTIDADE',
       body: [
-        'Fase 1, Poolrooms: o umibozu nada atrás dele. Mande ele pra longe da água.',
+        'Altos, amarelos, sorriso pintado.',
         '',
-        'Fase 2, Backrooms: a Bactéria. Avise para cobrir os olhos.',
-        '',
-        'Os dois aparecem no telão quando chegam perto.',
+        '• Rondam o corredor da sua sala.',
+        '• Batem na porta e gritam.',
+        '• Só o REPELENTE do explorador afasta de vez.',
       ],
-      image: 'bacteria',
+      image: 'partygoer',
     },
     {
       title: 'PORTA // PARTYGOERS', subtitle: 'SUA SALA',
