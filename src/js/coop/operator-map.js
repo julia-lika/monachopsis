@@ -10,14 +10,16 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
   ctx.fillStyle = '#020201';
   ctx.fillRect(0, 0, sizePx, sizePx);
 
+  // Poolrooms (vertical slice): azulejo claro e o chão alagado em verde-água.
+  const pool = state.kind === 'phase' && state.theme === 'poolrooms';
   for (let z = 0; z < size; z += 1) {
     for (let x = 0; x < size; x += 1) {
       const solid = state.maze[z][x] === '#';
       if (solid) {
-        ctx.fillStyle = '#8a7444';
+        ctx.fillStyle = pool ? '#9fb8b4' : '#8a7444';
         ctx.fillRect(x * cell, z * cell, cell, cell);
       } else {
-        ctx.fillStyle = '#14120a';
+        ctx.fillStyle = pool ? '#06302e' : '#14120a';
         ctx.fillRect(x * cell + 0.5, z * cell + 0.5, cell - 1, cell - 1);
       }
     }

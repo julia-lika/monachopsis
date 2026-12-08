@@ -515,6 +515,8 @@ function syncAtmosphere() {
 
 // Backrooms ou Poolrooms: só o modo solo fora do lobby usa o mapa escolhido.
 function currentTheme() {
+  // Vertical slice do duo: cada fase traz o mapa dela (Backrooms ou Poolrooms).
+  if (coop() && game.current.floor > 0 && coop().floor?.theme) return normalizeMapId(coop().floor.theme);
   if (exploring()) return themeForFloor({ map: FREE_ROAM_MAPS[freeRoam].theme, floor: game.current.floor, solo: true });
   return themeForFloor({ map: game.current.map, floor: game.current.floor, solo: soloCampaign() });
 }
@@ -1543,6 +1545,10 @@ function coopPhaseName(message) {
 
 function coopEnterHint(message) {
   if (message.kind === 'arrival') return DUO_FINALE_HINT;
+  if (message.slice && message.theme === 'poolrooms') {
+    const swim = elements['backrooms-scene'].is('vr-mode') ? 'Nade com braçadas' : 'Na água, aperte ESPAÇO sem parar';
+    return `POOLROOMS — ${swim}. Fuja do que está na água e ache o repelente.`;
+  }
   if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — Ache o repelente e leve até o operador.`;
   if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — Paredes roxas podem virar parede ou passagem. Ouça o operador.`;
   return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
@@ -1631,7 +1637,7 @@ function syncMusic() {
   const floor = game.current.floor;
   // Andares das Poolrooms: sem as músicas das Backrooms (o som da piscina
   // e o de nado tocam no lugar, ver syncPoolSound).
-  const pool = soloWorld() && floor > 0 && currentTheme() === 'poolrooms' && isActive();
+  const pool = (soloWorld() || slice()) && floor > 0 && currentTheme() === 'poolrooms' && isActive();
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
   // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
   const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
@@ -1667,7 +1673,7 @@ function fadeLoop(loop, target, full) {
   else if (loop.volume === 0 && !loop.paused) loop.pause();
 }
 function syncPoolSound() {
-  const pool = soloWorld() && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
+  const pool = (soloWorld() || slice()) && isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
   const swimming = pool && Boolean(window.quantumPlayer?.swimming);
   if (pool && !poolAmbience) poolAmbience = new SeamlessLoop('assets/audio/poolrooms-ambience.mp3', 0);
   if (swimming && !poolSwimSound) poolSwimSound = new SeamlessLoop('assets/audio/poolrooms-swimming.mp3', 0);

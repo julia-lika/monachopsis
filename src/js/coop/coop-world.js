@@ -174,6 +174,9 @@ export const SLICE = {
   // Saída cuja distância a pé desde a entrada (em células) fica mais perto
   // destes valores: curta o bastante para 3 min, longa para os cortes caberem.
   doorTarget: { 1: 24, 2: 28 },
+  // Um mapa de cada: a fase 1 nas Backrooms e a 2 (o pico) nas Poolrooms, com o
+  // nado e o umibozu (o explorador desenha o tema; a IA e o labirinto são os mesmos).
+  themes: { 1: 'backrooms', 2: 'poolrooms' },
   script: {
     1: [
       { kind: 'block', band: [4, 8], p: 1, warnMs: 5000, delayMs: 4000 },
@@ -202,6 +205,7 @@ export function createCoopWorld({
     // Slice: em que passo do roteiro a fase está e o que já aconteceu.
     script: [],
     scriptIndex: 0,
+    theme: 'backrooms',
     flags: {},
     floor: 0,
     kind: 'lobby',
@@ -297,6 +301,7 @@ export function createCoopWorld({
       const onPath = slicePathCells(world.maze, world.doorCandidates[world.door]);
       if (onPath) world.itemCells.push(onPath.repellent, onPath.water);
     }
+    world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
     world.script = slice && kind === 'phase' ? (SLICE.script[nextFloor] || []) : [];
     world.scriptIndex = 0;
     world.flags = {};
@@ -761,6 +766,7 @@ export function createCoopWorld({
         kind: world.kind,
         phases: phaseCount,
         slice,
+        theme: world.theme,
         bits: world.bitstring,
         maze: world.maze.map((row) => row.join('')),
         superposed: [],

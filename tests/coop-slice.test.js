@@ -98,3 +98,10 @@ test('slice: a lata e a garrafa ficam no caminho e a IA não corta em cima delas
     assert.ok(itemCells.some((item) => item.x === cell.x && item.z === cell.z));
   });
 });
+
+test('slice: fase 1 nas Backrooms e fase 2 nas Poolrooms', () => {
+  assert.equal(sliceWorld(1).snapshot().theme, 'backrooms');
+  assert.equal(sliceWorld(2).snapshot().theme, 'poolrooms');
+  assert.equal(sliceWorld(0).snapshot().theme, 'backrooms');
+  assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
+});

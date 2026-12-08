@@ -137,8 +137,10 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
 - **Fase 1, a regra**: um corte que sempre colapsa em parede (o labirinto
   fecha) e, logo depois, um corte com aviso longo, e o telão manda o operador
   correr até a VARREDURA.
-- **Fase 2, o pico**: a lata do repelente e uma Água de Amêndoa ficam no
-  caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o explorador
+- **Fase 2, o pico, nas Poolrooms**: a fase 1 é nas Backrooms e a 2 no
+  alagado das Poolrooms, com o nado e o umibozu (o operador vê o mapa em
+  verde-água e o umibozu quando ele chega perto do explorador). A lata do
+  repelente e uma Água de Amêndoa ficam no caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o explorador
   numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do operador:
   correr até a varredura ou fechar a porta, que gasta a energia do visor dele.
 - **Final**: o corredor com os partygoers, o repelente, a porta abre e os
