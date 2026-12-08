@@ -11,7 +11,8 @@ const TV_CORRIDOR = { near: -1.2, far: -11 };
 // Poolrooms: o umibozu na piscina de um salão das Poolrooms. Um ciclo: sobe da
 // água no fundo do salão, os olhos acendem, fica olhando e afunda de novo.
 const POOL_CYCLE_MS = 26000;
-const POOL_SCALE = { width: 2.8, height: 3.6 };
+// Proporções normais do modelo (escala uniforme).
+const POOL_SCALE = { width: 3.6, height: 3.6 };
 const POOL_VIDEO = 'assets/video/cam07-umibozu.mp4?v=alagado1';
 
 function tvTextureFrom(selector, repeatX, repeatY) {

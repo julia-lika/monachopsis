@@ -22,12 +22,13 @@ AFRAME.registerComponent('water-monster', {
     // Alcance (células, em linha reta) em que ele sente o jogador e vem atrás.
     // 40 = o andar inteiro (23 x 23): ele sempre segue pelos canais.
     senseCells: { type: 'number', default: 40 },
-    // O busto tem 2 unidades de altura: 2,8 = 5,6 m de busto. Vagando numa
-    // piscina, o alto da cabeça fica a ~4,3 m da água; perto do jogador, ~5 m.
-    scale: { type: 'number', default: 2.8 },
-    // Largura (x e z): ombros (±0,97 do modelo) = ±1,9 m, cabem nas piscinas
-    // abertas; a cabeça (±0,37) = ±0,74 m, cabe num corredor de 1,8 m.
-    width: { type: 'number', default: 2 },
+    // Escala uniforme (proporções do modelo). O busto tem 2 unidades de altura:
+    // 2,2 = 4,4 m de busto. Vagando numa piscina, o alto da cabeça fica a ~3,5 m
+    // da água; perto do jogador, ~4 m. Ombros (±0,97 do modelo) = ±2,1 m, cabem
+    // nas piscinas abertas; a cabeça (±0,37) = ±0,8 m, cabe num corredor de 1,8 m.
+    scale: { type: 'number', default: 2.2 },
+    // Largura (x e z); 0 = igual à altura (sem esticar).
+    width: { type: 'number', default: 0 },
   },
 
   init() {
@@ -47,7 +48,8 @@ AFRAME.registerComponent('water-monster', {
     this.headPosition = new THREE.Vector3();
     this.model = document.createElement('a-entity');
     this.model.setAttribute('gltf-model', '#water-monster-model');
-    this.model.setAttribute('scale', `${this.data.width} ${this.data.scale} ${this.data.width}`);
+    const width = this.data.width || this.data.scale;
+    this.model.setAttribute('scale', `${width} ${this.data.scale} ${width}`);
     this.model.addEventListener('model-loaded', () => {
       // Visual do umibozu: uma silhueta escura e gigante na névoa, sem detalhe
       // de pele, só com dois olhos brancos acesos. As normais suaves já vêm no
@@ -75,7 +77,7 @@ AFRAME.registerComponent('water-monster', {
       const sprite = new THREE.Sprite(this.eyeMaterial());
       sprite.position.set(x, y, z);
       // Compensa a escala não uniforme do modelo para o halo ficar redondo.
-      sprite.scale.set(0.13, 0.13 * (this.data.width / this.data.scale), 1);
+      sprite.scale.set(0.13, 0.13 * ((this.data.width || this.data.scale) / this.data.scale), 1);
       this.model.object3D.add(sprite);
       return sprite;
     });
