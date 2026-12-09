@@ -55,6 +55,7 @@ AFRAME.registerComponent('player-locomotion', {
     this.running = false;
     // Detector de passos: trocas de sentido (sobe/desce) da cabeça.
     this.bob = { vy: 0, sign: 0, reversals: [] };
+    this.swimVelocity = new THREE.Vector3();
     this.lastValid = null;
     // Quadros até virar o jogador (spawn). Espera a cabeça e o andar atualizarem.
     this.facingFrames = 2;
@@ -248,6 +249,17 @@ AFRAME.registerComponent('player-locomotion', {
       }
     }
 
+    // Na água o corpo tem inércia: acelera devagar e, ao parar de nadar,
+    // ainda desliza um pouco antes de parar (arrasto).
+    if (swimming && dt > 0) {
+      const desired = move.clone().divideScalar(dt);
+      const pushing = desired.lengthSq() > 0.01;
+      const rate = pushing ? 2.6 : 1.3;
+      this.swimVelocity.lerp(desired, 1 - Math.exp(-rate * dt));
+      if (!pushing && this.swimVelocity.lengthSq() < 0.0025) this.swimVelocity.set(0, 0, 0);
+      return move.copy(this.swimVelocity).multiplyScalar(dt);
+    }
+    this.swimVelocity.set(0, 0, 0);
     return move;
   },
 

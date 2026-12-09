@@ -33,6 +33,86 @@ export function addWaterRipple(x, z, strength = 1) {
 // Outros scripts (monstro da água, testes) também podem fazer ondas.
 window.quantumWaterRipple = addWaterRipple;
 
+// ---------- respingos: gotas que sobem e caem de volta na água ----------
+// Um único THREE.Points com SPLASH_COUNT gotas reaproveitadas (uma draw call),
+// com gravidade; ao cair na água cada gota some.
+const SPLASH_COUNT = 120;
+const splash = {
+  points: null,
+  velocity: new Float32Array(SPLASH_COUNT * 3),
+  life: new Float32Array(SPLASH_COUNT),
+  next: 0,
+};
+
+function splashPoints(scene) {
+  if (splash.points) {
+    if (splash.points.parent !== scene) scene.add(splash.points);
+    return splash.points;
+  }
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(SPLASH_COUNT * 3).fill(-1000);
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(235, 245, 255, 1)');
+  g.addColorStop(0.5, 'rgba(190, 215, 255, 0.6)');
+  g.addColorStop(1, 'rgba(190, 215, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  const material = new THREE.PointsMaterial({
+    size: 0.07, map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, color: '#cfe2ff',
+  });
+  splash.points = new THREE.Points(geometry, material);
+  splash.points.frustumCulled = false;
+  scene.add(splash.points);
+  return splash.points;
+}
+
+// Respingo em (x, z) na superfície; strength ~0,3 (mão) a 2 (cair na água).
+export function addWaterSplash(scene, x, z, strength = 1) {
+  const points = splashPoints(scene);
+  const pos = points.geometry.attributes.position.array;
+  const count = Math.round(6 + strength * 14);
+  for (let n = 0; n < count; n += 1) {
+    const i = splash.next;
+    splash.next = (splash.next + 1) % SPLASH_COUNT;
+    const angle = Math.random() * Math.PI * 2;
+    const out = (0.35 + Math.random() * 0.9) * Math.sqrt(strength);
+    pos[i * 3] = x + Math.cos(angle) * 0.08;
+    pos[i * 3 + 1] = POOL_WATER_LEVEL + 0.02;
+    pos[i * 3 + 2] = z + Math.sin(angle) * 0.08;
+    splash.velocity[i * 3] = Math.cos(angle) * out;
+    splash.velocity[i * 3 + 1] = (1.2 + Math.random() * 1.6) * Math.sqrt(strength);
+    splash.velocity[i * 3 + 2] = Math.sin(angle) * out;
+    splash.life[i] = 1;
+  }
+  points.geometry.attributes.position.needsUpdate = true;
+}
+
+window.quantumWaterSplash = (x, z, strength) => addWaterSplash(document.querySelector('a-scene').object3D, x, z, strength);
+
+function updateSplashes(dt) {
+  if (!splash.points) return;
+  const pos = splash.points.geometry.attributes.position.array;
+  let alive = false;
+  for (let i = 0; i < SPLASH_COUNT; i += 1) {
+    if (splash.life[i] <= 0) continue;
+    alive = true;
+    splash.velocity[i * 3 + 1] -= 9.8 * dt;
+    pos[i * 3] += splash.velocity[i * 3] * dt;
+    pos[i * 3 + 1] += splash.velocity[i * 3 + 1] * dt;
+    pos[i * 3 + 2] += splash.velocity[i * 3 + 2] * dt;
+    if (pos[i * 3 + 1] < POOL_WATER_LEVEL && splash.velocity[i * 3 + 1] < 0) {
+      splash.life[i] = 0;
+      pos[i * 3 + 1] = -1000;
+    }
+  }
+  if (alive) splash.points.geometry.attributes.position.needsUpdate = true;
+}
+
 const WATER_GLSL = `
   uniform float uWaterTime;
   uniform float uWaterCeil;
@@ -826,9 +906,10 @@ AFRAME.registerComponent('quantum-map', {
     return material;
   },
 
-  tick(time) {
+  tick(time, delta) {
     const map = this.materials?.water?.map;
     if (!map) return;
+    updateSplashes(Math.min(0.05, (delta || 16) / 1000));
     map.offset.set((time * 0.000012) % 1, (time * 0.000007) % 1);
     WATER_UNIFORMS.uWaterTime.value = time / 1000;
     WATER_UNIFORMS.uWaterCeil.value = this.theme?.wallHeight || 8.4;
@@ -846,9 +927,21 @@ AFRAME.registerComponent('quantum-map', {
     const state = this.rippleState;
     const moved = Math.hypot(head.x - state.x, head.z - state.z);
     // Caiu na água funda: um splash maior.
+    const scene = this.el.sceneEl.object3D;
     if (player.swimming && !state.swimming) {
       addWaterRipple(head.x, head.z, 2.2);
+      addWaterSplash(scene, head.x, head.z, 2);
       state.at = time;
+    }
+    // Braçada no PC (ESPAÇO): espirra água na frente.
+    const swim = document.getElementById('player')?.components['swim-controller'];
+    if (player.swimming && swim && swim.strokeAt !== state.strokeAt) {
+      if (state.strokeAt !== undefined) {
+        const dir = this.el.sceneEl.camera?.getWorldDirection(new THREE.Vector3()) || new THREE.Vector3(0, 0, -1);
+        const flat = Math.hypot(dir.x, dir.z) || 1;
+        addWaterSplash(scene, head.x + (dir.x / flat) * 0.45, head.z + (dir.z / flat) * 0.45, 0.45);
+      }
+      state.strokeAt = swim.strokeAt;
     }
     state.swimming = Boolean(player.swimming);
     const gap = player.swimming ? 260 : 380;
@@ -869,6 +962,9 @@ AFRAME.registerComponent('quantum-map', {
       if (!hand?.tracked || Math.abs(hand.world.y - POOL_WATER_LEVEL) > 0.12) return;
       if (Math.hypot(hand.world.x - last.x, hand.world.z - last.z) < 0.12 || time - last.at < 200) return;
       addWaterRipple(hand.world.x, hand.world.z, 0.8);
+      // Mão batendo rápido na água: respingo proporcional à velocidade.
+      const speed = hand.velocity?.length?.() || 0;
+      if (speed > 0.9) addWaterSplash(scene, hand.world.x, hand.world.z, Math.min(1.2, speed * 0.35));
       last.x = hand.world.x;
       last.z = hand.world.z;
       last.at = time;
