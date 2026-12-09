@@ -109,40 +109,6 @@ export function ceilingTexture() {
   }, true);
 }
 
-function smileyTexture() {
-  return canvasTexture(256, 320, (ctx, w, h) => {
-    ctx.fillStyle = '#fbf6e6';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffd21f';
-    ctx.beginPath();
-    ctx.arc(w / 2, 140, 100, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#2a1a00';
-    ctx.stroke();
-    ctx.fillStyle = '#2a1a00';
-    ctx.beginPath();
-    ctx.ellipse(w / 2 - 34, 115, 10, 20, 0, 0, Math.PI * 2);
-    ctx.ellipse(w / 2 + 34, 115, 10, 20, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(w / 2, 145, 58, 0.2 * Math.PI, 0.8 * Math.PI);
-    ctx.stroke();
-    ctx.font = 'bold 30px "Courier New", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#3a6fd0';
-    ctx.fillText('VOCÊ ESTÁ', w / 2, 275);
-    ctx.fillText('SEGURO AQUI', w / 2, 305);
-    // Papel envelhecido.
-    for (let i = 0; i < 900; i += 1) {
-      ctx.fillStyle = `rgba(140, 110, 60, ${Math.random() * 0.08})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
-  });
-}
-
 // Quadro: porta sozinha num campo verde sob o arco-íris.
 function paintingTexture() {
   return canvasTexture(320, 240, (ctx, w, h) => {
@@ -177,136 +143,125 @@ function paintingTexture() {
   });
 }
 
-// Granulado de foto (preto e branco), gerado uma vez e reaproveitado.
-let grainCanvas = null;
-function grain() {
-  if (grainCanvas) return grainCanvas;
-  grainCanvas = document.createElement('canvas');
-  grainCanvas.width = 256;
-  grainCanvas.height = 256;
-  const g = grainCanvas.getContext('2d');
-  const img = g.createImageData(256, 256);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = Math.random() * 255;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
+// Olho fotográfico (a imagem que a Lika mandou), em duas camadas: a esclera
+// presa na parede e a pupila que desliza por cima, cortada pelo contorno.
+const EYE_ASPECT = 972 / 632;
+let eyeTextures = null;
+function eyeMaterial() {
+  if (!eyeTextures) {
+    const loader = new THREE.TextureLoader();
+    const load = (url) => {
+      const texture = loader.load(url);
+      if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    };
+    eyeTextures = {
+      sclera: load('assets/textures/limbo/olho-esclera.webp?v=1'),
+      pupil: load('assets/textures/limbo/olho-pupila.webp?v=1'),
+    };
   }
-  g.putImageData(img, 0, 0);
-  return grainCanvas;
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      sc: { value: eyeTextures.sclera },
+      pu: { value: eyeTextures.pupil },
+      off: { value: new THREE.Vector2() },
+      lum: { value: 0.9 },
+    },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D sc; uniform sampler2D pu; uniform vec2 off; uniform float lum; varying vec2 vUv;
+      void main() {
+        vec4 s = texture2D(sc, vUv);
+        if (s.a < 0.02) discard;
+        vec2 q = vUv - off;
+        float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+        vec4 p = texture2D(pu, q) * inside;
+        gl_FragColor = vec4(mix(s.rgb, p.rgb, p.a) * lum, s.a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
 }
 
-let maskCv = null;
-function maskCanvas(w, h) {
-  if (!maskCv || maskCv.width !== w || maskCv.height !== h) {
-    maskCv = document.createElement('canvas');
-    maskCv.width = w;
-    maskCv.height = h;
-  }
-  return maskCv;
-}
-
-// Olho fotográfico em preto e branco: esclera acinzentada, pupila enorme e
-// escura com pontinhos de luz, borda escura recortada e granulado. A pupila
-// acompanha (ox, oy) em -1..1 e a pálpebra fecha com `lid` (0 aberto, 1 fechado).
-function drawEye(ctx, w, h, ox, oy, lid) {
-  ctx.clearRect(0, 0, w, h);
-  const cx = w / 2;
-  const cy = h / 2;
-  const ew = w * 0.4;
-  const open = 1 - lid * 0.97;
-  const eh = h * 0.33 * open;
-  const almond = (sx = 1, sy = 1) => {
-    const aw = ew * sx;
-    const ah = eh * sy;
-    ctx.beginPath();
-    // canto de dentro (esquerda) mais pontudo, como nas fotos
-    ctx.moveTo(cx - aw, cy + ah * 0.12);
-    ctx.bezierCurveTo(cx - aw * 0.75, cy - ah * 1.45, cx + aw * 0.55, cy - ah * 1.5, cx + aw, cy - ah * 0.05);
-    ctx.bezierCurveTo(cx + aw * 0.7, cy + ah * 1.3, cx - aw * 0.6, cy + ah * 1.35, cx - aw, cy + ah * 0.12);
-    ctx.closePath();
-  };
-  // Borda escura em volta (o recorte da foto), com as pontas esfumadas.
-  ctx.save();
-  ctx.filter = `blur(${Math.round(w * 0.012)}px)`;
-  ctx.fillStyle = 'rgba(8, 8, 8, 0.95)';
-  almond(1.08, open > 0.1 ? 1.28 : 1);
-  if (open <= 0.1) {
-    ctx.save();
-    ctx.lineWidth = h * 0.06;
-    ctx.strokeStyle = 'rgba(8, 8, 8, 0.95)';
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.fill();
-  ctx.restore();
-  if (eh > 1.5) {
-    ctx.save();
-    almond();
-    ctx.clip();
-    // Esclera cinza, mais clara no meio e escurecendo nos cantos.
-    const sclera = ctx.createRadialGradient(cx, cy + eh * 0.1, ew * 0.08, cx, cy, ew * 1.02);
-    sclera.addColorStop(0, '#b4b4ae');
-    sclera.addColorStop(0.4, '#8e8e88');
-    sclera.addColorStop(0.75, '#4c4c49');
-    sclera.addColorStop(1, '#141413');
-    ctx.fillStyle = sclera;
+// Quadro amarelo sorridente (moldura bege, vinheta e tracinhos no sorriso).
+function smilePaintingTexture() {
+  return canvasTexture(256, 320, (ctx, w, h) => {
+    ctx.fillStyle = '#bfae7d';
     ctx.fillRect(0, 0, w, h);
-    // Manchas suaves, como foto velha.
-    [[-0.55, -0.1, 0.22, 0.28], [0.6, 0.15, 0.2, 0.3], [-0.3, 0.45, 0.18, 0.22], [0.35, -0.5, 0.16, 0.25]].forEach(([dx, dy, r, a]) => {
-      const m = ctx.createRadialGradient(cx + dx * ew, cy + dy * eh, 0, cx + dx * ew, cy + dy * eh, r * ew);
-      m.addColorStop(0, `rgba(20, 20, 18, ${a})`);
-      m.addColorStop(1, 'rgba(20, 20, 18, 0)');
-      ctx.fillStyle = m;
-      ctx.fillRect(0, 0, w, h);
-    });
-    // Pupila enorme, quase preta, com a borda macia.
-    const ir = h * 0.33;
-    const ix = cx + ox * ew * 0.38;
-    const iy = cy + oy * eh * 0.3 + h * 0.01;
-    ctx.save();
-    ctx.filter = `blur(${Math.max(1, Math.round(w * 0.006))}px)`;
-    const ring = ctx.createRadialGradient(ix, iy, ir * 0.55, ix, iy, ir * 1.04);
-    ring.addColorStop(0, '#030303');
-    ring.addColorStop(0.82, '#0b0b0b');
-    ring.addColorStop(0.95, '#2a2a28');
-    ring.addColorStop(1, 'rgba(40, 40, 38, 0)');
-    ctx.fillStyle = ring;
-    ctx.beginPath();
-    ctx.arc(ix, iy, ir * 1.04, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    // Reflexos pequenos de luz.
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    [[-0.12, -0.18, 0.055], [0.12, -0.16, 0.04], [0.42, -0.2, 0.035]].forEach(([dx, dy, r]) => {
+    ctx.fillStyle = '#e8d54a';
+    ctx.fillRect(13, 13, w - 26, h - 26);
+    const glow = ctx.createRadialGradient(w / 2, h / 2, 25, w / 2, h / 2, w * 0.78);
+    glow.addColorStop(0, 'rgba(255, 250, 200, 0.25)');
+    glow.addColorStop(1, 'rgba(90, 70, 0, 0.35)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(13, 13, w - 26, h - 26);
+    ctx.fillStyle = '#16130a';
+    [0.36, 0.64].forEach((x) => {
       ctx.beginPath();
-      ctx.arc(ix + dx * ir, iy + dy * ir, Math.max(1.2, r * ir), 0, Math.PI * 2);
+      ctx.ellipse(w * x, h * 0.36, 11, 24, 0, 0, Math.PI * 2);
       ctx.fill();
     });
-    // Sombra da pálpebra de cima sobre o olho.
-    const shade = ctx.createLinearGradient(0, cy - eh * 1.2, 0, cy + eh * 0.2);
-    shade.addColorStop(0, 'rgba(0, 0, 0, 0.75)');
-    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
-  // Granulado por cima de tudo que foi desenhado (só onde há olho).
-  // overlay deixa o preto da pupila preto e granula só os cinzas.
-  const mask = maskCanvas(w, h);
-  const mctx = mask.getContext('2d');
-  mctx.clearRect(0, 0, w, h);
-  mctx.drawImage(ctx.canvas, 0, 0);
-  ctx.save();
-  ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 0.38;
-  const noise = grain();
-  const nx = -Math.random() * 128;
-  const ny = -Math.random() * 128;
-  for (let x = nx; x < w; x += 256) for (let y = ny; y < h; y += 256) ctx.drawImage(noise, x, y);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(mask, 0, 0);
-  ctx.restore();
+    const cx = w / 2;
+    const cy = h * 0.47;
+    const r = w * 0.3;
+    ctx.strokeStyle = '#16130a';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.stroke();
+    ctx.lineWidth = 7;
+    [0.18 * Math.PI, 0.82 * Math.PI].forEach((a) => {
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      ctx.beginPath();
+      ctx.moveTo(x - dx * 11, y - dy * 11);
+      ctx.lineTo(x + dx * 11, y + dy * 11);
+      ctx.stroke();
+    });
+    for (let i = 0; i < 3500; i += 1) {
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(90, 74, 16, 0.08)';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
+    }
+  });
+}
+
+// O vazio visto pela porta: piso xadrez em perspectiva sumindo numa névoa
+// roxa e um céu violeta com nuvens lilases.
+function voidTexture() {
+  return canvasTexture(256, 512, (ctx, w, h) => {
+    const horizon = h * 0.52;
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#07040f');
+    sky.addColorStop(0.55, '#2b1440');
+    sky.addColorStop(0.9, '#7a4590');
+    sky.addColorStop(1, '#4a2463');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, horizon);
+    for (let i = 0; i < 5; i += 1) puff(ctx, Math.random() * w, horizon * (0.45 + Math.random() * 0.45), 30 + Math.random() * 40, 0.25);
+    const img = ctx.getImageData(0, Math.floor(horizon), w, h - Math.floor(horizon));
+    for (let y = 0; y < img.height; y += 1) {
+      const dy = y + 1;
+      const depth = 90 / dy;
+      for (let x = 0; x < w; x += 1) {
+        const wx = ((x - w / 2) * depth) / 60;
+        const check = (Math.floor(wx) + Math.floor(depth)) % 2 === 0;
+        const base = check ? [226, 221, 232] : [20, 16, 24];
+        const fog = Math.min(1, depth / 14);
+        const i = (y * w + x) * 4;
+        img.data[i] = base[0] * (1 - fog) + 74 * fog;
+        img.data[i + 1] = base[1] * (1 - fog) + 36 * fog;
+        img.data[i + 2] = base[2] * (1 - fog) + 99 * fog;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, Math.floor(horizon));
+  });
 }
 
 export function buildDreamcoreRoom(group, dims) {
@@ -360,33 +315,39 @@ export function buildDreamcoreRoom(group, dims) {
   ceiling.repeat.set(width / 0.6, depth / 0.6);
   plane(width, depth, new THREE.MeshLambertMaterial({ map: ceiling, emissive: 0xffffff, emissiveMap: ceiling, emissiveIntensity: 0.3 }), 0, height, midZ, 0, Math.PI / 2);
   const panelMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
-  [[-1.2, 0.0], [1.2, 0.0], [-1.2, 1.5], [1.2, 1.5], [0, 0.75]].forEach(([x, z]) => {
-    plane(0.56, 1.16, panelMat, x, height - 0.005, z, 0, Math.PI / 2);
+  const flickerMat = panelMat.clone();
+  let flicker = 0;
+  [[-1.2, 0.0], [1.2, 0.0], [-1.2, 1.5], [1.2, 1.5], [0, 0.75]].forEach(([x, z], i) => {
+    plane(0.56, 1.16, i === 3 ? flickerMat : panelMat, x, height - 0.005, z, 0, Math.PI / 2);
   });
 
-  // Olhos enormes nas paredes, que seguem o jogador e piscam.
+  // Olhos enormes nas paredes (foto), que seguem o jogador e piscam.
   const eyes = [];
   const addEye = (w, x, y, z, ry, seed) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const texture = new THREE.CanvasTexture(canvas);
-    if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = plane(w, w / 2, new THREE.MeshLambertMaterial({ map: texture, transparent: true, alphaTest: 0.02 }), x, y, z, ry);
+    const mesh = plane(w, w / EYE_ASPECT, eyeMaterial(), x, y, z, ry);
     mesh.position.add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(0.012));
-    const eye = { mesh, canvas, ctx: canvas.getContext('2d'), texture, ox: 0, oy: 0, lid: 0, blinkAt: 2000 + seed * 1700, drawn: null };
-    drawEye(eye.ctx, 512, 256, 0, 0, 0);
-    texture.needsUpdate = true;
-    eyes.push(eye);
+    mesh.renderOrder = 5;
+    eyes.push({ mesh, ox: 0, oy: 0, lid: 0, blinkAt: 2000 + seed * 1700 });
   };
-  addEye(0.95, -1.62, 2.05, front, 0, 0);
-  addEye(0.95, 1.62, 2.05, front, 0, 1);
-  addEye(1.6, 0, 2.3, back, Math.PI, 2);
-  addEye(1.2, -halfW, 1.9, 0.5, Math.PI / 2, 3);
-  addEye(1.0, halfW, 2.2, 1.7, -Math.PI / 2, 1);
+  addEye(1.9, -halfW, 2.05, 0.6, Math.PI / 2, 0);
+  addEye(0.95, 1.35, 2.5, back, Math.PI, 1);
+  addEye(0.85, halfW, 0.62, 0.55, -Math.PI / 2, 2);
+  addEye(0.8, -1.75, 2.35, front, 0, 3);
+  addEye(0.7, 1.8, 2.45, front, 0, 4);
+
+  // Porta para o vazio na parede do fundo (só se vê; não dá para entrar).
+  const doorW = 1.0;
+  const doorH = 2.15;
+  const doorX = -0.55;
+  plane(doorW, doorH, new THREE.MeshBasicMaterial({ map: voidTexture(), fog: false }), doorX, doorH / 2, back - 0.012, Math.PI);
+  const jamb = lambert(0x8e8790);
+  box(0.09, doorH, 0.2, jamb, doorX - doorW / 2 - 0.045, doorH / 2, back - 0.08);
+  box(0.09, doorH, 0.2, jamb, doorX + doorW / 2 + 0.045, doorH / 2, back - 0.08);
+  box(doorW + 0.18, 0.09, 0.2, jamb, doorX, doorH + 0.045, back - 0.08);
 
   // Pôster sorridente e quadro do arco-íris.
-  plane(0.5, 0.62, new THREE.MeshLambertMaterial({ map: smileyTexture() }), halfW - 0.01, 1.55, -0.2, -Math.PI / 2);
+  box(0.03, 0.8, 0.64, lambert(0x8d7f55), halfW - 0.02, 1.6, -0.25);
+  plane(0.62, 0.78, new THREE.MeshLambertMaterial({ map: smilePaintingTexture() }), halfW - 0.04, 1.6, -0.25, -Math.PI / 2);
   box(0.03, 0.66, 0.92, lambert(0xf2e6c8), -halfW + 0.02, 1.45, 1.75);
   plane(0.84, 0.6, new THREE.MeshLambertMaterial({ map: paintingTexture() }), -halfW + 0.04, 1.45, 1.75, Math.PI / 2);
 
@@ -412,8 +373,8 @@ export function buildDreamcoreRoom(group, dims) {
   // Balões presos no chão, à frente e à esquerda.
   const balloons = [];
   const stringMat = new THREE.LineBasicMaterial({ color: 0xf5f5f5 });
-  [[0xff4d6d, -2.1, -0.55, 2.1], [0xffd23f, -1.85, -0.75, 2.35], [0x4dabff, -2.2, -0.2, 1.9], [0xff8fd8, -1.6, -0.45, 2.2]].forEach(([color, x, z, y], i) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.15 }));
+  [[0xc4222a, -2.1, -0.55, 2.1], [0xe0b52a, -1.85, -0.75, 2.35], [0x2d50c8, -2.2, -0.2, 1.9], [0xff8fd8, -1.6, -0.45, 2.2]].forEach(([color, x, z, y], i) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.12, shininess: 90, specular: 0x666666 }));
     mesh.scale.set(1, 1.18, 1);
     add(mesh, x, y, z);
     const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y - 0.2, z), new THREE.Vector3(-1.95, 0.02, -0.5)]);
@@ -422,7 +383,16 @@ export function buildDreamcoreRoom(group, dims) {
   });
 
   // Bola vermelha esquecida e nuvens fofas no chão.
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), lambert(0xff3b4e)), 0.9, 0.13, 1.6);
+  // Bola vermelha grande em primeiro plano, com sombra no carpete.
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), new THREE.MeshPhongMaterial({ color: 0xc41f1a, shininess: 60, specular: 0x444444 })), 0.75, 0.3, 1.45);
+  const shadowTex = canvasTexture(64, 64, (ctx, w) => {
+    const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    g.addColorStop(0, 'rgba(0, 0, 10, 0.6)');
+    g.addColorStop(1, 'rgba(0, 0, 10, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, w);
+  });
+  plane(0.9, 0.9, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), 0.75, 0.006, 1.45, 0, -Math.PI / 2);
   const cloudMat = lambert(0xffffff, { emissive: 0xc8d8ff, emissiveIntensity: 0.35 });
   [[2.05, 0.3], [1.6, -0.75], [-0.6, 2.05], [0.9, 2.1]].forEach(([x, z], c) => {
     for (let i = 0; i < 6; i += 1) {
@@ -491,11 +461,14 @@ export function buildDreamcoreRoom(group, dims) {
         if (headLocal) {
           eye.mesh.worldToLocal(tmp.copy(headLocal).applyMatrix4(group.matrixWorld));
           const len = Math.max(0.5, Math.hypot(tmp.x, tmp.y, tmp.z));
-          tx = Math.max(-1, Math.min(1, (tmp.x / len) * 1.8));
-          ty = Math.max(-1, Math.min(1, (-tmp.y / len) * 1.8));
+          tx = (tmp.x / len) * 1.5;
+          ty = (tmp.y / len) * 1.7;
+          const l = Math.hypot(tx, ty);
+          if (l > 1) { tx /= l; ty /= l; }
         }
-        eye.ox += (tx - eye.ox) * 0.08;
-        eye.oy += (ty - eye.oy) * 0.08;
+        eye.ox += (tx * 0.19 - eye.ox) * 0.12;
+        eye.oy += (ty * 0.09 - eye.oy) * 0.12;
+        eye.mesh.material.uniforms.off.value.set(eye.ox, eye.oy);
         if (!eye.blinking && now > eye.blinkAt) {
           eye.blinking = true;
           eye.lastBlink = now;
@@ -503,14 +476,16 @@ export function buildDreamcoreRoom(group, dims) {
         }
         const phase = (now - (eye.lastBlink || 0)) / 220;
         if (eye.blinking && phase >= 1) eye.blinking = false;
-        eye.lid = eye.blinking ? Math.sin(phase * Math.PI) : 0;
-        const key = `${eye.ox.toFixed(2)}|${eye.oy.toFixed(2)}|${eye.lid.toFixed(2)}`;
-        if (key !== eye.drawn) {
-          eye.drawn = key;
-          drawEye(eye.ctx, 512, 256, eye.ox, eye.oy, eye.lid);
-          eye.texture.needsUpdate = true;
-        }
+        eye.mesh.scale.y = eye.blinking ? Math.max(0.06, 1 - Math.sin(phase * Math.PI)) : 1;
       });
+      // Uma das luminárias pisca de vez em quando.
+      if (flicker <= 0 && Math.random() < 0.004) flicker = 12;
+      if (flicker > 0) {
+        flicker -= 1;
+        flickerMat.color.setScalar(Math.random() < 0.5 ? 0.45 : 1);
+      } else {
+        flickerMat.color.setScalar(1);
+      }
     },
   };
 }

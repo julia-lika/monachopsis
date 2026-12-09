@@ -236,3 +236,5 @@ modelos, pré-aquecimento de shaders e texturas e orçamento de luzes).
 
 - `vt323.woff2` — VT323, de Peter Hull (Google Fonts), licença SIL Open Font License 1.1.
 - `special-elite.woff2` — Special Elite, da Astigmatic (Google Fonts), licença Apache 2.0.
+
+- `textures/limbo/olho-esclera.webp` e `textures/limbo/olho-pupila.webp`: olho fotográfico enviado pela autora, separado em esclera e pupila para a pupila seguir o jogador no quarto do limbo.
