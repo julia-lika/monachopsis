@@ -70,6 +70,7 @@ const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
 import { buildDreamcoreRoom, createVhsOverlay } from './limbo-decor.js?v=semporta3';
+import { glitchFlash, glitchSound } from './glitch-text.js?v=1';
 
 function groundAt(x) {
   const t = Math.max(0, Math.min(WALL_PROFILE.length - 1.001, x + 4));
@@ -734,7 +735,10 @@ class AngelLimbo {
     if (!byChaser) this.chaser.object3D.visible = false;
     this.send({ s: 'fail', angel: this.angelPos, timeout: byChaser });
     playScare();
+    glitchSound(0.35);
     effect({ type: 'flash', color: '#b0001a', duration: 900, peak: 0.75 });
+    // Waldosia (o anjo) é quem dá o susto: o nome dela aparece quebrado na tela.
+    window.setTimeout(() => glitchFlash(this.scene(), ['WALDOSIA', byChaser ? 'TE ALCANÇOU' : 'TE VIU ERRAR'], { duration: 1800 }), 700);
   }
 
   // O anjo gigante avança do fundo do quarto até as costas do jogador; o

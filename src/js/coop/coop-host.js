@@ -216,7 +216,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     if (message.s === 'fail') {
       host.limbo.state = 'fail';
       record('limbo-fail', {});
-      log(message.timeout ? 'O tempo acabou e o anjo gigante alcançou o explorador: fim de jogo' : 'O anjo encostou na parede: fim de jogo');
+      log(message.timeout ? 'O tempo acabou: Waldosia alcançou o explorador e Opia entrou na sala' : 'Waldosia encostou na parede: fim de jogo, e Opia entrou na sala');
       host.limbo.timeout = Boolean(message.timeout);
     }
     if (message.s === 'win') {

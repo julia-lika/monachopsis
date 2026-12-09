@@ -21,6 +21,7 @@
 // os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
+import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
@@ -35,11 +36,14 @@ const TOUCH_RADIUS = 0.06;
 const PRESS_DISTANCE = 1.7;
 const DOOR_SECONDS = 0.9;
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
-// Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar o anjo até
-// a flor, uma flor enorme vem pelo corredor até a porta do operador, no mesmo
-// minuto do relógio do explorador.
+// Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar Waldosia
+// (o anjo) até Opia (a flor), Opia vem enorme pelo corredor até a porta do
+// operador, no mesmo minuto do relógio do explorador. A porta não fecha
+// enquanto ela vem (texto quebrado e falha se ele tentar) e, se o explorador
+// perder, ela entra e dá o jumpscare no operador.
 const BLOOM_MODEL = 'url(assets/models/limbo-flower.glb)';
 const BLOOM_MS = 60000;
+const OPIA_SCARE_MS = 1700;
 const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
 const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
 const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
@@ -657,38 +661,78 @@ AFRAME.registerComponent('operator-corridor', {
 
   updateBloom(now, time) {
     const limbo = window.coopOperator?.limbo;
-    const chasing = Boolean(this.path && limbo && (limbo.state === 'playing' || (limbo.state === 'fail' && limbo.timeout)));
-    if (!chasing) {
+    const scaring = this.bloomScareAt && now - this.bloomScareAt < OPIA_SCARE_MS;
+    const chasing = Boolean(this.path && limbo && (limbo.state === 'playing' || limbo.state === 'fail'));
+    if (!chasing && !scaring) {
       if (this.bloom.object3D.visible) this.bloom.object3D.visible = false;
       this.bloomScared = false;
       this.bloomSince = null;
+      this.bloomScareAt = 0;
       return;
     }
     if (!this.bloomBody.hasAttribute('gltf-model')) this.bloomBody.setAttribute('gltf-model', BLOOM_MODEL);
-    if (this.bloomSince !== limbo.since) {
+    const camera = this.el.sceneEl.camera;
+    if (camera) camera.getWorldPosition(this.toTarget);
+    if (limbo && this.bloomSince !== limbo.since) {
       this.bloomSince = limbo.since;
       this.bloomScared = false;
-      hint('UMA FLOR ESTÁ VINDO PELO CORREDOR — O explorador caiu no limbo e tem 1 minuto para sair. Feche a porta antes que ela chegue.');
+      this.bloomScareAt = 0;
+      hint('OPIA ESTÁ VINDO PELO CORREDOR — O explorador caiu no limbo e tem 1 minuto para levar Waldosia até ela. A porta não fecha.');
+      // A porta abre sozinha: Opia não deixa ninguém se trancar.
+      if (this.doorClosed) {
+        this.doorClosed = false;
+        this.sendPower();
+        this.updateLamps();
+        this.doorFailure('A PORTA ABRIU SOZINHA');
+      }
     }
+    // Jumpscare: Opia voa da porta até o rosto do operador.
+    if (this.bloomScareAt) {
+      const t = Math.min(1, (now - this.bloomScareAt) / OPIA_SCARE_MS);
+      const fly = Math.min(1, t / 0.45);
+      const ease = fly * fly;
+      const bloom = this.bloom.object3D;
+      if (camera) {
+        camera.getWorldDirection(this.toTargetDir || (this.toTargetDir = new THREE.Vector3()));
+        const face = this.toTarget.clone().addScaledVector(this.toTargetDir, 0.85);
+        bloom.position.lerpVectors(this.bloomScareFrom, face, ease);
+        bloom.position.y += -1.05 * (1 + ease * 0.6) * ease + Math.sin(now / 30) * 0.02 * ease;
+        bloom.rotation.set(0, Math.atan2(this.toTarget.x - bloom.position.x, this.toTarget.z - bloom.position.z), Math.sin(now / 40) * 0.12 * ease);
+      }
+      bloom.scale.setScalar(1 + ease * 0.6);
+      bloom.visible = t < 1;
+      if (t >= 1) bloom.scale.setScalar(1);
+      return;
+    }
+    if (!limbo) return;
     const p = limbo.state === 'playing' ? Math.min(1, (now - limbo.since) / BLOOM_MS) : 1;
     const point = this.pathPoint(p * Math.max(0, this.pathLength - 0.55));
     this.bloom.object3D.visible = true;
     this.bloom.object3D.position.set(point.x + Math.sin(time / 500) * 0.06, Math.sin(time / 330) * 0.05, point.z);
     // Sempre de frente para o operador (o modelo olha para +Z).
-    const camera = this.el.sceneEl.camera;
-    if (camera) {
-      camera.getWorldPosition(this.toTarget);
-      this.bloom.object3D.rotation.set(0, Math.atan2(this.toTarget.x - point.x, this.toTarget.z - point.z), Math.sin(time / 260) * 0.04);
-    }
-    if (p >= 1 && !this.bloomScared) {
+    if (camera) this.bloom.object3D.rotation.set(0, Math.atan2(this.toTarget.x - point.x, this.toTarget.z - point.z), Math.sin(time / 260) * 0.04);
+    // O explorador perdeu (tempo ou parede): Opia entra e dá o jumpscare.
+    if ((limbo.state === 'fail' || p >= 1) && !this.bloomScared) {
       this.bloomScared = true;
-      if (this.doorClosed) {
-        this.playSound('pound', POUND_SOUND, 0.95);
-      } else {
-        this.playSound('bloom-scare', SCARE_SOUND, 1);
-        this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 900, peak: 0.75 });
-      }
+      this.bloomScareAt = now;
+      this.bloomScareFrom = this.bloom.object3D.position.clone();
+      this.playSound('bloom-scare', SCARE_SOUND, 1);
+      glitchSound(0.4);
+      this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 1400, peak: 0.75 });
+      window.setTimeout(() => glitchFlash(this.el.sceneEl, ['OPIA', 'TE ENCONTROU'], { duration: 1900 }), 650);
+      this.lightGlitchUntil = now + 2200;
     }
+  },
+
+  // Tentou fechar a porta com Opia no corredor: falha com texto quebrado.
+  doorFailure(title = 'A PORTA NÃO FECHA') {
+    this.doorButton.pressedAt = performance.now();
+    glitchFlash(this.el.sceneEl, [title, 'OPIA NÃO DEIXA', 'ERR0 0x0P1A // PORTA TRAVADA']);
+    glitchSound(0.35);
+    this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 500, peak: 0.55 });
+    this.lightGlitchUntil = performance.now() + 1300;
+    hint(`${corrupt('PORTA TRAVADA', 0.3)} — ${corrupt('Opia não deixa a porta fechar.', 0.2)}`);
+    this.drawPanel();
   },
 
   scare() {
@@ -1077,6 +1121,10 @@ AFRAME.registerComponent('operator-corridor', {
     if (turningOn && energy !== null && energy < 1) {
       hint('SEM ENERGIA — Espere a reserva recarregar.');
       this.drawPanel();
+      return;
+    }
+    if (kind === 'door' && !this.doorClosed && this.bloom.object3D.visible) {
+      this.doorFailure();
       return;
     }
     if (kind === 'door') {

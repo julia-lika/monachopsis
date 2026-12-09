@@ -3,13 +3,13 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=mic3';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=opia1';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
 import { normalizeRoomCode } from './coop-net.js?v=mic3';
 import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=porta1';
+import './operator-corridor.js?v=opia1';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
@@ -929,9 +929,9 @@ function drawInterference(ctx, x, y, w, h) {
 
 // Tela sem sinal (QPS ainda não conectado).
 function limboDetail(limbo) {
-  if (limbo.state === 'fail') return limbo.timeout ? 'O tempo acabou.' : 'O anjo encostou na parede.';
+  if (limbo.state === 'fail') return limbo.timeout ? 'O tempo acabou.' : 'Waldosia encostou na parede.';
   if (limbo.state === 'win') return 'Ele está voltando.';
-  return 'Ele está no limbo. A flor está no corredor.';
+  return 'Ele está no limbo. Opia está vindo pelo corredor.';
 }
 
 // O que cada marca do mapa quer dizer (mesmas cores de operator-map.js).
