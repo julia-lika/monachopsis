@@ -143,40 +143,34 @@ function paintingTexture() {
   });
 }
 
-// Olho fotográfico (a imagem que a Lika mandou), em duas camadas: a esclera
-// presa na parede e a pupila que desliza por cima, cortada pelo contorno.
-const EYE_ASPECT = 972 / 632;
-let eyeTextures = null;
+// Olhos animados (GIF "eyes" de doombringer64, DeviantArt), virados numa folha
+// de 6x10 quadros. Cada olho na parede toca a animação com a sua própria fase.
+const EYE_ASPECT = 312 / 108;
+const EYE_COLS = 6;
+const EYE_ROWS = 10;
+const EYE_FRAMES = 60;
+const EYE_FRAME_MS = 50;
+let eyeSheet = null;
 function eyeMaterial() {
-  if (!eyeTextures) {
-    const loader = new THREE.TextureLoader();
-    const load = (url) => {
-      const texture = loader.load(url);
-      if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
-    };
-    eyeTextures = {
-      sclera: load('assets/textures/limbo/olho-esclera.webp?v=1'),
-      pupil: load('assets/textures/limbo/olho-pupila.webp?v=1'),
-    };
+  if (!eyeSheet) {
+    eyeSheet = new THREE.TextureLoader().load('assets/textures/limbo/olhos-gif.webp?v=1');
+    if ('colorSpace' in eyeSheet) eyeSheet.colorSpace = THREE.SRGBColorSpace;
+    eyeSheet.minFilter = THREE.LinearFilter;
+    eyeSheet.generateMipmaps = false;
   }
   return new THREE.ShaderMaterial({
     uniforms: {
-      sc: { value: eyeTextures.sclera },
-      pu: { value: eyeTextures.pupil },
-      off: { value: new THREE.Vector2() },
-      lum: { value: 0.9 },
+      map: { value: eyeSheet },
+      cell: { value: new THREE.Vector2() },
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform sampler2D sc; uniform sampler2D pu; uniform vec2 off; uniform float lum; varying vec2 vUv;
+      uniform sampler2D map; uniform vec2 cell; varying vec2 vUv;
       void main() {
-        vec4 s = texture2D(sc, vUv);
-        if (s.a < 0.02) discard;
-        vec2 q = vUv - off;
-        float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-        vec4 p = texture2D(pu, q) * inside;
-        gl_FragColor = vec4(mix(s.rgb, p.rgb, p.a) * lum, s.a);
+        vec2 uv = (cell + clamp(vUv, 0.003, 0.997)) / vec2(${EYE_COLS}.0, ${EYE_ROWS}.0);
+        vec4 c = texture2D(map, uv);
+        if (c.a < 0.02) discard;
+        gl_FragColor = c;
         #include <colorspace_fragment>
       }`,
     transparent: true,
@@ -321,13 +315,13 @@ export function buildDreamcoreRoom(group, dims) {
     plane(0.56, 1.16, i === 3 ? flickerMat : panelMat, x, height - 0.005, z, 0, Math.PI / 2);
   });
 
-  // Olhos enormes nas paredes (foto), que seguem o jogador e piscam.
+  // Olhos enormes nas paredes, se mexendo (animação do GIF).
   const eyes = [];
   const addEye = (w, x, y, z, ry, seed) => {
     const mesh = plane(w, w / EYE_ASPECT, eyeMaterial(), x, y, z, ry);
     mesh.position.add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(0.012));
     mesh.renderOrder = 5;
-    eyes.push({ mesh, ox: 0, oy: 0, lid: 0, blinkAt: 2000 + seed * 1700 });
+    eyes.push({ mesh, phase: Math.floor(seed * 13.7) % EYE_FRAMES });
   };
   addEye(1.9, -halfW, 2.05, 0.6, Math.PI / 2, 0);
   addEye(0.95, 1.35, 2.5, back, Math.PI, 1);
@@ -457,27 +451,8 @@ export function buildDreamcoreRoom(group, dims) {
         pos.needsUpdate = true;
       });
       eyes.forEach((eye) => {
-        let tx = 0;
-        let ty = 0;
-        if (headLocal) {
-          eye.mesh.worldToLocal(tmp.copy(headLocal).applyMatrix4(group.matrixWorld));
-          const len = Math.max(0.5, Math.hypot(tmp.x, tmp.y, tmp.z));
-          tx = (tmp.x / len) * 1.5;
-          ty = (tmp.y / len) * 1.7;
-          const l = Math.hypot(tx, ty);
-          if (l > 1) { tx /= l; ty /= l; }
-        }
-        eye.ox += (tx * 0.19 - eye.ox) * 0.12;
-        eye.oy += (ty * 0.09 - eye.oy) * 0.12;
-        eye.mesh.material.uniforms.off.value.set(eye.ox, eye.oy);
-        if (!eye.blinking && now > eye.blinkAt) {
-          eye.blinking = true;
-          eye.lastBlink = now;
-          eye.blinkAt = now + 2500 + Math.random() * 4500;
-        }
-        const phase = (now - (eye.lastBlink || 0)) / 220;
-        if (eye.blinking && phase >= 1) eye.blinking = false;
-        eye.mesh.scale.y = eye.blinking ? Math.max(0.06, 1 - Math.sin(phase * Math.PI)) : 1;
+        const frame = (Math.floor(now / EYE_FRAME_MS) + eye.phase) % EYE_FRAMES;
+        eye.mesh.material.uniforms.cell.value.set(frame % EYE_COLS, EYE_ROWS - 1 - Math.floor(frame / EYE_COLS));
       });
       // Uma das luminárias pisca de vez em quando.
       if (flicker <= 0 && Math.random() < 0.004) flicker = 12;

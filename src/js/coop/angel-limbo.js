@@ -69,7 +69,7 @@ const SCARE_MS = 3600;
 const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
-import { buildDreamcoreRoom } from './limbo-decor.js?v=quarto2';
+import { buildDreamcoreRoom } from './limbo-decor.js?v=olhos1';
 
 function groundAt(x) {
   const t = Math.max(0, Math.min(WALL_PROFILE.length - 1.001, x + 4));
