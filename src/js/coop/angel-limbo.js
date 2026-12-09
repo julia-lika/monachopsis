@@ -69,7 +69,7 @@ const SCARE_MS = 3600;
 const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
-import { buildDreamcoreRoom } from './limbo-decor.js?v=olhos2';
+import { buildDreamcoreRoom, createVhsOverlay } from './limbo-decor.js?v=quarto4';
 
 function groundAt(x) {
   const t = Math.max(0, Math.min(WALL_PROFILE.length - 1.001, x + 4));
@@ -278,9 +278,10 @@ class AngelLimbo {
     });
 
     // Luzes do quarto (fluorescente morna): só existem enquanto o limbo está visível.
-    const hemi = new THREE.HemisphereLight(0xfff6e2, 0x5a6aa8, 1.05);
+    // Céu azulado por cima e reflexo lilás do carpete, como no quarto de referência.
+    const hemi = new THREE.HemisphereLight(0x9db4ff, 0x3a2d55, 1.0);
     group.add(hemi);
-    const lamp = new THREE.PointLight(0xfff4dc, 1.4, 7, 1.4);
+    const lamp = new THREE.PointLight(0xfff4dc, 0.9, 7, 1.4);
     lamp.position.set(0, ROOM_HEIGHT - 0.3, 0.6);
     group.add(lamp);
     this.windowLight = new THREE.PointLight(0xd4b8ff, 0.8, 3.5, 1.5);
@@ -470,7 +471,10 @@ class AngelLimbo {
       this.root.object3D.visible = true;
       const scene = this.scene();
       this.savedFog = scene.getAttribute('fog');
-      scene.setAttribute('fog', { type: 'exponential', color: '#9fc4e8', density: 0.035 });
+      scene.setAttribute('fog', { type: 'exponential', color: '#7d72b4', density: 0.15 });
+      this.decor?.setOpen(false);
+      if (!this.vhs) this.vhs = createVhsOverlay();
+      this.vhs.attach($('head')?.getObject3D('camera'));
       this.savedBackground = scene.getAttribute('background');
       scene.setAttribute('background', 'color: #6a4aa8');
       scene.emit('player-teleport', {
@@ -509,6 +513,7 @@ class AngelLimbo {
     if (rig) rig.position.y = 0;
     const scene = this.scene();
     if (this.savedFog) scene.setAttribute('fog', this.savedFog);
+    this.vhs?.detach();
     if (this.savedBackground) scene.setAttribute('background', this.savedBackground);
     this.root.object3D.visible = false;
     this.gameOver.object3D.visible = false;
@@ -754,7 +759,7 @@ class AngelLimbo {
     }
     if (this.chaserWings) this.chaserWings.scale.y = 1 + Math.sin(time / 70) * 0.2;
     // A luz do quarto vai falhando.
-    this.lamp.intensity = (1.4 - 0.9 * t) * (t > 0.6 && Math.random() < 0.08 * t ? 0.2 : 1);
+    this.lamp.intensity = (0.9 - 0.55 * t) * (t > 0.6 && Math.random() < 0.08 * t ? 0.2 : 1);
     if (now >= this.nextBeat) {
       heartbeat(t);
       this.nextBeat = now + 1100 - 750 * t;
@@ -859,7 +864,8 @@ class AngelLimbo {
     this.state = 'open';
     this.wallTexts?.forEach((mesh) => { mesh.visible = true; });
     this.chaser.object3D.visible = false;
-    this.lamp.intensity = 1.4;
+    this.lamp.intensity = 0.9;
+    this.decor?.setOpen(true);
     this.held = false;
     this.openAt = performance.now();
     this.send({ s: 'win', angel: this.angelPos });
@@ -956,6 +962,7 @@ class AngelLimbo {
       });
     }
     if (this.wings) this.wings.scale.y = 1 + Math.sin(time / 45) * 0.18;
+    this.vhs?.update(time);
     this.decor?.update(time, head ? this.root.object3D.worldToLocal(this.tmp2.copy(head)) : null);
     this.angelLight.position.copy(angel.position).add({ x: 0, y: 0, z: 0.12 });
 

@@ -1,9 +1,10 @@
-// Decoração dreamcore do quarto do limbo, toda feita em código (canvas e formas
-// simples): paredes azul-céu com nuvens pintadas, olhos enormes que seguem o
-// jogador, forro com luminárias fluorescentes, carpete azul com estrelas,
-// balões, escorregador de parquinho, pôster sorridente, TV de tubo com
-// estática e nuvens no chão. Pela janela fica a parede dreamcore
-// (angel-limbo.js, models/limbo-wall.glb).
+// Decoração dreamcore do quarto do limbo, montada como o quarto de referência
+// (artifact "Quarto dos olhos 3D"): paredes de céu cobalto com nuvens, olhos
+// enormes animados, forro de placas com duas luminárias, carpete azul-marinho
+// com estrelas coloridas, rodapé azul, porta para o vazio xadrez ao lado da
+// janela, escorregador, três balões, bola vermelha e quadro sorridente. Pela
+// janela continua a paisagem de grama e céu se fechando (angel-limbo.js,
+// models/limbo-wall.glb). Também tem a placa e as setas da janela e o filtro VHS.
 
 function canvasTexture(width, height, draw, repeat = false) {
   const canvas = document.createElement('canvas');
@@ -38,6 +39,22 @@ function cloud(ctx, x, y, size, alpha, random = Math.random) {
   }
 }
 
+// Sombra cinza-azulada por baixo da nuvem (dá volume, como no quadro de referência).
+function cloudShadow(ctx, x, y, size, random) {
+  for (let i = 0; i < 7; i += 1) {
+    const dx = (i - 3) * size * 0.32 + (random() - 0.5) * size * 0.15;
+    const dy = -Math.sin((i / 6) * Math.PI) * size * 0.28 + (random() - 0.5) * size * 0.08;
+    const r = size * (0.32 + random() * 0.14);
+    const g = ctx.createRadialGradient(x + dx, y + dy, r * 0.1, x + dx, y + dy, r);
+    g.addColorStop(0, 'rgba(140, 155, 200, 0.45)');
+    g.addColorStop(1, 'rgba(140, 155, 200, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // Sorteio repetível: a mesma nuvem é desenhada igual em cada borda do azulejo.
 function seeded(seed) {
   let value = seed;
@@ -50,7 +67,11 @@ function seeded(seed) {
 // Parede azul-céu com nuvens pintadas (repete a cada ~2,4 m).
 export function skyWallTexture() {
   return canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#8cc8ee';
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#3f63c0');
+    grad.addColorStop(0.5, '#6d93dc');
+    grad.addColorStop(1, '#3f63c0');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
     // Nuvens que atravessam a borda são desenhadas dos dois lados (sem emenda).
     for (let i = 0; i < 6; i += 1) {
@@ -58,7 +79,10 @@ export function skyWallTexture() {
       const y = Math.random() * h;
       const size = 70 + Math.random() * 70;
       const seed = Math.floor(Math.random() * 233280);
-      [-w, 0, w].forEach((sx) => [-h, 0, h].forEach((sy) => cloud(ctx, x + sx, y + sy, size, 0.85, seeded(seed))));
+      [-w, 0, w].forEach((sx) => [-h, 0, h].forEach((sy) => {
+        cloudShadow(ctx, x + sx, y + sy + size * 0.18, size, seeded(seed));
+        cloud(ctx, x + sx, y + sy, size, 0.85, seeded(seed));
+      }));
     }
     // Pincelada leve, para parecer tinta.
     for (let i = 0; i < 1400; i += 1) {
@@ -69,43 +93,55 @@ export function skyWallTexture() {
 }
 
 export function carpetTexture() {
-  return canvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#1f2c74';
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#262b66';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3000; i += 1) {
-      ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '10, 14, 50' : '70, 90, 170'}, 0.25)`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+    const fibers = ['#1b1f4f', '#333a80', '#3b2f6e', '#202a5c', '#46408a'];
+    for (let i = 0; i < 26000; i += 1) {
+      ctx.globalAlpha = 0.25 + Math.random() * 0.55;
+      ctx.fillStyle = fibers[i % fibers.length];
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.5, 1 + Math.random() * 1.5);
     }
-    const colors = ['#ffd84a', '#ff7ab8', '#7fe3ff', '#ffffff', '#9cff8a'];
-    for (let i = 0; i < 14; i += 1) {
-      const x = 14 + Math.random() * (w - 28);
-      const y = 14 + Math.random() * (h - 28);
-      const r = 6 + Math.random() * 9;
+    // Estrelas de cinco pontas em seis cores, repetidas do outro lado de cada borda.
+    const colors = ['#c9443f', '#d9b23c', '#3f9a5c', '#3c8fc0', '#b45cc4', '#d9783a'];
+    ctx.globalAlpha = 0.78;
+    for (let i = 0; i < 22; i += 1) {
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      const r = 9 + Math.random() * 12;
+      const rot = Math.random() * 7;
       ctx.fillStyle = colors[i % colors.length];
-      ctx.beginPath();
-      for (let k = 0; k < 10; k += 1) {
-        const a = -Math.PI / 2 + (k * Math.PI) / 5;
-        const rr = k % 2 ? r * 0.45 : r;
-        ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-      }
-      ctx.closePath();
-      ctx.fill();
+      [-w, 0, w].forEach((sx) => [-h, 0, h].forEach((sy) => {
+        ctx.beginPath();
+        for (let k = 0; k < 10; k += 1) {
+          const a = rot - Math.PI / 2 + (k * Math.PI) / 5;
+          const rr = k % 2 ? r * 0.45 : r;
+          ctx.lineTo(x + sx + Math.cos(a) * rr, y + sy + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }));
     }
+    ctx.globalAlpha = 1;
   }, true);
 }
 
 // Forro de placas (0,6 m) branco-amarelado.
 export function ceilingTexture() {
   return canvasTexture(128, 128, (ctx, w) => {
-    ctx.fillStyle = '#e9e4d2';
+    ctx.fillStyle = '#bdb9ae';
     ctx.fillRect(0, 0, w, w);
-    for (let i = 0; i < 500; i += 1) {
-      ctx.fillStyle = `rgba(120, 110, 90, ${Math.random() * 0.15})`;
+    const specks = ['#8f8b80', '#a29e93', '#d4d0c5'];
+    for (let i = 0; i < 1400; i += 1) {
+      ctx.fillStyle = specks[i % 3];
       ctx.fillRect(Math.random() * w, Math.random() * w, 1, 1);
     }
-    ctx.strokeStyle = '#b9b29c';
+    ctx.strokeStyle = '#7f7b72';
     ctx.lineWidth = 4;
     ctx.strokeRect(0, 0, w, w);
+    ctx.strokeStyle = '#dcd8cc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(3, 3, w - 6, w - 6);
   }, true);
 }
 
@@ -159,12 +195,22 @@ function eyeMaterial() {
     eyeSheet.generateMipmaps = false;
   }
   return new THREE.ShaderMaterial({
-    uniforms: {
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       map: { value: eyeSheet },
       cell: { value: new THREE.Vector2() },
-    },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    }]),
+    fog: true,
+    vertexShader: `
+      #include <fog_pars_vertex>
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
     fragmentShader: `
+      #include <fog_pars_fragment>
       uniform sampler2D map; uniform vec2 cell; varying vec2 vUv;
       void main() {
         vec2 uv = (cell + clamp(vUv, 0.003, 0.997)) / vec2(${EYE_COLS}.0, ${EYE_ROWS}.0);
@@ -172,6 +218,7 @@ function eyeMaterial() {
         if (c.a < 0.02) discard;
         gl_FragColor = c;
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }`,
     transparent: true,
     depthWrite: false,
@@ -294,28 +341,45 @@ export function buildDreamcoreRoom(group, dims) {
   plane(width, height - top, wallMat(width, height - top, 0, top), 0, (height + top) / 2, front);
   plane(side, top - bottom, wallMat(side, top - bottom, 0, bottom), -(half + side / 2), boardY, front);
   plane(side, top - bottom, wallMat(side, top - bottom, width - side, bottom), half + side / 2, boardY, front);
-  // Rodapé branco.
-  const trim = lambert(0xfdfaf2);
+  // Rodapé azul-escuro.
+  const trim = lambert(0x2b3a78);
   box(width, 0.1, 0.02, trim, 0, 0.05, back - 0.01);
   box(width, 0.1, 0.02, trim, 0, 0.05, front + 0.01);
   box(0.02, 0.1, depth, trim, -halfW + 0.01, 0.05, midZ);
   box(0.02, 0.1, depth, trim, halfW - 0.01, 0.05, midZ);
 
-  // Carpete de estrelas e forro com luminárias.
+  // Carpete de estrelas e forro de placas com duas luminárias fluorescentes.
   const carpet = carpetTexture();
-  carpet.repeat.set(width / 1.2, depth / 1.2);
+  carpet.repeat.set(width / 2, depth / 2);
   plane(width, depth, new THREE.MeshLambertMaterial({ map: carpet }), 0, 0, midZ, 0, -Math.PI / 2);
   const ceiling = ceilingTexture();
   ceiling.repeat.set(width / 0.6, depth / 0.6);
-  plane(width, depth, new THREE.MeshLambertMaterial({ map: ceiling, emissive: 0xffffff, emissiveMap: ceiling, emissiveIntensity: 0.3 }), 0, height, midZ, 0, Math.PI / 2);
-  const panelMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
+  plane(width, depth, new THREE.MeshLambertMaterial({ map: ceiling, emissive: 0xffffff, emissiveMap: ceiling, emissiveIntensity: 0.18 }), 0, height, midZ, 0, Math.PI / 2);
+  const panelMat = new THREE.MeshBasicMaterial({ map: panelTexture(), fog: false });
   const flickerMat = panelMat.clone();
   let flicker = 0;
-  [[-1.2, 0.0], [1.2, 0.0], [-1.2, 1.5], [1.2, 1.5], [0, 0.75]].forEach(([x, z], i) => {
-    plane(0.56, 1.16, i === 3 ? flickerMat : panelMat, x, height - 0.005, z, 0, Math.PI / 2);
+  const lights = [];
+  [[0.1, 0.05], [0.7, 1.55]].forEach(([x, z], i) => {
+    plane(0.62, 1.24, i === 1 ? flickerMat : panelMat, x, height - 0.005, z, 0, Math.PI / 2);
+    const light = new THREE.PointLight(0xfff1d2, 0.9, 5.5, 1.6);
+    light.position.set(x, height - 0.3, z);
+    group.add(light);
+    lights.push(light);
   });
 
-  // Olhos enormes nas paredes, se mexendo (animação do GIF).
+  // Porta para o vazio na parede da frente, à direita da janela (como no quadro).
+  const doorW = 1.0;
+  const doorH = 2.15;
+  const doorX = 1.72;
+  plane(doorW, doorH, new THREE.MeshBasicMaterial({ map: voidTexture(), fog: false }), doorX, doorH / 2, front + 0.012);
+  const jamb = lambert(0x8e8790);
+  box(0.09, doorH, 0.22, jamb, doorX - doorW / 2 - 0.045, doorH / 2, front + 0.08);
+  box(0.09, doorH, 0.22, jamb, doorX + doorW / 2 + 0.045, doorH / 2, front + 0.08);
+  box(doorW + 0.18, 0.09, 0.22, jamb, doorX, doorH + 0.045, front + 0.08);
+
+  // Olhos enormes nas paredes, se mexendo (animação do GIF): o gigante na
+  // parede esquerda, um acima da porta e um baixinho na parede direita, como
+  // no quadro; mais dois atrás do jogador.
   const eyes = [];
   const addEye = (w, x, y, z, ry, seed) => {
     const mesh = plane(w, w / EYE_ASPECT, eyeMaterial(), x, y, z, ry);
@@ -323,32 +387,28 @@ export function buildDreamcoreRoom(group, dims) {
     mesh.renderOrder = 5;
     eyes.push({ mesh, phase: Math.floor(seed * 13.7) % EYE_FRAMES });
   };
-  addEye(1.1, -halfW, 2.05, 0.6, Math.PI / 2, 0);
-  addEye(0.55, 1.35, 2.5, back, Math.PI, 1);
-  addEye(0.5, halfW, 0.62, 0.55, -Math.PI / 2, 2);
-  addEye(0.5, -1.75, 2.35, front, 0, 3);
-  addEye(0.42, 1.8, 2.45, front, 0, 4);
-  addEye(0.38, 1.85, 1.75, back, Math.PI, 5);
-  addEye(0.45, halfW, 2.2, -0.9, -Math.PI / 2, 6);
+  addEye(1.9, -halfW, 2.25, -0.05, Math.PI / 2, 0);
+  addEye(0.9, 2.0, 2.68, front, 0, 1);
+  addEye(0.85, halfW, 0.72, -0.35, -Math.PI / 2, 2);
+  addEye(0.8, 0.9, 2.3, back, Math.PI, 3);
+  addEye(0.75, -halfW, 2.0, 1.75, Math.PI / 2, 4);
 
-  // Porta para o vazio na parede do fundo (só se vê; não dá para entrar).
-  const doorW = 1.0;
-  const doorH = 2.15;
-  const doorX = -0.55;
-  plane(doorW, doorH, new THREE.MeshBasicMaterial({ map: voidTexture(), fog: false }), doorX, doorH / 2, back - 0.012, Math.PI);
-  const jamb = lambert(0x8e8790);
-  box(0.09, doorH, 0.2, jamb, doorX - doorW / 2 - 0.045, doorH / 2, back - 0.08);
-  box(0.09, doorH, 0.2, jamb, doorX + doorW / 2 + 0.045, doorH / 2, back - 0.08);
-  box(doorW + 0.18, 0.09, 0.2, jamb, doorX, doorH + 0.045, back - 0.08);
+  // Quadro sorridente na parede direita.
+  box(0.03, 1.0, 0.8, lambert(0x8d7f55), halfW - 0.02, 1.6, 0.75);
+  plane(0.78, 0.98, new THREE.MeshLambertMaterial({ map: smilePaintingTexture() }), halfW - 0.04, 1.6, 0.75, -Math.PI / 2);
 
-  // Pôster sorridente e quadro do arco-íris.
-  box(0.03, 0.8, 0.64, lambert(0x8d7f55), halfW - 0.02, 1.6, -0.25);
-  plane(0.62, 0.78, new THREE.MeshLambertMaterial({ map: smilePaintingTexture() }), halfW - 0.04, 1.6, -0.25, -Math.PI / 2);
-  box(0.03, 0.66, 0.92, lambert(0xf2e6c8), -halfW + 0.02, 1.45, 1.75);
-  plane(0.84, 0.6, new THREE.MeshLambertMaterial({ map: paintingTexture() }), -halfW + 0.04, 1.45, 1.75, Math.PI / 2);
+  // Sombra de contato (reaproveitada no escorregador e na bola).
+  const shadowTex = canvasTexture(64, 64, (ctx, w) => {
+    const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    g.addColorStop(0, 'rgba(0, 0, 10, 0.6)');
+    g.addColorStop(1, 'rgba(0, 0, 10, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, w);
+  });
+  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
 
-  // Escorregador de parquinho no canto do fundo à esquerda: modelo
-  // "Slide PlayGround" (vaedskalw, CC BY 4.0), reduzido para o Quest.
+  // Escorregador de parquinho no canto da frente à esquerda, sob o olho
+  // gigante: modelo "Slide PlayGround" (vaedskalw, CC BY 4.0), reduzido para o Quest.
   const slide = new THREE.Group();
   group.add(slide);
   new THREE.GLTFLoader().load('assets/models/limbo-escorregador.glb?v=1', (gltf) => {
@@ -364,106 +424,254 @@ export function buildDreamcoreRoom(group, dims) {
     model.position.set(-center.x, -bounds.min.y, -center.z);
     slide.add(model);
     const footprint = bounds.getSize(new THREE.Vector3());
-    slide.position.set(-halfW + 0.12 + footprint.x / 2, 0, Math.min(back - 0.15 - footprint.z / 2, 1.3));
+    slide.position.set(-halfW + 0.12 + footprint.x / 2, 0, front + 0.12 + footprint.z / 2);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(footprint.x * 1.5, footprint.z * 1.3), shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.006;
+    slide.add(shadow);
   });
 
-  // Balões presos no chão, à frente e à esquerda.
+  // Três balões (azul, vermelho, amarelo) flutuando no meio-direita do
+  // quarto, com os barbantes juntos num nó solto no ar.
   const balloons = [];
-  const stringMat = new THREE.LineBasicMaterial({ color: 0xf5f5f5 });
-  [[0xc4222a, -2.1, -0.55, 2.1], [0xe0b52a, -1.85, -0.75, 2.35], [0x2d50c8, -2.2, -0.2, 1.9], [0xff8fd8, -1.6, -0.45, 2.2]].forEach(([color, x, z, y], i) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.12, shininess: 90, specular: 0x666666 }));
+  const stringMat = new THREE.LineBasicMaterial({ color: 0xd9d6cf });
+  const knot = new THREE.Vector3(1.6, 1.25, 1.1);
+  [[0x2d50c8, -0.26, -0.04, 0], [0xc4222a, 0.05, 0.24, -0.1], [0xe0b52a, 0.3, -0.06, 0.06]].forEach(([color, dx, dy, dz], i) => {
+    const x = 1.5 + dx;
+    const y = 2.4 + dy;
+    const z = 1.15 + dz;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.1, shininess: 110, specular: 0x777777 }));
     mesh.scale.set(1, 1.18, 1);
     add(mesh, x, y, z);
-    const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y - 0.2, z), new THREE.Vector3(-1.95, 0.02, -0.5)]);
+    const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y - 0.26, z), new THREE.Vector3((x + knot.x) / 2 + 0.03, (y + knot.y) / 2, (z + knot.z) / 2), knot]);
     group.add(new THREE.Line(geometry, stringMat));
     balloons.push({ mesh, geometry, x, y, z, phase: i * 1.7 });
   });
 
-  // Bola vermelha esquecida e nuvens fofas no chão.
   // Bola vermelha grande em primeiro plano, com sombra no carpete.
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), new THREE.MeshPhongMaterial({ color: 0xc41f1a, shininess: 60, specular: 0x444444 })), 0.75, 0.3, 1.45);
-  const shadowTex = canvasTexture(64, 64, (ctx, w) => {
-    const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-    g.addColorStop(0, 'rgba(0, 0, 10, 0.6)');
-    g.addColorStop(1, 'rgba(0, 0, 10, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, w);
-  });
-  plane(0.9, 0.9, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), 0.75, 0.006, 1.45, 0, -Math.PI / 2);
-  const cloudMat = lambert(0xffffff, { emissive: 0xc8d8ff, emissiveIntensity: 0.35 });
-  [[2.05, 0.3], [1.6, -0.75], [-0.6, 2.05], [0.9, 2.1]].forEach(([x, z], c) => {
-    for (let i = 0; i < 6; i += 1) {
-      const r = 0.12 + ((i * 7 + c * 3) % 5) * 0.03;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), cloudMat);
-      ball.scale.y = 0.7;
-      add(ball, x + Math.cos(i * 1.3 + c) * 0.22, r * 0.55, z + Math.sin(i * 1.3 + c) * 0.16);
-    }
-  });
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), new THREE.MeshPhongMaterial({ color: 0xc41f1a, shininess: 70, specular: 0x555555 })), -1.3, 0.34, -0.3);
+  plane(1.0, 1.0, shadowMat, -1.3, 0.006, -0.3, 0, -Math.PI / 2);
 
-  // TV de tubo no chão, à direita, ligada na estática.
-  const tvCanvas = document.createElement('canvas');
-  tvCanvas.width = 96;
-  tvCanvas.height = 72;
-  const tvCtx = tvCanvas.getContext('2d');
-  const tvImage = tvCtx.createImageData(96, 72);
-  const tvTexture = new THREE.CanvasTexture(tvCanvas);
-  tvTexture.magFilter = THREE.NearestFilter;
-  const tx = 1.95;
-  const tz = 1.15;
-  box(0.6, 0.32, 0.5, lambert(0x8a6a48), tx, 0.16, tz, -0.5);
-  const tv = new THREE.Group();
-  tv.position.set(tx, 0.32 + 0.24, tz);
-  tv.rotation.y = -Math.PI / 2 - 0.35;
-  group.add(tv);
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.46), lambert(0xd8d0c0));
-  tv.add(shell);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.32), new THREE.MeshBasicMaterial({ map: tvTexture, fog: false }));
-  screen.position.z = 0.232;
-  tv.add(screen);
-  const tvLight = new THREE.PointLight(0xc8d8ff, 0.5, 1.6, 1.6);
-  tvLight.position.set(0, 0, 0.4);
-  tv.add(tvLight);
+  // Sinalização da janela: placa abaixo dela e setas no carpete. Enquanto o
+  // labirinto não foi resolvido, a placa avisa que é por ali; quando a janela
+  // abre, tudo acende em amarelo e as setas correm até ela.
+  const sign = signTexture();
+  const signMat = new THREE.MeshBasicMaterial({ map: sign.texture, transparent: true, fog: false });
+  const signMesh = plane(1.1, 0.28, signMat, 0, 0.36, front + 0.03);
+  signMesh.renderOrder = 6;
+  const chevronMat = new THREE.MeshBasicMaterial({ map: chevronTexture(), transparent: true, depthWrite: false, fog: false, color: 0xffe14a });
+  const chevrons = [0, 1, 2].map((i) => {
+    const mesh = plane(0.5, 0.32, chevronMat.clone(), 0, 0.012, front + 0.45 + i * 0.42, 0, -Math.PI / 2);
+    mesh.visible = false;
+    return mesh;
+  });
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(board + 0.5, board + 0.5),
+    new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, color: 0xffd84a }),
+  );
+  glow.position.set(0, boardY, front + 0.05);
+  glow.visible = false;
+  group.add(glow);
+  let open = false;
 
-  const tmp = new THREE.Vector3();
-  let staticAt = 0;
   return {
-    update(time, headLocal) {
+    setOpen(value) {
+      open = value;
+      sign.draw(value);
+      chevrons.forEach((mesh) => { mesh.visible = value; });
+      glow.visible = value;
+    },
+    update(time) {
       const now = performance.now();
-      // Estática da TV.
-      if (now - staticAt > 70) {
-        staticAt = now;
-        const data = tvImage.data;
-        for (let i = 0; i < data.length; i += 4) {
-          const v = Math.random() * 255;
-          data[i] = v;
-          data[i + 1] = v;
-          data[i + 2] = v * 1.05;
-          data[i + 3] = 255;
-        }
-        tvCtx.putImageData(tvImage, 0, 0);
-        tvTexture.needsUpdate = true;
-        tvLight.intensity = 0.35 + Math.random() * 0.3;
-      }
       balloons.forEach((b) => {
         const y = b.y + Math.sin(time / 900 + b.phase) * 0.04;
         const x = b.x + Math.sin(time / 1300 + b.phase) * 0.03;
         b.mesh.position.set(x, y, b.z);
         const pos = b.geometry.attributes.position;
-        pos.setXYZ(0, x, y - 0.2, b.z);
+        pos.setXYZ(0, x, y - 0.26, b.z);
         pos.needsUpdate = true;
       });
       eyes.forEach((eye) => {
         const frame = (Math.floor(now / EYE_FRAME_MS) + eye.phase) % EYE_FRAMES;
         eye.mesh.material.uniforms.cell.value.set(frame % EYE_COLS, EYE_ROWS - 1 - Math.floor(frame / EYE_COLS));
       });
+      if (open) {
+        // Setas acendem em sequência, do jogador para a janela.
+        chevrons.forEach((mesh, i) => {
+          const k = ((now / 450 - (2 - i) * 0.33) % 1 + 1) % 1;
+          mesh.material.opacity = 0.25 + 0.75 * Math.max(0, 1 - k * 1.6);
+        });
+        glow.material.opacity = 0.55 + Math.sin(now / 260) * 0.3;
+        signMat.opacity = 0.75 + Math.sin(now / 260) * 0.25;
+      } else {
+        signMat.opacity = 0.85;
+      }
       // Uma das luminárias pisca de vez em quando.
       if (flicker <= 0 && Math.random() < 0.004) flicker = 12;
       if (flicker > 0) {
         flicker -= 1;
-        flickerMat.color.setScalar(Math.random() < 0.5 ? 0.45 : 1);
+        const dim = Math.random() < 0.5;
+        flickerMat.color.setScalar(dim ? 0.55 : 1);
+        lights[1].intensity = dim ? 0.2 : 0.9;
       } else {
         flickerMat.color.setScalar(1);
+        lights[1].intensity = 0.9;
       }
+    },
+  };
+}
+
+// Difusor da luminária: quadriculado fino sobre branco-quente, moldura cinza.
+function panelTexture() {
+  return canvasTexture(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#fffbe9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(170, 160, 130, 0.3)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 6) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.strokeStyle = '#a8a395';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(0, 0, w, h);
+  });
+}
+
+// Placa pintada à mão abaixo da janela.
+function signTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+  const draw = (open) => {
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.fillStyle = open ? '#e8d54a' : '#fffbe9';
+    ctx.strokeStyle = open ? '#1b1708' : '#2b3a78';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(6, 6, 500, 116, 26) : ctx.rect(6, 6, 500, 116);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = open ? '#1b1708' : '#2b3a78';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(open ? 'ATRAVESSE A JANELA' : 'SAÍDA PELA JANELA', 256, 54);
+    // Setinhas apontando para cima (para a janela), dos dois lados do texto.
+    [30, 482].forEach((x) => {
+      ctx.beginPath();
+      ctx.moveTo(x - 16, 66);
+      ctx.lineTo(x, 36);
+      ctx.lineTo(x + 16, 66);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(open ? 'ela abriu: pode passar' : 'leve o anjo até a flor para abrir', 256, 96);
+    texture.needsUpdate = true;
+  };
+  draw(false);
+  return { texture, draw };
+}
+
+// Seta (chevron) pintada no carpete apontando para a janela.
+function chevronTexture() {
+  return canvasTexture(128, 80, (ctx, w, h) => {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(18, h - 16);
+    ctx.lineTo(w / 2, 16);
+    ctx.lineTo(w - 18, h - 16);
+    ctx.stroke();
+  });
+}
+
+// Brilho quadrado e macio em volta da janela aberta.
+function glowTexture() {
+  return canvasTexture(128, 128, (ctx, w) => {
+    const img = ctx.createImageData(w, w);
+    for (let y = 0; y < w; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const dx = Math.max(0, Math.abs(x - w / 2 + 0.5) - w * 0.36);
+        const dy = Math.max(0, Math.abs(y - w / 2 + 0.5) - w * 0.36);
+        const inside = Math.abs(x - w / 2) < w * 0.36 && Math.abs(y - w / 2) < w * 0.36;
+        const a = inside ? 0 : Math.max(0, 1 - Math.hypot(dx, dy) / (w * 0.14));
+        const i = (y * w + x) * 4;
+        img.data[i] = 255;
+        img.data[i + 1] = 255;
+        img.data[i + 2] = 255;
+        img.data[i + 3] = Math.round(a * a * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+}
+
+// Efeito de fita VHS preso na frente da câmera (funciona igual no VR, sem
+// pós-processamento): linhas de varredura, granulado, uma faixa de tracking
+// que desce pela tela, tremidinha de cor e vinheta. É um único quadrado
+// transparente com shader barato, para continuar leve no Quest.
+export function createVhsOverlay() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float t; varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec2 uv = vUv;
+        float y = gl_FragCoord.y;
+        float scan = 0.5 + 0.5 * sin(y * 1.6);
+        float grain = hash(floor(gl_FragCoord.xy * 0.5) + fract(t * 7.3) * 91.0);
+        float band = fract(-t * 0.07);
+        float inBand = smoothstep(0.02, 0.0, abs(uv.y - (0.3 + band * 0.4)));
+        float line = step(0.997, hash(vec2(floor(uv.y * 600.0), floor(t * 12.0))));
+        vec2 c = uv - 0.5;
+        float vig = smoothstep(0.1, 0.27, length(c * vec2(1.0, 1.15)));
+        vec3 col = vec3(0.05, 0.02, 0.09);
+        float a = 0.05 * scan + vig * 0.6;
+        col = mix(col, vec3(0.9, 0.88, 1.0), inBand * 0.6 + line * 0.5);
+        a += inBand * (0.06 + grain * 0.1) + line * 0.18;
+        col = mix(col, vec3(grain), 0.25 * (1.0 - vig));
+        a += (grain - 0.5) * 0.05;
+        float tint = sin(t * 1.3 + uv.y * 3.0);
+        col += vec3(0.05 * tint, 0.0, -0.05 * tint);
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.75));
+      }`,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  mesh.position.set(0, 0, -0.2);
+  mesh.renderOrder = 990;
+  mesh.frustumCulled = false;
+  // "PLAY ▶" no canto de cima, dentro do campo de visão também no VR.
+  const label = canvasTexture(256, 64, (ctx) => {
+    ctx.font = 'bold 40px sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255, 0, 60, 0.6)';
+    ctx.fillText('PLAY ▶', 14, 34);
+    ctx.fillStyle = 'rgba(0, 200, 255, 0.6)';
+    ctx.fillText('PLAY ▶', 6, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('PLAY ▶', 10, 34);
+  });
+  const play = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.012), new THREE.MeshBasicMaterial({ map: label, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, fog: false }));
+  play.position.set(-0.1, 0.075, 0.001);
+  play.renderOrder = 991;
+  mesh.add(play);
+  return {
+    attach(camera) { if (camera && mesh.parent !== camera) camera.add(mesh); },
+    detach() { mesh.parent?.remove(mesh); },
+    update(time) {
+      material.uniforms.t.value = time / 1000;
+      play.visible = Math.floor(time / 900) % 4 !== 3;
     },
   };
 }
