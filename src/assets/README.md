@@ -177,6 +177,9 @@ Provided by the project owner (original file names kept as reference):
   (0.5 s and 0.6 s, faded and loudness-normalised) of "radio static"
   (freesound_community, 6382). They play at the start and end of each sentence
   in the duo voice chat, for the explorer and the operator.
+- `audio/limbo-grito.mp3`: original scream recorded by the project owner (Lika),
+  trimmed to 0.95 s and normalised. Plays when Waldosia jumps at the explorer and
+  when Opia jumps at the operator in the duo limbo.
   `audio/door-bang.mp3` is its first hit alone, played when the door shuts.
 - `audio/almond-gulp.mp3`: one gulp cut from "gulping water" (freesound_community,
   83421). Plays when the player drinks Almond Water.

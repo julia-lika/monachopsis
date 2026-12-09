@@ -45,6 +45,8 @@ const BLOOM_MODEL = 'url(assets/models/limbo-flower.glb)';
 const BLOOM_MS = 60000;
 const OPIA_SCARE_MS = 1700;
 const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
+// Grito gravado pela Lika (autoral): Opia pulando no rosto do operador.
+const OPIA_SCREAM = 'assets/audio/limbo-grito.mp3?v=1';
 const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
 const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
 // Música do final: a mesma do final do modo solo (phase-zero.js playEndingMusic).
@@ -716,7 +718,7 @@ AFRAME.registerComponent('operator-corridor', {
       this.bloomScared = true;
       this.bloomScareAt = now;
       this.bloomScareFrom = this.bloom.object3D.position.clone();
-      this.playSound('bloom-scare', SCARE_SOUND, 1);
+      this.playSound('bloom-scare', OPIA_SCREAM, 1);
       glitchSound(0.4);
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 1400, peak: 0.75 });
       window.setTimeout(() => glitchFlash(this.el.sceneEl, ['OPIA', 'TE ENCONTROU'], { duration: 1900 }), 650);
