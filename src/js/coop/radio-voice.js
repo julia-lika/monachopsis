@@ -79,6 +79,8 @@ export function radioVoice(audio) {
     if (ctx) return true;
     try {
       ctx = new Context();
+      // A voz não entra no som do jogo mandado ao espectador (audio-tap.js).
+      window.quantumAudioTap?.exclude(ctx);
     } catch {
       return false;
     }

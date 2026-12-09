@@ -6,7 +6,8 @@
 // conversam por BroadcastChannel. Serve para testar sem rede (sem voz).
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-import { radioVoice } from './radio-voice.js?v=estatica1';
+import { radioVoice } from './radio-voice.js?v=espectador1';
+import { spectatorCast } from './spectator-cast.js?v=1';
 
 const PEER_PREFIX = 'quantum-backrooms-sala-';
 
@@ -345,6 +346,8 @@ function peerLink(link, events) {
   let extended = false;
   const audio = new Audio();
   audio.autoplay = true;
+  // A voz do parceiro não entra no som do jogo mandado ao espectador.
+  audio.__quantumTapped = true;
   const mode = networkMode();
   const radio = radioVoice(audio);
   const voice = relayVoice(audio, events, radio);
@@ -354,6 +357,11 @@ function peerLink(link, events) {
   let relayHeard = 0;
   let relayAt = null;
   link.relay = false;
+  // Espectadores (espectador.html): o operador recebe a entrada deles e passa
+  // o id ao explorador; os dois jogadores ligam para cada espectador.
+  const cast = spectatorCast({ peer, role: link.role, micStream: () => localStream });
+  const spectatorIds = new Set();
+  link.spectators = () => cast.count;
 
   // Mostra em que pé está a negociação WebRTC (ajuda a saber se o problema é
   // o código da sala ou a rede).
@@ -521,8 +529,16 @@ function peerLink(link, events) {
       relayHello = null;
       link.connected = true;
       events.emit('open');
+      // Explorador chegou depois do espectador: passa os ids.
+      if (link.role === 'host') spectatorIds.forEach((id) => conn.send({ t: 'spectator', id }));
     });
-    conn.on('data', (payload) => events.emit('message', payload));
+    conn.on('data', (payload) => {
+      if (payload?.t === 'spectator') {
+        if (link.role === 'guest') cast.add(payload.id);
+        return;
+      }
+      events.emit('message', payload);
+    });
     conn.on('close', () => {
       if (connection !== conn) return;
       const was = link.connected;
@@ -551,6 +567,7 @@ function peerLink(link, events) {
     }
     localStream = await askMicrophone();
     applyMute();
+    cast.swapMic(localStream);
     watchMic(localStream);
     return localStream;
   }
@@ -706,6 +723,23 @@ function peerLink(link, events) {
     }
   });
   peer.on('connection', (conn) => {
+    const meta = conn.metadata || {};
+    if (meta.role === 'spectator') {
+      conn.on('open', () => {
+        if (link.role === 'host') {
+          spectatorIds.add(conn.peer);
+          if (connection?.open) connection.send({ t: 'spectator', id: conn.peer });
+          else if (link.relay) relayQueue({ t: 'spectator', id: conn.peer });
+        }
+        cast.add(conn.peer);
+      });
+      cast.control(conn);
+      conn.on('close', () => {
+        spectatorIds.delete(conn.peer);
+        cast.remove(conn.peer);
+      });
+      return;
+    }
     if (link.role !== 'host') return;
     // Já no plano B com o explorador respondendo: fica nele (o explorador também fica).
     if (link.relay && link.connected && performance.now() - relayHeard < RELAY_SILENCE_MS) {
@@ -724,6 +758,7 @@ function peerLink(link, events) {
   });
   // O operador atende a chamada de voz do explorador com o próprio microfone.
   peer.on('call', async (incoming) => {
+    if (incoming.metadata?.cast) return;
     const stream = await micOrPlaceholder((mic) => swapInMic(incoming, mic));
     if (stream) incoming.answer(stream);
     else {

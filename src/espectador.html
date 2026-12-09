@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monachopsis — Espectador</title>
+  <style>
+    @font-face { font-family: 'VT323'; src: url('assets/fonts/vt323.woff2') format('woff2'); }
+    :root { --bg: #050806; --panel: #0d1410; --ink: #d8f5dc; --mute: #7fa287; --accent: #7dff9b; --warn: #ffb347; --line: #1e2c22; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 18px/1.3 'VT323', ui-monospace, monospace; }
+    body { display: flex; flex-direction: column; }
+    header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 26px; margin: 0; letter-spacing: 0.08em; color: var(--accent); }
+    #status { color: var(--mute); flex: 1; min-width: 200px; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; min-height: 0; }
+    .screen { position: relative; background: #000; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
+    .screen video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .screen .tag { position: absolute; top: 8px; left: 10px; padding: 2px 10px; background: rgba(0, 0, 0, 0.6); color: var(--accent); letter-spacing: 0.1em; font-size: 22px; }
+    .screen .talk { position: absolute; top: 10px; right: 10px; width: 14px; height: 14px; border-radius: 50%; background: #234; box-shadow: 0 0 0 2px #000; }
+    .screen .talk.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .screen .empty { position: absolute; color: var(--mute); font-size: 22px; text-align: center; padding: 20px; }
+    footer { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+    label { display: inline-flex; gap: 6px; align-items: center; color: var(--mute); }
+    input, select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 10px; min-height: 36px; }
+    input[type=range] { padding: 0; accent-color: var(--accent); width: 110px; }
+    button { cursor: pointer; letter-spacing: 0.06em; }
+    button:hover { border-color: var(--accent); }
+    button.on { background: var(--accent); color: #031006; border-color: var(--accent); }
+    button.danger { border-color: var(--warn); color: var(--warn); }
+    #code { width: 110px; text-transform: uppercase; letter-spacing: 0.15em; }
+    #meter { width: 80px; height: 10px; background: #102016; border: 1px solid var(--line); position: relative; }
+    #meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MONACHOPSIS // ESPECTADOR</h1>
+    <label>Sala <input id="code" maxlength="8" placeholder="CÓDIGO" autocomplete="off"></label>
+    <button id="join">ASSISTIR</button>
+    <span id="status">Digite o código da sala (o mesmo do operador) e clique em ASSISTIR.</span>
+    <button id="full" title="Tela cheia">TELA CHEIA</button>
+  </header>
+  <main>
+    <section class="screen" data-role="explorador">
+      <video playsinline autoplay muted></video>
+      <span class="tag">EXPLORADOR</span><span class="talk"></span>
+      <span class="empty">Esperando o explorador transmitir…</span>
+    </section>
+    <section class="screen" data-role="operador">
+      <video playsinline autoplay muted></video>
+      <span class="tag">OPERADOR</span><span class="talk"></span>
+      <span class="empty">Esperando o operador transmitir…</span>
+    </section>
+  </main>
+  <footer>
+    <button id="mic" class="danger">MICROFONE DESLIGADO</button>
+    <span id="meter" title="Nível do seu microfone"><i></i></span>
+    <label>Jogo <input id="vol-game" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+    <label>Vozes <input id="vol-voice" type="range" min="0" max="2" step="0.05" value="1.2"></label>
+    <label><input id="pan" type="checkbox" checked> Explorador à esquerda, operador à direita</label>
+    <label>Resolução
+      <select id="height"><option value="240">240p</option><option value="360" selected>360p</option><option value="480">480p</option><option value="720">720p</option></select>
+    </label>
+    <label>FPS
+      <select id="fps"><option>10</option><option selected>15</option><option>20</option><option>24</option><option>30</option></select>
+    </label>
+  </footer>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module">
+    // Espectador da partida em duo: entra na sala pelo operador e recebe, de
+    // cada jogador, a tela + o som do jogo (chamada 'tela') e o microfone
+    // (chamada 'voz'). O som sai unificado aqui: o jogo de cada um uma vez
+    // (explorador à esquerda, operador à direita, se marcado) e cada voz uma
+    // vez. O microfone do espectador vai para os dois jogadores.
+    import { normalizeRoomCode, peerIdFor, prepareIceServers, iceServersFromUrl } from './js/coop/coop-net.js?v=espectador1';
+
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const status = (text) => { $('status').textContent = text; };
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    const out = audio.destination;
+    const gameBus = audio.createGain();
+    const voiceBus = audio.createGain();
+    gameBus.connect(out);
+    voiceBus.connect(out);
+    const pans = {};
+    const keep = [];
+    const controls = new Map();
+    const voiceCalls = new Set();
+    let peer = null;
+    let mic = null;
+    let micOn = false;
+    let silent = null;
+
+    if (params.get('sala')) $('code').value = normalizeRoomCode(params.get('sala'));
+    $('height').value = params.get('res') || $('height').value;
+    $('fps').value = params.get('fps') || $('fps').value;
+
+    function panFor(role) {
+      if (!pans[role]) {
+        pans[role] = audio.createStereoPanner();
+        pans[role].connect(gameBus);
+      }
+      pans[role].pan.value = $('pan').checked ? (role === 'explorador' ? -0.7 : 0.7) : 0;
+      return pans[role];
+    }
+    const voicePans = {};
+    function voicePan(role) {
+      if (!voicePans[role]) {
+        voicePans[role] = audio.createStereoPanner();
+        voicePans[role].connect(voiceBus);
+      }
+      voicePans[role].pan.value = $('pan').checked ? (role === 'explorador' ? -0.35 : 0.35) : 0;
+      return voicePans[role];
+    }
+
+    // O Chrome só entrega o áudio remoto ao Web Audio com a stream tocando num elemento.
+    function hold(stream) {
+      const element = new Audio();
+      element.muted = true;
+      element.srcObject = stream;
+      element.play().catch(() => {});
+      keep.push(element);
+    }
+
+    function route(stream, node) {
+      if (!stream.getAudioTracks().length) return null;
+      hold(stream);
+      const source = audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      source.connect(node);
+      return analyser;
+    }
+
+    function config() {
+      return { t: 'cast-config', height: Number($('height').value), fps: Number($('fps').value) };
+    }
+    function sendConfig() {
+      controls.forEach((conn) => { if (conn.open) conn.send(config()); });
+    }
+    function control(id) {
+      if (controls.has(id)) return controls.get(id);
+      const conn = peer.connect(id, { reliable: true, serialization: 'json', metadata: { role: 'spectator' } });
+      controls.set(id, conn);
+      conn.on('open', () => conn.send(config()));
+      conn.on('close', () => controls.delete(id));
+      return conn;
+    }
+
+    function silentStream() {
+      silent = silent || audio.createMediaStreamDestination().stream;
+      return silent;
+    }
+
+    const talkers = [];
+    function watchTalk(role, analyser) {
+      if (!analyser) return;
+      const data = new Float32Array(analyser.fftSize);
+      talkers.push({ el: document.querySelector(`.screen[data-role="${role}"] .talk`), analyser, data });
+    }
+    window.setInterval(() => {
+      talkers.forEach(({ el, analyser, data }) => {
+        analyser.getFloatTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
+        el.classList.toggle('on', Math.sqrt(sum / data.length) > 0.02);
+      });
+      if (micAnalyser) {
+        const data = new Float32Array(micAnalyser.fftSize);
+        micAnalyser.getFloatTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
+        $('meter').firstElementChild.style.width = `${micOn ? Math.min(100, Math.sqrt(sum / data.length) * 600) : 0}%`;
+      }
+    }, 120);
+
+    function onCall(call) {
+      const meta = call.metadata || {};
+      const role = meta.role === 'operador' ? 'operador' : 'explorador';
+      control(call.peer);
+      if (meta.cast === 'tela') {
+        call.answer();
+        call.on('stream', (stream) => {
+          const box = document.querySelector(`.screen[data-role="${role}"]`);
+          const video = box.querySelector('video');
+          video.srcObject = stream;
+          video.play().catch(() => {});
+          box.querySelector('.empty').hidden = true;
+          route(stream, panFor(role));
+          status(`Assistindo a sala ${$('code').value}.`);
+        });
+        call.on('close', () => {
+          const box = document.querySelector(`.screen[data-role="${role}"]`);
+          box.querySelector('.empty').hidden = false;
+          box.querySelector('video').srcObject = null;
+        });
+      } else if (meta.cast === 'voz') {
+        call.answer(mic || silentStream());
+        voiceCalls.add(call);
+        call.on('stream', (stream) => watchTalk(role, route(stream, voicePan(role))));
+        call.on('close', () => voiceCalls.delete(call));
+      }
+    }
+
+    async function join() {
+      const code = normalizeRoomCode($('code').value);
+      if (!code) { status('Digite o código da sala.'); return; }
+      $('code').value = code;
+      audio.resume().catch(() => {});
+      if (peer) peer.destroy();
+      status('Conectando…');
+      await prepareIceServers();
+      const options = { config: { iceServers: iceServersFromUrl(), sdpSemantics: 'unified-plan' }, debug: 1 };
+      const server = params.get('peerserver');
+      if (server) {
+        const [hostPort, ...path] = server.split('/');
+        const [host, port] = hostPort.split(':');
+        Object.assign(options, { host, port: Number(port) || 443, path: `/${path.join('/')}`, secure: location.protocol === 'https:' });
+      }
+      peer = new window.Peer(options);
+      peer.on('open', () => {
+        const host = control(peerIdFor(code));
+        host.on('open', () => status(`Na sala ${code}. Esperando os jogadores transmitirem…`));
+      });
+      peer.on('call', onCall);
+      peer.on('error', (error) => {
+        const type = error?.type || String(error);
+        status(type === 'peer-unavailable' ? 'Sala não encontrada: confira o código e se o operador está com a sala aberta.' : `Erro: ${type}`);
+      });
+      window.quantumSpectator = { peer, controls, voiceCalls };
+    }
+
+    let micAnalyser = null;
+    async function toggleMic() {
+      audio.resume().catch(() => {});
+      if (!mic) {
+        try {
+          mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        } catch {
+          status('Microfone negado pelo navegador.');
+          return;
+        }
+        micAnalyser = audio.createAnalyser();
+        micAnalyser.fftSize = 512;
+        audio.createMediaStreamSource(mic).connect(micAnalyser);
+        const track = mic.getAudioTracks()[0];
+        voiceCalls.forEach((call) => {
+          call.peerConnection?.getSenders().find((sender) => sender.track?.kind === 'audio')?.replaceTrack(track).catch(() => {});
+        });
+        micOn = false;
+      }
+      micOn = !micOn;
+      mic.getAudioTracks().forEach((track) => { track.enabled = micOn; });
+      $('mic').textContent = micOn ? 'MICROFONE ABERTO (CLIQUE PARA MUTAR)' : 'MICROFONE DESLIGADO';
+      $('mic').classList.toggle('on', micOn);
+      $('mic').classList.toggle('danger', !micOn);
+    }
+
+    $('join').addEventListener('click', join);
+    $('code').addEventListener('keydown', (event) => { if (event.key === 'Enter') join(); });
+    $('mic').addEventListener('click', toggleMic);
+    $('vol-game').addEventListener('input', () => { gameBus.gain.value = Number($('vol-game').value); });
+    $('vol-voice').addEventListener('input', () => { voiceBus.gain.value = Number($('vol-voice').value); });
+    voiceBus.gain.value = Number($('vol-voice').value);
+    $('pan').addEventListener('change', () => { Object.keys(pans).forEach(panFor); Object.keys(voicePans).forEach(voicePan); });
+    $('height').addEventListener('change', sendConfig);
+    $('fps').addEventListener('change', sendConfig);
+    $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
+    if (params.get('sala')) join();
+  </script>
+</body>
+</html>
