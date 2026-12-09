@@ -44,9 +44,33 @@ export function radioVoice(audio) {
   let talking = false;
   let quietSince = 0;
   let timer = null;
+  let mode = null; // 'stream' (WebRTC direto) ou 'element' (relay)
+
+  function running() {
+    return Boolean(ctx && ctx.state === 'running');
+  }
 
   function resume() {
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  }
+
+  // Enquanto o Web Audio não estiver rodando (no VR não há clique na página
+  // para liberá-lo), a voz toca direto pelo <audio>, sem efeito, para nunca
+  // ficar muda. Quando ele roda, a voz passa pelo rádio.
+  function route() {
+    if (mode === 'stream') {
+      audio.muted = running() && !elementSource;
+    } else if (mode === 'element') {
+      if (running() && !elementSource) {
+        try {
+          elementSource = ctx.createMediaElementSource(audio);
+          elementSource.connect(input);
+        } catch {
+          // fica sem efeito
+        }
+      }
+      audio.muted = false;
+    }
   }
 
   function build() {
@@ -56,7 +80,24 @@ export function radioVoice(audio) {
     } catch {
       return false;
     }
-    ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, resume, { passive: true }));
+    ['pointerdown', 'keydown', 'touchstart', 'click'].forEach((type) => window.addEventListener(type, resume, { passive: true }));
+    // VR: entrar no modo imersivo e os gestos das mãos também liberam o áudio.
+    const scene = document.querySelector('a-scene');
+    scene?.addEventListener('enter-vr', () => {
+      resume();
+      // O gatilho/pinça do WebXR ('select') conta como gesto do usuário.
+      const session = scene.renderer?.xr?.getSession?.();
+      session?.addEventListener('selectstart', resume);
+      session?.addEventListener('select', resume);
+      session?.addEventListener('squeezestart', resume);
+    });
+    scene?.addEventListener('exit-vr', resume);
+    document.getElementById('player')?.addEventListener('hand-pinchstart', resume);
+    ctx.addEventListener?.('statechange', route);
+    window.setInterval(() => {
+      if (!running()) resume();
+      route();
+    }, 1500);
 
     // Voz: corta graves e agudos (banda de rádio ~250-4300 Hz), realça
     // um pouco a presença, satura de leve e comprime sem esmagar.
@@ -195,25 +236,23 @@ export function radioVoice(audio) {
       } catch {
         return;
       }
-      if (!elementSource) audio.muted = true;
       streamSource.connect(input);
+      mode = 'stream';
+      route();
       watch();
     },
     // Voz pelo servidor (relay): o próprio elemento <audio> vira a fonte.
     element() {
       if (!build()) return;
       detach();
-      try {
-        elementSource = elementSource || ctx.createMediaElementSource(audio);
-      } catch {
-        return;
-      }
-      audio.muted = false;
-      elementSource.connect(input);
+      mode = 'element';
+      if (elementSource) elementSource.connect(input);
+      route();
       watch();
     },
     stop() {
       detach();
+      mode = null;
       window.clearInterval(timer);
       timer = null;
       if (talking) squelch(false);

@@ -3,9 +3,9 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=micbtn1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=vr1';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
-import { normalizeRoomCode } from './coop-net.js?v=radio2';
+import { normalizeRoomCode } from './coop-net.js?v=vr1';
 import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
