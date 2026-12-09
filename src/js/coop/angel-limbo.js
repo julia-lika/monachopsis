@@ -69,7 +69,7 @@ const SCARE_MS = 3600;
 const LIMIT_MS = 60000;
 const CHASER_SCALE = 0.75;
 
-import { buildDreamcoreRoom, createVhsOverlay } from './limbo-decor.js?v=semporta3';
+import { buildDreamcoreRoom, createVhsOverlay } from './limbo-decor.js?v=tv2';
 import { glitchFlash, glitchSound } from './glitch-text.js?v=1';
 
 function groundAt(x) {

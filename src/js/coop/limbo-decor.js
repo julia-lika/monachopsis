@@ -408,6 +408,58 @@ export function buildDreamcoreRoom(group, dims) {
   add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), new THREE.MeshPhongMaterial({ color: 0xc41f1a, shininess: 70, specular: 0x555555 })), -1.3, 0.34, -0.3);
   plane(1.0, 1.0, shadowMat, -1.3, 0.006, -0.3, 0, -Math.PI / 2);
 
+  // TV de tubo (CRT_Monitor do Game Ready Backrooms Asset Pack Vol. 2, já
+  // carregado em #backrooms-props) sobre uma caixa, no canto do fundo à
+  // direita, ligada na estática.
+  const tvCanvas = document.createElement('canvas');
+  tvCanvas.width = 96;
+  tvCanvas.height = 72;
+  const tvCtx = tvCanvas.getContext('2d');
+  const tvImage = tvCtx.createImageData(96, 72);
+  const tvTexture = new THREE.CanvasTexture(tvCanvas);
+  tvTexture.magFilter = THREE.NearestFilter;
+  const tvSpot = { x: 1.9, z: back - 0.55, ry: Math.PI + 0.5 };
+  box(0.62, 0.34, 0.5, lambert(0x8a6a48), tvSpot.x, 0.17, tvSpot.z, tvSpot.ry);
+  const tv = new THREE.Group();
+  tv.position.set(tvSpot.x, 0.34, tvSpot.z);
+  tv.rotation.y = tvSpot.ry;
+  group.add(tv);
+  const tvLight = new THREE.PointLight(0xc8d8ff, 0.5, 1.8, 1.6);
+  tvLight.position.set(0, 0.3, 0.45);
+  tv.add(tvLight);
+  let tvReady = false;
+  const buildTv = () => {
+    const source = document.getElementById('backrooms-props')?.getObject3D('mesh');
+    const node = source?.getObjectByName('CRT_Monitor') || source?.getObjectByName('ON_CRT_Monitor');
+    if (!node || tvReady) return Boolean(node);
+    tvReady = true;
+    const model = node.clone(true);
+    model.position.set(0, 0, 0);
+    // A tela do modelo olha para +X: gira para ela ficar em +Z.
+    model.rotation.set(0, -Math.PI / 2, 0);
+    model.scale.set(1, 1, 1);
+    model.traverse((child) => { child.visible = true; });
+    const holder = new THREE.Group();
+    holder.add(model);
+    holder.updateMatrixWorld(true);
+    let bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    holder.scale.setScalar(0.55 / Math.max(size.x, 0.01));
+    holder.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(holder);
+    const center = bounds.getCenter(new THREE.Vector3());
+    holder.position.set(-center.x, -bounds.min.y, -center.z);
+    tv.add(holder);
+    const real = bounds.getSize(new THREE.Vector3());
+    // Tela com estática colada na frente do monitor (+Z depois do giro).
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(real.x * 0.68, real.y * 0.6), new THREE.MeshBasicMaterial({ map: tvTexture, fog: false }));
+    screen.position.set(0, real.y * 0.57, real.z / 2 + 0.004);
+    tv.add(screen);
+    return true;
+  };
+  if (!buildTv()) document.getElementById('backrooms-props')?.addEventListener('model-loaded', buildTv, { once: true });
+  let staticAt = 0;
+
   // Sinalização da janela: quando ela abre, a moldura brilha em amarelo e
   // setas no carpete acendem em sequência até ela.
   const chevronMat = new THREE.MeshBasicMaterial({ map: chevronTexture(), transparent: true, depthWrite: false, fog: false, color: 0xffe14a });
@@ -433,6 +485,21 @@ export function buildDreamcoreRoom(group, dims) {
     },
     update(time) {
       const now = performance.now();
+      // Estática da TV.
+      if (now - staticAt > 70) {
+        staticAt = now;
+        const data = tvImage.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = Math.random() * 255;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v * 1.05;
+          data[i + 3] = 255;
+        }
+        tvCtx.putImageData(tvImage, 0, 0);
+        tvTexture.needsUpdate = true;
+        tvLight.intensity = 0.35 + Math.random() * 0.3;
+      }
       balloons.forEach((b) => {
         const y = b.y + Math.sin(time / 900 + b.phase) * 0.04;
         const x = b.x + Math.sin(time / 1300 + b.phase) * 0.03;
