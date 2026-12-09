@@ -238,3 +238,8 @@ modelos, pré-aquecimento de shaders e texturas e orçamento de luzes).
 - `special-elite.woff2` — Special Elite, da Astigmatic (Google Fonts), licença Apache 2.0.
 
 - `textures/limbo/olho-esclera.webp` e `textures/limbo/olho-pupila.webp`: olho fotográfico enviado pela autora, separado em esclera e pupila para a pupila seguir o jogador no quarto do limbo.
+
+`models/limbo-escorregador.glb` is "Slide PlayGround" by vaedskalw
+(https://sketchfab.com/3d-models/slide-playground-e59c8559ba42463881732790dcbfbb3c),
+licensed CC BY 4.0. It was simplified (about 78k to 20k triangles) and its
+textures were resized to 512 px WebP for the Quest.

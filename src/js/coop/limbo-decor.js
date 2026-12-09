@@ -351,23 +351,24 @@ export function buildDreamcoreRoom(group, dims) {
   box(0.03, 0.66, 0.92, lambert(0xf2e6c8), -halfW + 0.02, 1.45, 1.75);
   plane(0.84, 0.6, new THREE.MeshLambertMaterial({ map: paintingTexture() }), -halfW + 0.04, 1.45, 1.75, Math.PI / 2);
 
-  // Escorregador de parquinho no canto do fundo à esquerda.
-  const red = lambert(0xe8423a);
-  const yellow = lambert(0xffcf2e);
-  const blue = lambert(0x3a7de8);
-  const sx = -1.75;
-  const sz = 1.9;
-  [[-0.28, -0.22], [0.28, -0.22], [-0.28, 0.22], [0.28, 0.22]].forEach(([dx, dz]) => box(0.06, 1.25, 0.06, blue, sx + dx, 0.625, sz + dz));
-  box(0.66, 0.06, 0.54, yellow, sx, 1.2, sz);
-  box(0.66, 0.4, 0.04, yellow, sx, 1.42, sz + 0.25);
-  for (let i = 1; i < 5; i += 1) box(0.56, 0.035, 0.04, blue, sx, i * 0.24, sz + 0.25);
-  const ramp = Math.atan2(1.2, 1.5);
-  const rampLen = Math.hypot(1.2, 1.5);
-  const slide = box(0.52, 0.04, rampLen, red, sx + 0.1, 0.62, sz - 0.24 - 0.75);
-  slide.rotation.x = -ramp;
-  [-0.27, 0.27].forEach((dx) => {
-    const rail = box(0.04, 0.14, rampLen, red, sx + 0.1 + dx, 0.68, sz - 0.24 - 0.75);
-    rail.rotation.x = -ramp;
+  // Escorregador de parquinho no canto do fundo à esquerda: modelo
+  // "Slide PlayGround" (vaedskalw, CC BY 4.0), reduzido para o Quest.
+  const slide = new THREE.Group();
+  group.add(slide);
+  new THREE.GLTFLoader().load('assets/models/limbo-escorregador.glb?v=1', (gltf) => {
+    const model = gltf.scene;
+    let bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    // Lado comprido ao longo da parede esquerda (eixo z).
+    if (size.x > size.z) model.rotation.y = Math.PI / 2;
+    model.scale.setScalar(1.45 / size.y);
+    model.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(model);
+    const center = bounds.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -bounds.min.y, -center.z);
+    slide.add(model);
+    const footprint = bounds.getSize(new THREE.Vector3());
+    slide.position.set(-halfW + 0.12 + footprint.x / 2, 0, Math.min(back - 0.15 - footprint.z / 2, 1.3));
   });
 
   // Balões presos no chão, à frente e à esquerda.
