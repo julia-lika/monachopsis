@@ -10,6 +10,95 @@ const POOL_DEPTH = 8;
 
 const LOBBY_RESPAWN_MS = 10000;
 
+// ---------- água das Poolrooms: ondas e ondulações que se espalham ----------
+// Tudo no shader (sem geometria extra, leve para o Quest): umas ondas fracas
+// sempre balançando e até RIPPLE_COUNT anéis que nascem onde o jogador nada
+// ou anda na água e se abrem em círculo. As ondas só mexem na normal da
+// superfície, que distorce o reflexo do teto e as luzes.
+const RIPPLE_COUNT = 10;
+const RIPPLE_LIFE = 4.5;
+const WATER_UNIFORMS = {
+  uWaterTime: { value: 0 },
+  uWaterCeil: { value: 8.4 },
+  uRipples: { value: Array.from({ length: RIPPLE_COUNT }, () => new THREE.Vector4(0, 0, -100, 0)) },
+};
+let rippleNext = 0;
+
+export function addWaterRipple(x, z, strength = 1) {
+  const slot = WATER_UNIFORMS.uRipples.value[rippleNext];
+  slot.set(x, z, WATER_UNIFORMS.uWaterTime.value, strength);
+  rippleNext = (rippleNext + 1) % RIPPLE_COUNT;
+}
+
+// Outros scripts (monstro da água, testes) também podem fazer ondas.
+window.quantumWaterRipple = addWaterRipple;
+
+const WATER_GLSL = `
+  uniform float uWaterTime;
+  uniform float uWaterCeil;
+  uniform vec4 uRipples[${RIPPLE_COUNT}];
+  varying vec3 vWaterPos;
+  vec2 waterWave(vec2 p, vec2 dir, float k, float speed, float amp) {
+    return dir * (amp * k * cos(dot(dir, p) * k + uWaterTime * speed));
+  }
+  vec2 waterRippleG;
+  // Gradiente da altura da água (dh/dx, dh/dz) no ponto p (mundo, xz).
+  vec2 waterGrad(vec2 p) {
+    waterRippleG = vec2(0.0);
+    vec2 g = waterWave(p, vec2(0.8, 0.6), 1.6, 1.0, 0.010);
+    g += waterWave(p, vec2(-0.55, 0.83), 2.7, 1.5, 0.005);
+    g += waterWave(p, vec2(0.12, -0.99), 4.4, 2.1, 0.0022);
+    for (int i = 0; i < ${RIPPLE_COUNT}; i++) {
+      vec4 r = uRipples[i];
+      float age = uWaterTime - r.z;
+      if (age < 0.0 || age > ${RIPPLE_LIFE.toFixed(1)} || r.w <= 0.0) continue;
+      vec2 d = p - r.xy;
+      float dist = length(d) + 0.0001;
+      float front = dist - age * 0.85;
+      float env = exp(-front * front * 2.2) * exp(-age * 0.9) * r.w / (1.0 + dist * 1.5);
+      waterRippleG += (d / dist) * (cos(front * 17.0) * 0.26 * env);
+    }
+    return g + waterRippleG;
+  }
+`;
+
+// Liga as ondas num material da água (piscina funda e lâmina rasa).
+function waterShader(shader, extraOutput) {
+  Object.assign(shader.uniforms, WATER_UNIFORMS);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  const hook = shader.fragmentShader.includes('#include <opaque_fragment>')
+    ? '#include <opaque_fragment>'
+    : '#include <output_fragment>';
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${WATER_GLSL}`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      vec2 waterG = waterGrad(vWaterPos.xz);
+      vec3 waterN = normalize(vec3(-waterG.x, 1.0, -waterG.y));
+      normal = normalize((viewMatrix * vec4(waterN, 0.0)).xyz) * (gl_FrontFacing ? 1.0 : -1.0);`)
+    .replace(hook, `
+      // Reflexo do teto claro (com as placas de luz) distorcido pelas ondas.
+      if (gl_FrontFacing) {
+        vec3 waterView = normalize(vWaterPos - cameraPosition);
+        vec3 waterR = reflect(waterView, waterN);
+        float waterUp = max(waterR.y, 0.0);
+        vec2 waterHit = vWaterPos.xz + waterR.xz / max(waterR.y, 0.12) * (uWaterCeil - vWaterPos.y);
+        vec2 waterCell = abs(fract(waterHit / 2.1) - 0.5);
+        float waterPanel = smoothstep(0.32, 0.06, length(waterCell));
+        float waterFar = clamp(1.0 - distance(vWaterPos, cameraPosition) / 16.0, 0.0, 1.0);
+        float waterSchlick = 0.14 + 0.86 * pow(1.0 - clamp(-waterView.y, 0.0, 1.0), 5.0);
+        float waterRefl = smoothstep(0.05, 0.5, waterUp) * (0.3 + 0.4 * waterPanel * waterFar) * waterSchlick;
+        outgoingLight += vec3(0.62, 0.86, 0.84) * waterRefl;
+        // Anéis: a crista virada para a luz do teto brilha, o outro lado escurece.
+        float ringShade = dot(waterRippleG, normalize(vec2(0.35, 0.75)));
+        float ringLight = clamp(ringShade * 1.5, -0.22, 0.45) + clamp(length(waterRippleG) * 0.5, 0.0, 0.2);
+        outgoingLight = max(outgoingLight + vec3(0.45, 0.72, 0.7) * ringLight, vec3(0.0));
+      }
+      ${extraOutput}
+      ${hook}`);
+}
+
 AFRAME.registerComponent('quantum-map', {
   schema: {
     bitstring: { type: 'string', default: '010110101100' },
@@ -678,24 +767,33 @@ AFRAME.registerComponent('quantum-map', {
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#3a8f93';
-    ctx.fillRect(0, 0, 256, 256);
+    // Rede de cáusticas (luz refratada no fundo/na superfície): Worley F2-F1
+    // com pontos repetidos nas bordas para a textura emendar sem costura.
     const random = this.seededRandom('1011');
-    ctx.strokeStyle = 'rgba(190, 255, 250, 0.16)';
-    ctx.lineWidth = 1.5;
-    for (let index = 0; index < 60; index += 1) {
-      const x = random() * 256;
-      const y = random() * 256;
-      const r = 8 + random() * 22;
-      // Desenha nas 9 posições vizinhas para a textura repetir sem emenda.
-      for (let ox = -256; ox <= 256; ox += 256) {
-        for (let oy = -256; oy <= 256; oy += 256) {
-          ctx.beginPath();
-          ctx.ellipse(x + ox, y + oy, r, r * (0.4 + random() * 0.4), random() * Math.PI, 0, Math.PI * 1.4);
-          ctx.stroke();
-        }
+    const points = Array.from({ length: 22 }, () => [random() * 256, random() * 256]);
+    const img = ctx.createImageData(256, 256);
+    for (let y = 0; y < 256; y += 1) {
+      for (let x = 0; x < 256; x += 1) {
+        let f1 = 1e9;
+        let f2 = 1e9;
+        points.forEach(([px, py]) => {
+          for (let ox = -256; ox <= 256; ox += 256) {
+            for (let oy = -256; oy <= 256; oy += 256) {
+              const d = Math.hypot(x - px - ox, y - py - oy);
+              if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+            }
+          }
+        });
+        const line = Math.max(0, 1 - (f2 - f1) / 9);
+        const glow = line * line;
+        const i = (y * 256 + x) * 4;
+        img.data[i] = 58 + glow * 120;
+        img.data[i + 1] = 143 + glow * 100;
+        img.data[i + 2] = 147 + glow * 95;
+        img.data[i + 3] = 255;
       }
     }
+    ctx.putImageData(img, 0, 0);
     const map = new THREE.CanvasTexture(canvas);
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
@@ -709,17 +807,11 @@ AFRAME.registerComponent('quantum-map', {
       roughness: 0.06,
       metalness: 0,
     });
-    material.onBeforeCompile = (shader) => {
-      const hook = shader.fragmentShader.includes('#include <opaque_fragment>')
-        ? '#include <opaque_fragment>'
-        : '#include <output_fragment>';
-      shader.fragmentShader = shader.fragmentShader.replace(hook, `
+    material.onBeforeCompile = (shader) => waterShader(shader, `
         // Fresnel: de cima, abismo; de lado, reflexo frio da superfície.
-        float waterFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
-        float waterFresnel = pow(1.0 - waterFacing, 4.0);
-        outgoingLight = outgoingLight * (0.25 + 0.75 * waterFresnel) + vec3(0.02, 0.09, 0.1) * waterFresnel;
-        ${hook}`);
-    };
+        float deepFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
+        float deepFresnel = pow(1.0 - deepFacing, 4.0);
+        outgoingLight = outgoingLight * (0.25 + 0.75 * deepFresnel) + vec3(0.02, 0.09, 0.1) * deepFresnel;`);
     return material;
   },
 
@@ -737,17 +829,13 @@ AFRAME.registerComponent('quantum-map', {
       roughness: 0.05,
       metalness: 0,
     });
-    material.onBeforeCompile = (shader) => {
-      const hook = shader.fragmentShader.includes('#include <opaque_fragment>')
-        ? '#include <opaque_fragment>'
-        : '#include <output_fragment>';
-      shader.fragmentShader = shader.fragmentShader.replace(hook, `
+    material.onBeforeCompile = (shader) => waterShader(shader, `
         float shallowFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
         float shallowFresnel = pow(1.0 - shallowFacing, 3.0);
         diffuseColor.a = mix(diffuseColor.a, 0.9, shallowFresnel);
-        outgoingLight += vec3(0.03, 0.12, 0.13) * shallowFresnel;
-        ${hook}`);
-    };
+        // Onde a onda inclina, a lâmina fica mais visível (brilho das cristas).
+        diffuseColor.a = min(1.0, diffuseColor.a + length(waterG) * 0.9);
+        outgoingLight += vec3(0.03, 0.12, 0.13) * shallowFresnel;`);
     return material;
   },
 
@@ -755,6 +843,49 @@ AFRAME.registerComponent('quantum-map', {
     const map = this.materials?.water?.map;
     if (!map) return;
     map.offset.set((time * 0.000012) % 1, (time * 0.000007) % 1);
+    WATER_UNIFORMS.uWaterTime.value = time / 1000;
+    WATER_UNIFORMS.uWaterCeil.value = this.theme?.wallHeight || 8.4;
+    this.spawnRipples(time);
+  },
+
+  // Anéis na água onde o jogador se mexe (nadando ou andando na lâmina rasa)
+  // e onde as mãos batem na superfície no VR.
+  spawnRipples(time) {
+    const player = window.quantumPlayer;
+    const tracker = document.getElementById('player')?.components['xr-hands'];
+    if (!tracker || !player?.active || window.quantumLimbo?.active) return;
+    const head = tracker.head.world;
+    this.rippleState = this.rippleState || { x: head.x, z: head.z, at: 0, swimming: false, hands: {} };
+    const state = this.rippleState;
+    const moved = Math.hypot(head.x - state.x, head.z - state.z);
+    // Caiu na água funda: um splash maior.
+    if (player.swimming && !state.swimming) {
+      addWaterRipple(head.x, head.z, 2.2);
+      state.at = time;
+    }
+    state.swimming = Boolean(player.swimming);
+    const gap = player.swimming ? 260 : 380;
+    if (moved > 0.22 && time - state.at > gap) {
+      addWaterRipple(head.x, head.z, player.swimming ? 1.2 : 0.7);
+      state.x = head.x;
+      state.z = head.z;
+      state.at = time;
+    } else if (time - state.at > 1600 && player.swimming) {
+      // Boiando parado: anel fraquinho de vez em quando.
+      addWaterRipple(head.x, head.z, 0.35);
+      state.at = time;
+    }
+    if (!tracker.inVr) return;
+    ['left', 'right'].forEach((side) => {
+      const hand = tracker.hands?.[side];
+      const last = state.hands[side] || (state.hands[side] = { at: 0, x: 0, z: 0 });
+      if (!hand?.tracked || Math.abs(hand.world.y - POOL_WATER_LEVEL) > 0.12) return;
+      if (Math.hypot(hand.world.x - last.x, hand.world.z - last.z) < 0.12 || time - last.at < 200) return;
+      addWaterRipple(hand.world.x, hand.world.z, 0.8);
+      last.x = hand.world.x;
+      last.z = hand.world.z;
+      last.at = time;
+    });
   },
 
   addStaticMesh(name, buffers, material) {
