@@ -173,6 +173,10 @@ Provided by the project owner (original file names kept as reference):
   the yellow door to the next floor opens (single player and duo explorer).
 - `audio/door-bang-echo.mp3`: "door bang echo" (tanweraman, 505135). Plays a
   few times while the partygoer pounds on the operator's closed iron door.
+- `audio/radio-static-in.mp3` and `audio/radio-static-out.mp3`: two short cuts
+  (0.5 s and 0.6 s, faded and loudness-normalised) of "radio static"
+  (freesound_community, 6382). They play at the start and end of each sentence
+  in the duo voice chat, for the explorer and the operator.
   `audio/door-bang.mp3` is its first hit alone, played when the door shuts.
 - `audio/almond-gulp.mp3`: one gulp cut from "gulping water" (freesound_community,
   83421). Plays when the player drinks Almond Water.

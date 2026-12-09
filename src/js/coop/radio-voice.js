@@ -1,5 +1,5 @@
 // Voz do parceiro com cara de rádio (walkie-talkie): banda estreita, um pouco
-// de distorção, chiado de fundo e um "tchk" de squelch quando a pessoa começa
+// de distorção, chiado de fundo e uma estática de rádio quando a pessoa começa
 // e termina de falar. Se o navegador não tiver Web Audio, a voz toca normal.
 
 const OPEN_LEVEL = 0.02; // volume (RMS) que conta como "começou a falar"
@@ -7,6 +7,7 @@ const CLOSE_LEVEL = 0.012;
 const HANGOVER_MS = 380; // silêncio até considerar que parou de falar
 const HISS_IDLE = 0.0018; // chiado bem baixo com o rádio em espera
 const HISS_TALK = 0.009; // chiado durante a fala
+const STATIC_VOLUME = 0.5; // estática do começo e do fim da fala
 
 function distortionCurve(amount) {
   const curve = new Float32Array(1024);
@@ -150,14 +151,40 @@ export function radioVoice(audio) {
     hiss.start();
 
     squelchBuffer = noiseBuffer(ctx, 0.25);
+    loadStatic();
     resume();
     return true;
   }
 
-  // "Tchk": estouro curto de estática + um clique grave, como apertar e
-  // soltar o botão do rádio.
+  // Estática de rádio no começo e no fim de cada fala (freesound
+  // "radio-static-6382", cortada em dois pedaços). Enquanto os arquivos não
+  // carregam, vale um estouro curto de chiado sintético.
+  const STATIC_FILES = { open: 'assets/audio/radio-static-in.mp3?v=1', close: 'assets/audio/radio-static-out.mp3?v=1' };
+  const staticBuffers = {};
+  function loadStatic() {
+    Object.entries(STATIC_FILES).forEach(([key, url]) => {
+      if (staticBuffers[key] !== undefined) return;
+      staticBuffers[key] = null;
+      fetch(url)
+        .then((response) => response.arrayBuffer())
+        .then((data) => new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail)))
+        .then((buffer) => { staticBuffers[key] = buffer; })
+        .catch(() => { delete staticBuffers[key]; });
+    });
+  }
+
   function squelch(open) {
     const t = ctx.currentTime;
+    const file = staticBuffers[open ? 'open' : 'close'];
+    if (file) {
+      const source = ctx.createBufferSource();
+      source.buffer = file;
+      const gain = ctx.createGain();
+      gain.gain.value = STATIC_VOLUME;
+      source.connect(gain).connect(ctx.destination);
+      source.start(t);
+      return;
+    }
     const burst = ctx.createBufferSource();
     burst.buffer = squelchBuffer;
     const band = ctx.createBiquadFilter();
@@ -172,18 +199,6 @@ export function radioVoice(audio) {
     burst.connect(band).connect(gain).connect(ctx.destination);
     burst.start(t);
     burst.stop(t + length + 0.02);
-
-    const click = ctx.createOscillator();
-    click.type = 'square';
-    click.frequency.setValueAtTime(open ? 1100 : 700, t);
-    click.frequency.exponentialRampToValueAtTime(open ? 380 : 180, t + 0.03);
-    const clickGain = ctx.createGain();
-    clickGain.gain.setValueAtTime(0.0001, t);
-    clickGain.gain.exponentialRampToValueAtTime(0.05, t + 0.002);
-    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    click.connect(clickGain).connect(ctx.destination);
-    click.start(t);
-    click.stop(t + 0.05);
   }
 
   function setHiss(level) {

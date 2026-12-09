@@ -6,7 +6,7 @@
 // conversam por BroadcastChannel. Serve para testar sem rede (sem voz).
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-import { radioVoice } from './radio-voice.js?v=mic3';
+import { radioVoice } from './radio-voice.js?v=estatica1';
 
 const PEER_PREFIX = 'quantum-backrooms-sala-';
 
