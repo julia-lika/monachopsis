@@ -341,6 +341,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     host.code = roomCode;
     host.link = createCoopLink({ role: 'host', code: roomCode, stream: host.mic });
     const link = host.link;
+    if (host.muted) link.setMuted?.(true);
     link.on('status', (text) => { host.status = text; });
     link.on('open', () => {
       host.relay = Boolean(link.relay);

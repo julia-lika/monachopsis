@@ -11,6 +11,19 @@ const ORANGE_DIM = 'rgba(255, 154, 60, 0.45)';
 const ORANGE_FAINT = 'rgba(255, 154, 60, 0.14)';
 const RED = '#ff5a6e';
 const AMBER = '#ffe14a';
+// Botão do microfone (só no duo), em coordenadas do canvas 704x480.
+const QLINK_MIC_BTN = { x: 22, y: 246, w: 311, h: 60 };
+const QLINK_CW = 704;
+const QLINK_CH = 480;
+// Mesmo botão no painel, em metros (centro e meia largura/altura).
+const QLINK_MIC_LOCAL = {
+  x: ((QLINK_MIC_BTN.x + QLINK_MIC_BTN.w / 2) / QLINK_CW - 0.5) * PANEL_WIDTH,
+  y: (0.5 - (QLINK_MIC_BTN.y + QLINK_MIC_BTN.h / 2) / QLINK_CH) * PANEL_HEIGHT,
+  hw: (QLINK_MIC_BTN.w / QLINK_CW) * PANEL_WIDTH * 0.5 + 0.012,
+  hh: (QLINK_MIC_BTN.h / QLINK_CH) * PANEL_HEIGHT * 0.5 + 0.012,
+};
+const QLINK_POKE_IN = 0.035; // dedo a menos disso do painel conta como toque
+const QLINK_POKE_OUT = 0.06;
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -102,8 +115,23 @@ AFRAME.registerComponent('wrist-hud', {
       if (!tracker?.inVr || !other?.tracked) return;
       this.el.object3D.getWorldPosition(this.panelWorld);
       if (other.world.distanceTo(this.panelWorld) > 0.25) return;
-      window.quantumCoop.toggleMute?.();
+      this.pressMic();
     };
+    // Desktop: clicar no botão do painel na tela.
+    this.onScreenClick = (event) => {
+      if (!window.quantumCoop?.active || !this.screen.classList.contains('open')) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * QLINK_CW;
+      const y = ((event.clientY - rect.top) / rect.height) * QLINK_CH;
+      if (x < QLINK_MIC_BTN.x || x > QLINK_MIC_BTN.x + QLINK_MIC_BTN.w || y < QLINK_MIC_BTN.y || y > QLINK_MIC_BTN.y + QLINK_MIC_BTN.h) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.pressMic();
+    };
+    this.canvas.addEventListener('pointerdown', this.onScreenClick);
+    this.pokeLocal = new THREE.Vector3();
+    this.poking = false;
+    this.lastMicPress = 0;
     this.onMute = () => this.draw();
     this.el.sceneEl.addEventListener('survival-updated', this.onSurvival);
     this.el.sceneEl.addEventListener('coop-mute-changed', this.onMute);
@@ -116,11 +144,37 @@ AFRAME.registerComponent('wrist-hud', {
     this.el.sceneEl.removeEventListener('coop-mute-changed', this.onMute);
     this.el.parentEl?.removeEventListener('hand-pinchstart', this.onPinch);
     window.removeEventListener('keydown', this.onKey);
+    this.canvas.removeEventListener('pointerdown', this.onScreenClick);
     this.screen.remove();
     this.el.removeObject3D('mesh');
     this.panel.geometry.dispose();
     this.material.dispose();
     this.texture.dispose();
+  },
+
+  pressMic() {
+    const now = performance.now();
+    if (now - this.lastMicPress < 700) return;
+    this.lastMicPress = now;
+    window.quantumCoop?.toggleMute?.();
+  },
+
+  // VR: encostar a ponta do dedo da outra mão no botão do microfone.
+  updatePoke() {
+    const tracker = this.el.parentEl?.components['xr-hands'];
+    const other = tracker?.hands[this.data.hand === 'left' ? 'right' : 'left'];
+    if (!window.quantumCoop?.active || !tracker?.inVr || this.opacity < 0.5 || !other?.tracked) {
+      this.poking = false;
+      return;
+    }
+    const p = this.el.object3D.worldToLocal(this.pokeLocal.copy(other.pinchWorld));
+    const inside = Math.abs(p.x - QLINK_MIC_LOCAL.x) < QLINK_MIC_LOCAL.hw && Math.abs(p.y - QLINK_MIC_LOCAL.y) < QLINK_MIC_LOCAL.hh;
+    if (!this.poking && inside && Math.abs(p.z) < QLINK_POKE_IN) {
+      this.poking = true;
+      this.pressMic();
+    } else if (this.poking && (!inside || Math.abs(p.z) > QLINK_POKE_OUT)) {
+      this.poking = false;
+    }
   },
 
   draw() {
@@ -228,13 +282,18 @@ AFRAME.registerComponent('wrist-hud', {
     if (coop) {
       // No duo este espaço é o botão do microfone (o estado do visor vai no medidor de energia).
       const muted = Boolean(coop.muted);
-      roundRect(ctx, pad - 8, pad + 216, column + 4, 60, 8);
-      ctx.fillStyle = muted ? 'rgba(255, 90, 110, 0.18)' : 'rgba(255, 154, 60, 0.08)';
+      roundRect(ctx, QLINK_MIC_BTN.x, QLINK_MIC_BTN.y, QLINK_MIC_BTN.w, QLINK_MIC_BTN.h, 8);
+      ctx.fillStyle = muted ? 'rgba(255, 90, 110, 0.28)' : 'rgba(255, 154, 60, 0.16)';
       ctx.fill();
-      ctx.strokeStyle = muted ? RED : ORANGE_DIM;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = muted ? RED : ORANGE;
+      ctx.lineWidth = 3;
       ctx.stroke();
       chip('MICROFONE', muted ? '✕ MUDO' : '● ABERTO', true, pad, pad + 224, muted ? RED : ORANGE);
+      ctx.font = `bold 15px ${mono}`;
+      ctx.fillStyle = muted ? RED : ORANGE;
+      ctx.textAlign = 'right';
+      ctx.fillText(muted ? 'TOQUE: ABRIR' : 'TOQUE: MUTAR', QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12, QLINK_MIC_BTN.y + 34);
+      ctx.textAlign = 'left';
     } else {
       chip('VISOR ZETA', visor ? '● ATIVO' : '○ DESLIG.', visor, pad, pad + 224, '#c9a3ff');
     }
@@ -267,7 +326,7 @@ AFRAME.registerComponent('wrist-hud', {
     ctx.fillStyle = ORANGE_DIM;
     const stamp = new Date().toTimeString().slice(0, 8);
     spacedText(ctx, `LINK ATIVO // ${stamp}`, pad, height - pad - 14, 2);
-    const hint = window.quantumCoop?.active ? '[V] OU PINÇA AQUI: MUDO' : '[H] FECHA NO DESKTOP';
+    const hint = window.quantumCoop?.active ? '[V] OU TOQUE NO MIC' : '[H] FECHA NO DESKTOP';
     const hintWidth = ctx.measureText(hint).width + hint.length * 2;
     spacedText(ctx, hint, width - pad - hintWidth, height - pad - 14, 2);
 
@@ -304,6 +363,8 @@ AFRAME.registerComponent('wrist-hud', {
     const onScreen = enabled && !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active);
     if (onScreen && !this.screen.classList.contains('open')) this.draw();
     this.screen.classList.toggle('open', onScreen);
+    // No duo o botão do microfone do painel na tela aceita clique.
+    this.canvas.style.pointerEvents = onScreen && window.quantumCoop?.active ? 'auto' : 'none';
 
     // Aparece e some com um fade curto.
     const step = Math.min(1, (delta / 1000) * 6);
@@ -312,5 +373,6 @@ AFRAME.registerComponent('wrist-hud', {
     if (show && previous < 0.05) this.draw();
     this.material.opacity = this.opacity;
     this.el.object3D.visible = this.opacity > 0.02;
+    this.updatePoke();
   },
 });

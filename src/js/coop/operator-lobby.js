@@ -3,7 +3,7 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=radio2';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=micbtn1';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
 import { normalizeRoomCode } from './coop-net.js?v=radio2';
 import { COOP } from './coop-world.js?v=20261208-slice3';
@@ -41,6 +41,13 @@ const MIC = { cellX: 2.35, cellZ: 3.25 };
 const MIC_DISTANCE = 1.3;
 const PRESS_DISTANCE = 1.7;
 const TOUCH_RADIUS = 0.24;
+// Botão do mic no VR: encostar (com folga para sair antes de valer de novo),
+// pinça/gatilho com a mão perto, ou apontar o laser da mão para ele.
+const MIC_TOUCH = 0.22;
+const MIC_RELEASE = 0.34;
+const MIC_PINCH = 0.4;
+const MIC_AIM = 0.16;
+const MIC_AIM_RANGE = 4;
 const REDRAW_MS = 160;
 
 let host = null;
@@ -156,6 +163,9 @@ AFRAME.registerComponent('operator-lobby', {
     this.button.addEventListener('click', this.onClick);
     this.micButton.addEventListener('click', this.onMicClick);
     this.el.sceneEl.addEventListener('coop-mute-changed', this.onMuteChanged);
+    this.player = document.getElementById('player');
+    this.onPinch = ({ detail }) => this.pinchMic(detail?.hand);
+    this.player?.addEventListener('hand-pinchstart', this.onPinch);
     this.placeInLobby(Boolean(window.quantumWorld && window.quantumPlayer?.floor === 0));
   },
 
@@ -164,6 +174,30 @@ AFRAME.registerComponent('operator-lobby', {
     if (this.data.guest) return;
     window.removeEventListener('keydown', this.onKey);
     this.el.sceneEl.removeEventListener('coop-mute-changed', this.onMuteChanged);
+    this.player?.removeEventListener('hand-pinchstart', this.onPinch);
+  },
+
+  // VR: pinça (mão) ou gatilho (controle) com a mão perto do botão do mic ou
+  // com o laser da mão apontado para ele.
+  pinchMic(side) {
+    if (!host || !this.el.object3D.visible || !this.micButton) return;
+    const tracker = this.player?.components['xr-hands'];
+    const hand = tracker?.hands?.[side];
+    if (!tracker?.inVr || !hand?.tracked) return;
+    this.micButton.object3D.getWorldPosition(this.micWorld);
+    if (hand.world.distanceTo(this.micWorld) < MIC_PINCH) {
+      this.pressMic();
+      return;
+    }
+    if (!hand.rayValid) return;
+    const matrix = this.player.object3D.matrixWorld;
+    const origin = hand.rayOrigin.clone().applyMatrix4(matrix);
+    const direction = hand.rayDirection.clone().transformDirection(matrix);
+    const toButton = this.micWorld.clone().sub(origin);
+    const along = toButton.dot(direction);
+    if (along <= 0 || along > MIC_AIM_RANGE) return;
+    const miss = toButton.sub(direction.multiplyScalar(along)).length();
+    if (miss < MIC_AIM) this.pressMic();
   },
 
   // Poste com o botão do microfone: encostar a mão (VR), clicar ou E por perto.
@@ -221,13 +255,13 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillText(muted ? 'MIC MUDO' : 'MIC ABERTO', 192, 66);
     ctx.font = '22px "Courier New", monospace';
     ctx.fillStyle = '#d8bc75';
-    ctx.fillText('ENCOSTE, CLIQUE, E OU V', 192, 118);
+    ctx.fillText('ENCOSTE, PINÇA, CLIQUE OU V', 192, 118);
     this.micTexture.needsUpdate = true;
   },
 
   pressMic() {
     const now = performance.now();
-    if (now - this.lastMicPress < 600) return;
+    if (now - this.lastMicPress < 900) return;
     this.lastMicPress = now;
     toggleMute();
   },
@@ -530,9 +564,15 @@ AFRAME.registerComponent('operator-lobby', {
     this.micButton.object3D.getWorldPosition(this.micWorld);
     ['left', 'right'].forEach((side) => {
       const hand = tracker.hands?.[side];
-      const touching = Boolean(hand?.tracked && hand.world && hand.world.distanceTo(this.micWorld) < TOUCH_RADIUS * 0.8);
-      if (touching && !this.micTouching[side]) this.pressMic();
-      this.micTouching[side] = touching;
+      // Com folga: só vale de novo depois de afastar a mão (tremida do
+      // tracking na borda fazia o mic ligar e desligar sozinho).
+      const distance = hand?.tracked && hand.world ? hand.world.distanceTo(this.micWorld) : Infinity;
+      if (!this.micTouching[side] && distance < MIC_TOUCH) {
+        this.micTouching[side] = true;
+        this.pressMic();
+      } else if (this.micTouching[side] && distance > MIC_RELEASE) {
+        this.micTouching[side] = false;
+      }
     });
   },
 
