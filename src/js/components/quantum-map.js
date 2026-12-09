@@ -83,17 +83,13 @@ function waterShader(shader, extraOutput) {
         vec3 waterView = normalize(vWaterPos - cameraPosition);
         vec3 waterR = reflect(waterView, waterN);
         float waterUp = max(waterR.y, 0.0);
-        vec2 waterHit = vWaterPos.xz + waterR.xz / max(waterR.y, 0.12) * (uWaterCeil - vWaterPos.y);
-        vec2 waterCell = abs(fract(waterHit / 2.1) - 0.5);
-        float waterPanel = smoothstep(0.32, 0.06, length(waterCell));
-        float waterFar = clamp(1.0 - distance(vWaterPos, cameraPosition) / 16.0, 0.0, 1.0);
         float waterSchlick = 0.14 + 0.86 * pow(1.0 - clamp(-waterView.y, 0.0, 1.0), 5.0);
-        float waterRefl = smoothstep(0.05, 0.5, waterUp) * (0.3 + 0.4 * waterPanel * waterFar) * waterSchlick;
-        outgoingLight += vec3(0.62, 0.86, 0.84) * waterRefl;
+        float waterRefl = smoothstep(0.05, 0.5, waterUp) * 0.45 * waterSchlick;
+        outgoingLight += vec3(0.55, 0.72, 0.95) * waterRefl;
         // Anéis: a crista virada para a luz do teto brilha, o outro lado escurece.
         float ringShade = dot(waterRippleG, normalize(vec2(0.35, 0.75)));
         float ringLight = clamp(ringShade * 1.5, -0.22, 0.45) + clamp(length(waterRippleG) * 0.5, 0.0, 0.2);
-        outgoingLight = max(outgoingLight + vec3(0.45, 0.72, 0.7) * ringLight, vec3(0.0));
+        outgoingLight = max(outgoingLight + vec3(0.45, 0.62, 0.9) * ringLight, vec3(0.0));
       }
       ${extraOutput}
       ${hook}`);
@@ -767,29 +763,20 @@ AFRAME.registerComponent('quantum-map', {
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
-    // Rede de cáusticas (luz refratada no fundo/na superfície): Worley F2-F1
-    // com pontos repetidos nas bordas para a textura emendar sem costura.
-    const random = this.seededRandom('1011');
-    const points = Array.from({ length: 22 }, () => [random() * 256, random() * 256]);
+    // Azul da água do modelo "VR-Animation water cube" (hantaro1917, CC BY
+    // 4.0): cor lisa com variações bem suaves e largas (sem células nem
+    // pontos que se repetem), para o brilho vir das ondas e das luzes.
     const img = ctx.createImageData(256, 256);
+    const waves = [[1, 2, 0.3], [3, 1, 1.7], [2, -3, 4.1], [-4, 1, 2.6]];
     for (let y = 0; y < 256; y += 1) {
       for (let x = 0; x < 256; x += 1) {
-        let f1 = 1e9;
-        let f2 = 1e9;
-        points.forEach(([px, py]) => {
-          for (let ox = -256; ox <= 256; ox += 256) {
-            for (let oy = -256; oy <= 256; oy += 256) {
-              const d = Math.hypot(x - px - ox, y - py - oy);
-              if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
-            }
-          }
-        });
-        const line = Math.max(0, 1 - (f2 - f1) / 9);
-        const glow = line * line;
+        let v = 0;
+        waves.forEach(([kx, ky, ph]) => { v += Math.sin(((kx * x + ky * y) / 256) * Math.PI * 2 + ph); });
+        v /= waves.length;
         const i = (y * 256 + x) * 4;
-        img.data[i] = 58 + glow * 120;
-        img.data[i + 1] = 143 + glow * 100;
-        img.data[i + 2] = 147 + glow * 95;
+        img.data[i] = 82 + v * 10;
+        img.data[i + 1] = 133 + v * 14;
+        img.data[i + 2] = 222 + v * 14;
         img.data[i + 3] = 255;
       }
     }
@@ -811,7 +798,7 @@ AFRAME.registerComponent('quantum-map', {
         // Fresnel: de cima, abismo; de lado, reflexo frio da superfície.
         float deepFacing = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
         float deepFresnel = pow(1.0 - deepFacing, 4.0);
-        outgoingLight = outgoingLight * (0.25 + 0.75 * deepFresnel) + vec3(0.02, 0.09, 0.1) * deepFresnel;`);
+        outgoingLight = outgoingLight * (0.3 + 0.7 * deepFresnel) + vec3(0.02, 0.06, 0.16) * deepFresnel;`);
     return material;
   },
 
@@ -821,9 +808,9 @@ AFRAME.registerComponent('quantum-map', {
   createShallowWaterMaterial(map) {
     const material = new THREE.MeshStandardMaterial({
       map,
-      color: '#7fd6d2',
+      color: '#7fa6e8',
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.5,
       side: THREE.DoubleSide,
       depthWrite: false,
       roughness: 0.05,
@@ -835,7 +822,7 @@ AFRAME.registerComponent('quantum-map', {
         diffuseColor.a = mix(diffuseColor.a, 0.9, shallowFresnel);
         // Onde a onda inclina, a lâmina fica mais visível (brilho das cristas).
         diffuseColor.a = min(1.0, diffuseColor.a + length(waterG) * 0.9);
-        outgoingLight += vec3(0.03, 0.12, 0.13) * shallowFresnel;`);
+        outgoingLight += vec3(0.03, 0.07, 0.18) * shallowFresnel;`);
     return material;
   },
 

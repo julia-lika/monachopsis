@@ -243,3 +243,8 @@ modelos, pré-aquecimento de shaders e texturas e orçamento de luzes).
 (https://sketchfab.com/3d-models/slide-playground-e59c8559ba42463881732790dcbfbb3c),
 licensed CC BY 4.0. It was simplified (about 78k to 20k triangles) and its
 textures were resized to 512 px WebP for the Quest.
+
+The Poolrooms water colour and gloss (js/components/quantum-map.js) follow the
+material of "VR-Animation water cube" by hantaro1917
+(https://sketchfab.com/3d-models/vr-animation-water-cube-40b1b0aeea1e480a8857dea953e3b9dd),
+licensed CC BY 4.0. The model file itself is not shipped.
