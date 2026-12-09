@@ -156,12 +156,27 @@ export function iceServersFromUrl(search = globalThis.location?.search || '') {
 // na mesma rede: com o microfone liberado, o navegador mostra os endereços
 // locais de verdade em vez de nomes .local, que o Quest nem sempre resolve.
 // Não espera para sempre: sem resposta em `ms`, segue sem microfone.
+// Um pedido só por vez: se a resposta chegar depois do prazo (no VR o aviso de
+// permissão pode demorar ou só aparecer fora do modo imersivo), ela não se
+// perde e a conexão usa o microfone quando ele chegar.
+let micRequest = null;
+function askMicrophone() {
+  if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error('sem getUserMedia'));
+  if (!micRequest) {
+    micRequest = navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    }).catch((error) => {
+      micRequest = null;
+      throw error;
+    });
+  }
+  return micRequest;
+}
+
 export async function requestMicrophone(ms = 5000) {
   if (!navigator.mediaDevices?.getUserMedia) return null;
-  const ask = navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: false,
-  }).catch(() => null);
+  const ask = askMicrophone().catch(() => null);
   const timer = new Promise((resolve) => { window.setTimeout(() => resolve(null), ms); });
   return Promise.race([ask, timer]);
 }
@@ -443,13 +458,8 @@ function peerLink(link, events) {
       events.emit('voice', { state: 'off', reason: 'este navegador não toca voz pelo servidor' });
       return false;
     }
-    let stream;
-    try {
-      stream = await microphone();
-    } catch {
-      events.emit('voice', { state: 'no-mic', reason: 'microfone negado: você ouve, mas não fala' });
-      return false;
-    }
+    const stream = await micOrPlaceholder((mic) => voice.start(mic, (data) => relaySend('voice', data)));
+    if (!stream || stream !== localStream) return false;
     return voice.start(stream, (data) => relaySend('voice', data));
   }
 
@@ -532,11 +542,45 @@ function peerLink(link, events) {
 
   async function microphone() {
     if (localStream) return localStream;
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: false,
-    });
+    localStream = await askMicrophone();
+    applyMute();
     return localStream;
+  }
+
+  function applyMute() {
+    localStream?.getAudioTracks().forEach((track) => { track.enabled = !link.muted; });
+  }
+
+  // Trilha de áudio muda, só para a chamada abrir já com lugar para a voz.
+  function silentStream() {
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      return new Context().createMediaStreamDestination().stream;
+    } catch {
+      return null;
+    }
+  }
+
+  // Microfone se ele vier logo; senão abre com uma trilha muda e troca pela
+  // do microfone quando a permissão for dada (no VR o aviso pode demorar).
+  async function micOrPlaceholder(onLate) {
+    const quick = await Promise.race([
+      microphone().catch(() => null),
+      new Promise((resolve) => { window.setTimeout(() => resolve(null), 3000); }),
+    ]);
+    if (quick) return quick;
+    events.emit('voice', { state: 'no-mic', reason: 'aguardando a permissão do microfone' });
+    microphone().then(onLate).catch(() => events.emit('voice', { state: 'no-mic', reason: 'microfone negado: você ouve, mas não fala' }));
+    return silentStream();
+  }
+
+  function swapInMic(remoteCall, stream) {
+    const track = stream?.getAudioTracks()[0];
+    const sender = remoteCall?.peerConnection?.getSenders().find((item) => item.track?.kind === 'audio');
+    if (!track || !sender) return;
+    sender.replaceTrack(track)
+      .then(() => events.emit('voice', { state: 'on' }))
+      .catch(() => {});
   }
 
   // O explorador fica esperando no máximo CONNECT_TIMEOUT_MS, contados desde o
@@ -614,9 +658,9 @@ function peerLink(link, events) {
   });
   // O operador atende a chamada de voz do explorador com o próprio microfone.
   peer.on('call', async (incoming) => {
-    try {
-      incoming.answer(await microphone());
-    } catch {
+    const stream = await micOrPlaceholder((mic) => swapInMic(incoming, mic));
+    if (stream) incoming.answer(stream);
+    else {
       incoming.answer();
       events.emit('voice', { state: 'no-mic', reason: 'microfone negado: você ouve, mas não fala' });
     }
@@ -667,19 +711,26 @@ function peerLink(link, events) {
   };
   // O explorador liga para o operador (o operador atende em peer.on('call')).
   link.startVoice = async () => {
-    let stream;
-    try {
-      stream = await microphone();
-    } catch {
+    let outgoing = null;
+    const stream = await micOrPlaceholder((mic) => {
+      if (link.relay) voice.start(mic, (data) => relaySend('voice', data));
+      else swapInMic(outgoing, mic);
+    });
+    if (!stream) {
       events.emit('voice', { state: 'no-mic', reason: 'microfone negado' });
       return false;
     }
-    if (link.relay) return voice.start(stream, (data) => relaySend('voice', data));
-    if (link.role === 'guest') playRemote(peer.call(hostId, stream));
+    if (link.relay) return stream === localStream ? voice.start(stream, (data) => relaySend('voice', data)) : false;
+    if (link.role === 'guest') {
+      outgoing = peer.call(hostId, stream);
+      playRemote(outgoing);
+    }
     return true;
   };
+  link.muted = false;
   link.setMuted = (muted) => {
-    localStream?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
+    link.muted = Boolean(muted);
+    applyMute();
   };
   link.close = () => {
     window.clearTimeout(timeout);
