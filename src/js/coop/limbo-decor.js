@@ -144,8 +144,8 @@ function paintingTexture() {
 }
 
 // Olhos animados (GIF "eyes" de doombringer64, DeviantArt), virados numa folha
-// de 6x10 quadros. Cada olho na parede toca a animação com a sua própria fase.
-const EYE_ASPECT = 312 / 108;
+// de 6x10 quadros, recortando só um olho de cada quadro. Cada olho na parede toca a animação com a sua própria fase.
+const EYE_ASPECT = 108 / 72;
 const EYE_COLS = 6;
 const EYE_ROWS = 10;
 const EYE_FRAMES = 60;
@@ -153,7 +153,7 @@ const EYE_FRAME_MS = 50;
 let eyeSheet = null;
 function eyeMaterial() {
   if (!eyeSheet) {
-    eyeSheet = new THREE.TextureLoader().load('assets/textures/limbo/olhos-gif.webp?v=1');
+    eyeSheet = new THREE.TextureLoader().load('assets/textures/limbo/olho-gif.webp?v=1');
     if ('colorSpace' in eyeSheet) eyeSheet.colorSpace = THREE.SRGBColorSpace;
     eyeSheet.minFilter = THREE.LinearFilter;
     eyeSheet.generateMipmaps = false;
@@ -323,11 +323,13 @@ export function buildDreamcoreRoom(group, dims) {
     mesh.renderOrder = 5;
     eyes.push({ mesh, phase: Math.floor(seed * 13.7) % EYE_FRAMES });
   };
-  addEye(1.9, -halfW, 2.05, 0.6, Math.PI / 2, 0);
-  addEye(0.95, 1.35, 2.5, back, Math.PI, 1);
-  addEye(0.85, halfW, 0.62, 0.55, -Math.PI / 2, 2);
-  addEye(0.8, -1.75, 2.35, front, 0, 3);
-  addEye(0.7, 1.8, 2.45, front, 0, 4);
+  addEye(1.1, -halfW, 2.05, 0.6, Math.PI / 2, 0);
+  addEye(0.55, 1.35, 2.5, back, Math.PI, 1);
+  addEye(0.5, halfW, 0.62, 0.55, -Math.PI / 2, 2);
+  addEye(0.5, -1.75, 2.35, front, 0, 3);
+  addEye(0.42, 1.8, 2.45, front, 0, 4);
+  addEye(0.38, 1.85, 1.75, back, Math.PI, 5);
+  addEye(0.45, halfW, 2.2, -0.9, -Math.PI / 2, 6);
 
   // Porta para o vazio na parede do fundo (só se vê; não dá para entrar).
   const doorW = 1.0;

@@ -5,7 +5,7 @@ import { createCoopLink, normalizeRoomCode, prepareIceServers, requestMicrophone
 import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
-import './angel-limbo.js?v=olhos1';
+import './angel-limbo.js?v=olhos2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
 
