@@ -22,6 +22,16 @@ function operatorDuo() {
   return Boolean(window.quantumCoop?.active && window.quantumCoop.role === 'operator');
 }
 
+// Vertical slice, explorador: sem mapa no pulso direito (nem na tela com M).
+function sliceExplorer() {
+  const coop = window.quantumCoop;
+  return Boolean(coop?.active && coop.role === 'explorer' && coop.floor?.slice);
+}
+
+function noWristMap() {
+  return operatorDuo() || sliceExplorer();
+}
+
 AFRAME.registerComponent('qps-map', {
   schema: {
     hand: { type: 'string', default: 'right' },
@@ -56,7 +66,7 @@ AFRAME.registerComponent('qps-map', {
     document.body.appendChild(this.screen);
 
     this.onQps = () => {
-      if (operatorDuo()) return;
+      if (noWristMap()) return;
       this.desktopOpen = true;
       this.measure();
     };
@@ -69,7 +79,7 @@ AFRAME.registerComponent('qps-map', {
       if (event.repeat || !window.quantumPlayer?.active) return;
       if (event.code === this.data.toggleKey) {
         // Duo, operador: sem mapa no pulso (fica só no telão); a tecla não faz nada.
-        if (operatorDuo()) return;
+        if (noWristMap()) return;
         this.desktopOpen = !this.desktopOpen;
         if (this.desktopOpen) this.draw();
       }
@@ -446,8 +456,8 @@ AFRAME.registerComponent('qps-map', {
         this.el.object3D.lookAt(head.world);
       }
     }
-    if (operatorDuo()) show = false;
-    const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active) && !operatorDuo();
+    if (noWristMap()) show = false;
+    const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active) && !noWristMap();
     this.screen.classList.toggle('open', onScreen);
     // Com o visor ligado no VR, o mapa aparece no visor (visor-hud) e precisa ser redesenhado.
     const visorView = tracker.inVr && Boolean(window.quantumPlayer?.visor && window.quantumPlayer?.active);
