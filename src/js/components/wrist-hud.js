@@ -294,6 +294,23 @@ AFRAME.registerComponent('wrist-hud', {
       ctx.textAlign = 'right';
       ctx.fillText(muted ? 'TOQUE: ABRIR' : 'TOQUE: MUTAR', QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12, QLINK_MIC_BTN.y + 34);
       ctx.textAlign = 'left';
+      // Nível do microfone (para conferir no headset se a voz está saindo).
+      const info = coop.micInfo?.();
+      const right = QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12;
+      const status = !info ? '' : !info.has ? 'SEM MICROFONE' : !info.live ? 'MIC DESLIGADO' : !info.sending ? 'CONECTANDO MIC' : '';
+      if (status) {
+        ctx.font = `bold 12px ${mono}`;
+        ctx.fillStyle = RED;
+        ctx.textAlign = 'right';
+        ctx.fillText(status, right, QLINK_MIC_BTN.y + 9);
+        ctx.textAlign = 'left';
+      } else if (info) {
+        const lit = Math.round(Math.min(1, info.level * 2.2) * 8);
+        for (let i = 0; i < 8; i += 1) {
+          ctx.fillStyle = i < lit ? (muted ? RED : '#7dffb0') : ORANGE_FAINT;
+          ctx.fillRect(right - (8 - i) * 12, QLINK_MIC_BTN.y + 10, 9, 12);
+        }
+      }
     } else {
       chip('VISOR ZETA', visor ? '● ATIVO' : '○ DESLIG.', visor, pad, pad + 224, '#c9a3ff');
     }
@@ -371,6 +388,11 @@ AFRAME.registerComponent('wrist-hud', {
     const previous = this.opacity;
     this.opacity += ((show ? 1 : 0) - this.opacity) * step;
     if (show && previous < 0.05) this.draw();
+    // No duo, com o painel à vista, redesenha o nível do microfone.
+    if (window.quantumCoop?.active && (this.opacity > 0.3 || onScreen) && time - (this.lastMicDraw || 0) > 120) {
+      this.lastMicDraw = time;
+      this.draw();
+    }
     this.material.opacity = this.opacity;
     this.el.object3D.visible = this.opacity > 0.02;
     this.updatePoke();

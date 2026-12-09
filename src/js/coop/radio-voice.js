@@ -32,7 +32,8 @@ function noiseBuffer(ctx, seconds) {
 
 export function radioVoice(audio) {
   const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context) return { stream() {}, element() {}, stop() {} };
+  // ?semradio na URL: voz limpa, sem o efeito (diagnóstico).
+  if (!Context || new URLSearchParams(location.search).has('semradio')) return { stream() {}, element() {}, stop() {} };
 
   let ctx = null;
   let input = null; // primeiro nó da cadeia de voz
@@ -44,7 +45,7 @@ export function radioVoice(audio) {
   let talking = false;
   let quietSince = 0;
   let timer = null;
-  let mode = null; // 'stream' (WebRTC direto) ou 'element' (relay)
+  let mode = null;
 
   function running() {
     return Boolean(ctx && ctx.state === 'running');
@@ -198,6 +199,7 @@ export function radioVoice(audio) {
       let sum = 0;
       for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
       const rms = Math.sqrt(sum / data.length);
+      window.quantumVoiceIn = rms;
       const now = performance.now();
       if (!talking && rms > OPEN_LEVEL) {
         talking = true;
@@ -228,6 +230,9 @@ export function radioVoice(audio) {
   return {
     // Voz direta (WebRTC). O elemento <audio> continua tocando a stream, mudo:
     // o Chrome só entrega áudio remoto ao Web Audio se ele estiver tocando.
+    // Voz direta (WebRTC): createMediaStreamSource funciona com a stream
+    // remota (createMediaElementSource com srcObject dá silêncio no Chrome).
+    // O <audio> continua tocando a stream, mudo enquanto o rádio toca.
     stream(stream) {
       if (!build()) return;
       detach();

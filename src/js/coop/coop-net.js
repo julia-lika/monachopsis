@@ -6,7 +6,7 @@
 // conversam por BroadcastChannel. Serve para testar sem rede (sem voz).
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-import { radioVoice } from './radio-voice.js?v=vr1';
+import { radioVoice } from './radio-voice.js?v=mic3';
 
 const PEER_PREFIX = 'quantum-backrooms-sala-';
 
@@ -166,6 +166,10 @@ function askMicrophone() {
     micRequest = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       video: false,
+    }).catch((error) => {
+      // Alguns navegadores (headset) recusam as opções: tenta o pedido simples.
+      if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') throw error;
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     }).catch((error) => {
       micRequest = null;
       throw error;
@@ -541,11 +545,73 @@ function peerLink(link, events) {
   }
 
   async function microphone() {
-    if (localStream) return localStream;
+    if (localStream && localStream.getAudioTracks().some((track) => track.readyState === 'live')) {
+      watchMic(localStream);
+      return localStream;
+    }
     localStream = await askMicrophone();
     applyMute();
+    watchMic(localStream);
     return localStream;
   }
+
+  // Se o navegador encerrar a trilha do microfone (o headset pode fazer isso ao
+  // entrar no modo VR), pede de novo e troca na chamada aberta.
+  function watchMic(stream) {
+    stream?.getAudioTracks().forEach((track) => {
+      if (track.watched) return;
+      track.watched = true;
+      track.addEventListener('ended', () => {
+        if (localStream !== stream) return;
+        localStream = null;
+        micRequest = null;
+        window.setTimeout(() => {
+          microphone().then((mic) => {
+            if (link.relay) voice.start(mic, (data) => relaySend('voice', data));
+            else swapInMic(call, mic);
+          }).catch(() => events.emit('voice', { state: 'no-mic', reason: 'o microfone foi desligado pelo navegador' }));
+        }, 400);
+      });
+    });
+  }
+
+  // Diagnóstico do microfone (mostrado no Q-LINK e no poste do operador).
+  let meter = null;
+  function micLevel() {
+    const track = localStream?.getAudioTracks()[0];
+    if (!track) return 0;
+    try {
+      if (!meter || meter.track !== track) {
+        meter?.ctx.close?.();
+        const Context = window.AudioContext || window.webkitAudioContext;
+        const ctx = new Context();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+        meter = { track, ctx, analyser, data: new Float32Array(512) };
+      }
+      if (meter.ctx.state !== 'running') meter.ctx.resume().catch(() => {});
+      meter.analyser.getFloatTimeDomainData(meter.data);
+      let peak = 0;
+      for (let i = 0; i < meter.data.length; i += 1) peak = Math.max(peak, Math.abs(meter.data[i]));
+      return peak;
+    } catch {
+      return 0;
+    }
+  }
+  link.micInfo = () => {
+    const track = localStream?.getAudioTracks()[0];
+    const sender = call?.peerConnection?.getSenders().find((item) => item.track?.kind === 'audio');
+    return {
+      has: Boolean(track),
+      live: track?.readyState === 'live',
+      enabled: Boolean(track?.enabled),
+      muted: Boolean(track?.muted),
+      sending: Boolean(link.relay || (sender && track && sender.track === track)),
+      meter: meter?.ctx.state || 'off',
+      level: micLevel(),
+    };
+  };
 
   function applyMute() {
     localStream?.getAudioTracks().forEach((track) => { track.enabled = !link.muted; });

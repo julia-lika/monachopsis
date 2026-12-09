@@ -3,9 +3,9 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=micvr2';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=mic3';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
-import { normalizeRoomCode } from './coop-net.js?v=micvr2';
+import { normalizeRoomCode } from './coop-net.js?v=mic3';
 import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
@@ -241,7 +241,10 @@ AFRAME.registerComponent('operator-lobby', {
   drawMic() {
     const muted = Boolean(host?.muted);
     const color = muted ? '#ff4d5e' : '#39ff88';
-    this.micButton.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 0.6`);
+    if (this.micColor !== color) {
+      this.micColor = color;
+      this.micButton.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 0.6`);
+    }
     const ctx = this.micCanvas.getContext('2d');
     ctx.clearRect(0, 0, 384, 160);
     ctx.fillStyle = 'rgba(4, 8, 6, 0.86)';
@@ -252,10 +255,24 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.textAlign = 'center';
     ctx.fillStyle = color;
     ctx.font = 'bold 40px "Courier New", monospace';
-    ctx.fillText(muted ? 'MIC MUDO' : 'MIC ABERTO', 192, 66);
+    ctx.fillText(muted ? 'MIC MUDO' : 'MIC ABERTO', 192, 58);
     ctx.font = '22px "Courier New", monospace';
     ctx.fillStyle = '#d8bc75';
-    ctx.fillText('ENCOSTE, PINÇA, CLIQUE OU V', 192, 118);
+    ctx.fillText('ENCOSTE, PINÇA, CLIQUE OU V', 192, 96);
+    // Nível do microfone: confirma no headset se a voz está saindo.
+    const info = window.quantumCoop?.micInfo?.();
+    const status = !info ? 'AGUARDANDO CONEXÃO' : !info.has ? 'SEM MICROFONE' : !info.live ? 'MIC DESLIGADO' : !info.sending ? 'CONECTANDO MIC' : '';
+    if (status) {
+      ctx.font = 'bold 22px "Courier New", monospace';
+      ctx.fillStyle = '#ff4d5e';
+      ctx.fillText(status, 192, 138);
+    } else {
+      const lit = Math.round(Math.min(1, info.level * 2.2) * 12);
+      for (let i = 0; i < 12; i += 1) {
+        ctx.fillStyle = i < lit ? (muted ? '#ff4d5e' : '#39ff88') : 'rgba(57, 255, 136, 0.14)';
+        ctx.fillRect(48 + i * 24, 120, 18, 24);
+      }
+    }
     this.micTexture.needsUpdate = true;
   },
 
@@ -464,6 +481,10 @@ AFRAME.registerComponent('operator-lobby', {
     if (!host || !this.el.object3D.visible) return;
     this.updateHands();
     this.faceLabel();
+    if (time - (this.lastMicDraw || 0) > 150) {
+      this.lastMicDraw = time;
+      this.drawMic();
+    }
     this.updateAvatars(time);
     if (time - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = time;
@@ -746,7 +767,7 @@ async function startOperator() {
     return;
   }
   const slice = Boolean(window.quantumSlice);
-  window.quantumCoop = { active: true, role: 'operator', code: null, muted: false, toggleMute, slice };
+  window.quantumCoop = { active: true, role: 'operator', code: null, muted: false, toggleMute, slice, micInfo: () => host?.link?.micInfo?.() || null };
   setStatus('PERMITA O MICROFONE (VOZ E CONEXÃO NA MESMA REDE)...');
   const room = normalizeRoomCode(new URLSearchParams(location.search).get('sala'));
   host = await createCoopHost({
