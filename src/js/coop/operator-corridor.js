@@ -1308,6 +1308,23 @@ AFRAME.registerComponent('operator-corridor', {
     });
   },
 
+  // Abre o vão da porta para quem anda: a célula da porta e, como a porta
+  // fica entre duas células (doorCell 6.2), um vão na largura real da porta.
+  // Sem isso sobrava uma parede invisível do lado do painel.
+  openDoorway(geo) {
+    const world = window.quantumWorld;
+    const maze = world?.maze;
+    if (!maze?.[geo.wallZ]) return;
+    if (maze[geo.wallZ][geo.doorCell] !== '.') maze[geo.wallZ][geo.doorCell] = '.';
+    const door = this.frameBoxes?.door;
+    const from = geo.doorX + (door ? door.min.x : -0.7) + 0.06;
+    const to = geo.doorX + (door ? door.max.x : 0.7) - 0.06;
+    const passages = world.passages || (world.passages = []);
+    const known = passages.find((item) => item.door);
+    if (known) Object.assign(known, { z: geo.wallZ, from, to });
+    else passages.push({ door: true, z: geo.wallZ, from, to });
+  },
+
   // Centro do bando (mundo), para o spray saber se mirou neles.
   crowdCenter() {
     if (this.data.frozen || !this.crowd || this.crowdState !== 'blocking' || !this.finaleGeo) return null;
@@ -1356,15 +1373,15 @@ AFRAME.registerComponent('operator-corridor', {
     // Exploração livre: o vão da porta fica aberto (dá para passar entre os
     // partygoers paralisados e entrar na sala) e eles não se mexem.
     if (this.data.frozen) {
-      const maze = window.quantumWorld?.maze;
-      if (maze?.[geo.wallZ] && maze[geo.wallZ][geo.doorCell] !== '.') maze[geo.wallZ][geo.doorCell] = '.';
+      this.openDoorway(geo);
       return;
     }
+    // Já borrifado (inclusive quem chegou depois do spray): porta livre.
+    if (sprayed) this.openDoorway(geo);
     if (sprayed && this.crowdState === 'blocking') {
       this.crowdState = 'fleeing';
       // O vão da porta vira passagem: dá para entrar na sala (e o operador sair).
-      const maze = window.quantumWorld?.maze;
-      if (maze?.[geo.wallZ]) maze[geo.wallZ][geo.doorCell] = '.';
+      this.openDoorway(geo);
       this.crowd.forEach((el) => el.object3D.rotation.set(0, -Math.PI / 2, 0));
       this.lightGlitchUntil = now + 1200;
       if (!this.data.guest) {

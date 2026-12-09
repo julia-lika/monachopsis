@@ -57,6 +57,9 @@ const FLOWER_SCALE = 0.12;
 const GRAB_R = 0.11;
 const MOUSE_GRAB_R = 0.15;
 const LET_GO_R = 0.34;
+// VR à distância: apontar o raio da mão para o anjo e fazer a pinça pega ele
+// (folga maior que a do mouse, porque a mão treme).
+const RAY_GRAB_R = 0.2;
 const SPEED = 0.5;
 const SEND_MS = 100;
 const SCARE_MS = 3600;
@@ -244,6 +247,14 @@ class AngelLimbo {
     this.scene().appendChild(root);
     this.root = root;
     const group = root.object3D;
+    // Ponto de mira do raio da mão (VR) no quadro do labirinto.
+    this.aim = new THREE.Mesh(
+      new THREE.CircleGeometry(0.018, 20),
+      new THREE.MeshBasicMaterial({ color: '#fff4b0', transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }),
+    );
+    this.aim.renderOrder = 950;
+    this.aim.visible = false;
+    group.add(this.aim);
 
     // Quarto dreamcore (limbo-decor.js): paredes de céu, olhos, balões etc.
     this.decor = buildDreamcoreRoom(group, {
@@ -475,7 +486,7 @@ class AngelLimbo {
       chime([523, 659, 784]);
       this.showStory(STORY_ENTER, 'enter', 5600);
       hint(tracker.inVr
-        ? 'LIMBO — Pegue o anjo com a pinça e leve-o até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.'
+        ? 'LIMBO — Aponte o raio da mão para o anjo e faça a pinça para pegá-lo; leve-o até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.'
         : 'LIMBO — Clique no anjo e arraste até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.');
     }, 800);
     return true;
@@ -492,6 +503,7 @@ class AngelLimbo {
   }
 
   restoreScene() {
+    this.showAim(null);
     this.music?.pause();
     const rig = $('player')?.object3D;
     if (rig) rig.position.y = 0;
@@ -542,25 +554,77 @@ class AngelLimbo {
     return { u, v, reach: local.z - FRONT, d: Math.hypot(u - this.angelPos.u, v - this.angelPos.v) };
   }
 
-  // VR: o anjo é pego com a pinça, como um inseto. Começar a pinça com os dedos
-  // em cima dele o pega; enquanto a pinça segura, ele vai atrás dos dedos.
+  // Plano do quadro do labirinto, no mundo.
+  boardPlane() {
+    const group = this.root.object3D;
+    group.updateMatrixWorld();
+    const normal = this.tmp2.set(0, 0, 1).transformDirection(group.matrixWorld);
+    const point = group.localToWorld(this.tmp.set(0, BOARD_Y, FRONT + 0.05));
+    this.plane.setFromNormalAndCoplanarPoint(normal, point);
+    return this.plane;
+  }
+
+  // Onde o raio da mão (VR) cruza o quadro, em células; null se não aponta para ele.
+  rayPoint(tracker, side) {
+    const hand = tracker.hands[side];
+    if (!hand?.tracked || !hand.rayValid) return null;
+    const matrix = tracker.el.object3D.matrixWorld;
+    this.ray.origin.copy(hand.rayOrigin).applyMatrix4(matrix);
+    this.ray.direction.copy(hand.rayDirection).transformDirection(matrix);
+    const hit = this.ray.intersectPlane(this.boardPlane(), new THREE.Vector3());
+    if (!hit) return null;
+    const point = this.project(hit);
+    if (point.u < -0.5 || point.v < -0.5 || point.u > LIMBO_N + 0.5 || point.v > LIMBO_N + 0.5) return null;
+    return point;
+  }
+
+  // Mostra a mira onde o raio da mão aponta (a mão que segura, ou a que aponta).
+  showAim(point) {
+    if (!this.aim) return;
+    this.aim.visible = Boolean(point);
+    if (!point) return;
+    this.aim.position.set(point.u * CELL - BOARD / 2, BOARD_Y - BOARD / 2 + point.v * CELL, FRONT + 0.07);
+    const over = point.d * CELL < RAY_GRAB_R;
+    this.aim.material.color.set(this.held ? '#7dffb0' : (over ? '#ffe14a' : '#fff4b0'));
+    this.aim.scale.setScalar(over || this.held ? 1.6 : 1);
+  }
+
+  // VR: o anjo é pego com a pinça, como um inseto. Dá para pinçar com os dedos
+  // em cima dele ou à distância, apontando o raio da mão para ele. Enquanto a
+  // pinça segura, ele vai atrás dos dedos (ou do ponto para onde o raio aponta).
   // Soltar os dedos deixa o anjo parado onde está.
   pinchTarget(tracker) {
     if (this.held) {
       const hand = tracker.hands[this.heldSide];
-      if (!hand?.tracked || !hand.pinching) return { release: 'O ANJO FICOU PARADO — Pince de novo em cima dele para continuar.' };
+      if (!hand?.tracked || !hand.pinching) {
+        this.showAim(null);
+        return { release: 'O ANJO FICOU PARADO — Aponte para ele e pince de novo para continuar.' };
+      }
+      if (this.heldByRay) {
+        const point = this.rayPoint(tracker, this.heldSide);
+        this.showAim(point);
+        // Raio saiu do quadro por um instante: o anjo espera parado.
+        return point ? { ...point, remote: true } : { ...this.angelPos, d: 0, remote: true };
+      }
       return this.project(hand.pinchWorld);
     }
     let grab = null;
+    let aimed = null;
     ['right', 'left'].forEach((side) => {
       const hand = tracker.hands[side];
       const started = Boolean(hand?.tracked && hand.pinching && !this.prevPinch[side]);
       this.prevPinch[side] = Boolean(hand?.tracked && hand.pinching);
+      const ray = this.rayPoint(tracker, side);
+      if (ray && (!aimed || ray.d < aimed.d)) aimed = ray;
       if (!started) return;
       const point = this.project(hand.pinchWorld);
-      if (point.reach < -0.1 || point.reach > 0.2) return;
-      if (point.d * CELL < GRAB_R && (!grab || point.d < grab.d)) grab = { ...point, side };
+      if (point.reach >= -0.1 && point.reach <= 0.2 && point.d * CELL < GRAB_R && (!grab || point.d < grab.d)) {
+        grab = { ...point, side, ray: false };
+      } else if (ray && ray.d * CELL < RAY_GRAB_R && (!grab || ray.d < grab.d)) {
+        grab = { ...ray, side, ray: true, remote: true };
+      }
     });
+    this.showAim(aimed);
     return grab;
   }
 
@@ -577,12 +641,7 @@ class AngelLimbo {
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster = this.raycaster || new THREE.Raycaster();
     this.raycaster.setFromCamera(this.ndc, camera);
-    const group = this.root.object3D;
-    group.updateMatrixWorld();
-    const normal = this.tmp2.set(0, 0, 1).transformDirection(group.matrixWorld);
-    const point = group.localToWorld(this.tmp.set(0, BOARD_Y, FRONT + 0.05));
-    this.plane.setFromNormalAndCoplanarPoint(normal, point);
-    const hit = this.raycaster.ray.intersectPlane(this.plane, this.tmp);
+    const hit = this.raycaster.ray.intersectPlane(this.boardPlane(), this.tmp);
     return hit ? this.project(hit.clone()) : null;
   }
 
@@ -621,20 +680,24 @@ class AngelLimbo {
   steer(dt) {
     const tracker = this.tracker();
     const vr = Boolean(tracker?.inVr);
-    if (!vr) this.prevPinch = {};
+    if (!vr) {
+      this.prevPinch = {};
+      this.showAim(null);
+    }
     const target = vr ? this.pinchTarget(tracker) : this.mouseTarget();
     if (!this.held) {
       if (target && !target.release) {
         this.held = true;
         this.heldSide = target.side || null;
-        if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e leve-o devagar. Se ele encostar numa parede, acabou.' : 'PEGOU O ANJO — Arraste devagar até a flor. Se ele encostar numa parede, acabou.');
+        this.heldByRay = Boolean(target.ray);
+        if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e mova a mão (ou o raio) devagar. Se ele encostar numa parede, acabou.' : 'PEGOU O ANJO — Arraste devagar até a flor. Se ele encostar numa parede, acabou.');
         this.grabbedOnce = true;
       }
       return;
     }
-    if (!target || target.release || (!target.mouse && target.d * CELL > LET_GO_R)) {
+    if (!target || target.release || (!target.mouse && !target.remote && target.d * CELL > LET_GO_R)) {
       this.held = false;
-      hint(target?.release || (vr ? 'O ANJO ESCAPOU DOS SEUS DEDOS — Pince de novo em cima dele.' : 'O ANJO PAROU — Clique nele de novo para continuar.'));
+      hint(target?.release || (vr ? 'O ANJO ESCAPOU DOS SEUS DEDOS — Aponte para ele e pince de novo.' : 'O ANJO PAROU — Clique nele de novo para continuar.'));
       return;
     }
     const step = Math.min(target.d, (SPEED * dt) / CELL);
@@ -658,6 +721,7 @@ class AngelLimbo {
     if (this.music) this.music.volume = MUSIC_VOLUME * 0.25;
     this.state = 'scare';
     this.held = false;
+    this.showAim(null);
     this.scareAt = performance.now();
     this.scareEl = byChaser ? this.chaser : this.angel;
     this.scareBase = byChaser ? CHASER_SCALE : ANGEL_SCALE;

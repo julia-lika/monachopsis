@@ -183,6 +183,15 @@ export function isWaterCell(world, x, z) {
   return Boolean(world?.water?.has(cellKey(x, z)));
 }
 
+// Vãos mais largos que uma célula (a porta da sala do operador fica entre
+// duas células): world.passages = [{ z, from, to }] em metros no eixo x.
+// Com o jogador dentro do vão, a fileira z não bloqueia.
+function inPassage(world, cx, cz, x, radius) {
+  const passages = world.passages;
+  if (!passages?.length) return false;
+  return passages.some((p) => p.z === cz && x - radius * 0.4 >= p.from && x + radius * 0.4 <= p.to);
+}
+
 function overlappingSolidCells(world, x, z, radius, timeSeconds) {
   const half = world.cellSize / 2;
   const min = worldToCell(world, x - radius, z - radius);
@@ -192,6 +201,7 @@ function overlappingSolidCells(world, x, z, radius, timeSeconds) {
   for (let cz = min.z; cz <= max.z; cz += 1) {
     for (let cx = min.x; cx <= max.x; cx += 1) {
       if (!isCellSolid(world, cx, cz, timeSeconds)) continue;
+      if (inPassage(world, cx, cz, x, radius)) continue;
 
       const center = cellToWorld(world, cx, cz);
       const nearestX = Math.max(center.x - half, Math.min(x, center.x + half));
