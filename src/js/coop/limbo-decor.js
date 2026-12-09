@@ -1,10 +1,9 @@
 // Decoração dreamcore do quarto do limbo, montada como o quarto de referência
 // (artifact "Quarto dos olhos 3D"): paredes de céu cobalto com nuvens, olhos
 // enormes animados, forro de placas com duas luminárias, carpete azul-marinho
-// com estrelas coloridas, rodapé azul, porta para o vazio xadrez ao lado da
-// janela, escorregador, três balões, bola vermelha e quadro sorridente. Pela
+// com estrelas coloridas, rodapé azul, escorregador, três balões, bola vermelha e quadro sorridente. Pela
 // janela continua a paisagem de grama e céu se fechando (angel-limbo.js,
-// models/limbo-wall.glb). Também tem a placa e as setas da janela e o filtro VHS.
+// models/limbo-wall.glb). Também tem as setas e o brilho da janela e o filtro VHS.
 
 function canvasTexture(width, height, draw, repeat = false) {
   const canvas = document.createElement('canvas');
@@ -272,39 +271,6 @@ function smilePaintingTexture() {
   });
 }
 
-// O vazio visto pela porta: piso xadrez em perspectiva sumindo numa névoa
-// roxa e um céu violeta com nuvens lilases.
-function voidTexture() {
-  return canvasTexture(256, 512, (ctx, w, h) => {
-    const horizon = h * 0.52;
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#07040f');
-    sky.addColorStop(0.55, '#2b1440');
-    sky.addColorStop(0.9, '#7a4590');
-    sky.addColorStop(1, '#4a2463');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, horizon);
-    for (let i = 0; i < 5; i += 1) puff(ctx, Math.random() * w, horizon * (0.45 + Math.random() * 0.45), 30 + Math.random() * 40, 0.25);
-    const img = ctx.getImageData(0, Math.floor(horizon), w, h - Math.floor(horizon));
-    for (let y = 0; y < img.height; y += 1) {
-      const dy = y + 1;
-      const depth = 90 / dy;
-      for (let x = 0; x < w; x += 1) {
-        const wx = ((x - w / 2) * depth) / 60;
-        const check = (Math.floor(wx) + Math.floor(depth)) % 2 === 0;
-        const base = check ? [226, 221, 232] : [20, 16, 24];
-        const fog = Math.min(1, depth / 14);
-        const i = (y * w + x) * 4;
-        img.data[i] = base[0] * (1 - fog) + 74 * fog;
-        img.data[i + 1] = base[1] * (1 - fog) + 36 * fog;
-        img.data[i + 2] = base[2] * (1 - fog) + 99 * fog;
-        img.data[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, Math.floor(horizon));
-  });
-}
-
 export function buildDreamcoreRoom(group, dims) {
   const { halfW, back, front, height, boardY, board } = dims;
   const width = halfW * 2;
@@ -367,18 +333,8 @@ export function buildDreamcoreRoom(group, dims) {
     lights.push(light);
   });
 
-  // Porta para o vazio na parede da frente, à direita da janela (como no quadro).
-  const doorW = 1.0;
-  const doorH = 2.15;
-  const doorX = 1.72;
-  plane(doorW, doorH, new THREE.MeshBasicMaterial({ map: voidTexture(), fog: false }), doorX, doorH / 2, front + 0.012);
-  const jamb = lambert(0x8e8790);
-  box(0.09, doorH, 0.22, jamb, doorX - doorW / 2 - 0.045, doorH / 2, front + 0.08);
-  box(0.09, doorH, 0.22, jamb, doorX + doorW / 2 + 0.045, doorH / 2, front + 0.08);
-  box(doorW + 0.18, 0.09, 0.22, jamb, doorX, doorH + 0.045, front + 0.08);
-
   // Olhos enormes nas paredes, se mexendo (animação do GIF): o gigante na
-  // parede esquerda, um acima da porta e um baixinho na parede direita, como
+  // parede esquerda, um na frente à direita da janela e um baixinho na parede direita, como
   // no quadro; mais dois atrás do jogador.
   const eyes = [];
   const addEye = (w, x, y, z, ry, seed) => {
@@ -388,7 +344,7 @@ export function buildDreamcoreRoom(group, dims) {
     eyes.push({ mesh, phase: Math.floor(seed * 13.7) % EYE_FRAMES });
   };
   addEye(1.9, -halfW, 2.25, -0.05, Math.PI / 2, 0);
-  addEye(0.9, 2.0, 2.68, front, 0, 1);
+  addEye(1.0, 1.75, 2.0, front, 0, 1);
   addEye(0.85, halfW, 0.72, -0.35, -Math.PI / 2, 2);
   addEye(0.8, 0.9, 2.3, back, Math.PI, 3);
   addEye(0.75, -halfW, 2.0, 1.75, Math.PI / 2, 4);
@@ -452,13 +408,8 @@ export function buildDreamcoreRoom(group, dims) {
   add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), new THREE.MeshPhongMaterial({ color: 0xc41f1a, shininess: 70, specular: 0x555555 })), -1.3, 0.34, -0.3);
   plane(1.0, 1.0, shadowMat, -1.3, 0.006, -0.3, 0, -Math.PI / 2);
 
-  // Sinalização da janela: placa abaixo dela e setas no carpete. Enquanto o
-  // labirinto não foi resolvido, a placa avisa que é por ali; quando a janela
-  // abre, tudo acende em amarelo e as setas correm até ela.
-  const sign = signTexture();
-  const signMat = new THREE.MeshBasicMaterial({ map: sign.texture, transparent: true, fog: false });
-  const signMesh = plane(1.1, 0.28, signMat, 0, 0.36, front + 0.03);
-  signMesh.renderOrder = 6;
+  // Sinalização da janela: quando ela abre, a moldura brilha em amarelo e
+  // setas no carpete acendem em sequência até ela.
   const chevronMat = new THREE.MeshBasicMaterial({ map: chevronTexture(), transparent: true, depthWrite: false, fog: false, color: 0xffe14a });
   const chevrons = [0, 1, 2].map((i) => {
     const mesh = plane(0.5, 0.32, chevronMat.clone(), 0, 0.012, front + 0.45 + i * 0.42, 0, -Math.PI / 2);
@@ -477,7 +428,6 @@ export function buildDreamcoreRoom(group, dims) {
   return {
     setOpen(value) {
       open = value;
-      sign.draw(value);
       chevrons.forEach((mesh) => { mesh.visible = value; });
       glow.visible = value;
     },
@@ -502,9 +452,6 @@ export function buildDreamcoreRoom(group, dims) {
           mesh.material.opacity = 0.25 + 0.75 * Math.max(0, 1 - k * 1.6);
         });
         glow.material.opacity = 0.55 + Math.sin(now / 260) * 0.3;
-        signMat.opacity = 0.75 + Math.sin(now / 260) * 0.25;
-      } else {
-        signMat.opacity = 0.85;
       }
       // Uma das luminárias pisca de vez em quando.
       if (flicker <= 0 && Math.random() < 0.004) flicker = 12;
@@ -534,45 +481,6 @@ function panelTexture() {
     ctx.lineWidth = 10;
     ctx.strokeRect(0, 0, w, h);
   });
-}
-
-// Placa pintada à mão abaixo da janela.
-function signTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  const texture = new THREE.CanvasTexture(canvas);
-  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
-  const draw = (open) => {
-    ctx.clearRect(0, 0, 512, 128);
-    ctx.fillStyle = open ? '#e8d54a' : '#fffbe9';
-    ctx.strokeStyle = open ? '#1b1708' : '#2b3a78';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(6, 6, 500, 116, 26) : ctx.rect(6, 6, 500, 116);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = open ? '#1b1708' : '#2b3a78';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(open ? 'ATRAVESSE A JANELA' : 'SAÍDA PELA JANELA', 256, 54);
-    // Setinhas apontando para cima (para a janela), dos dois lados do texto.
-    [30, 482].forEach((x) => {
-      ctx.beginPath();
-      ctx.moveTo(x - 16, 66);
-      ctx.lineTo(x, 36);
-      ctx.lineTo(x + 16, 66);
-      ctx.closePath();
-      ctx.fill();
-    });
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(open ? 'ela abriu: pode passar' : 'leve o anjo até a flor para abrir', 256, 96);
-    texture.needsUpdate = true;
-  };
-  draw(false);
-  return { texture, draw };
 }
 
 // Seta (chevron) pintada no carpete apontando para a janela.
@@ -651,27 +559,9 @@ export function createVhsOverlay() {
   mesh.position.set(0, 0, -0.2);
   mesh.renderOrder = 990;
   mesh.frustumCulled = false;
-  // "PLAY ▶" no canto de cima, dentro do campo de visão também no VR.
-  const label = canvasTexture(256, 64, (ctx) => {
-    ctx.font = 'bold 40px sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255, 0, 60, 0.6)';
-    ctx.fillText('PLAY ▶', 14, 34);
-    ctx.fillStyle = 'rgba(0, 200, 255, 0.6)';
-    ctx.fillText('PLAY ▶', 6, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('PLAY ▶', 10, 34);
-  });
-  const play = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.012), new THREE.MeshBasicMaterial({ map: label, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, fog: false }));
-  play.position.set(-0.1, 0.075, 0.001);
-  play.renderOrder = 991;
-  mesh.add(play);
   return {
     attach(camera) { if (camera && mesh.parent !== camera) camera.add(mesh); },
     detach() { mesh.parent?.remove(mesh); },
-    update(time) {
-      material.uniforms.t.value = time / 1000;
-      play.visible = Math.floor(time / 900) % 4 !== 3;
-    },
+    update(time) { material.uniforms.t.value = time / 1000; },
   };
 }
