@@ -1,8 +1,8 @@
 // Monstro das Poolrooms (o umibozu): um busto escuro GIGANTE que só nada na
 // água funda (planFlood em map-themes.js). Quando o jogador está no alcance, ele segue
 // pela água (busca em largura) até o ponto mais perto dele. Nas piscinas
-// abertas a cabeça e os ombros ficam para fora; nos corredores estreitos ele
-// afunda até o pescoço (os ombros não cabem, ver computeRoam). Só tira sanidade
+// abertas (tudo menos os corredores de uma célula) a cabeça e os ombros ficam
+// sempre para fora; nos corredores estreitos ele afunda até o pescoço (os ombros não cabem, ver computeRoam). Só tira sanidade
 // quando encosta no jogador (phase-zero lê window.quantumPlayer.waterMonster).
 // Ele nunca sai da água.
 const MONSTER_N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -166,12 +166,14 @@ AFRAME.registerComponent('water-monster', {
     this.poolOf = new Map();
     if (!maze) return;
     const free = (x, z) => maze[z]?.[x] === '.';
+    // Só os corredores pequenos (uma célula de largura, com parede dos dois
+    // lados) obrigam a afundar até o pescoço; no resto ele nada com os ombros
+    // para fora o tempo todo.
     this.water.forEach((k) => {
       const [x, z] = k.split(',').map(Number);
-      for (let dz = -1; dz <= 1; dz += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) if (!free(x + dx, z + dz)) return;
-      }
-      this.open.add(k);
+      const tightX = !free(x - 1, z) && !free(x + 1, z);
+      const tightZ = !free(x, z - 1) && !free(x, z + 1);
+      if (!tightX && !tightZ) this.open.add(k);
     });
     const components = (cells) => {
       const seen = new Set();
@@ -390,7 +392,7 @@ AFRAME.registerComponent('water-monster', {
     // Água em y = 0,15 (POOL_WATER_LEVEL do quantum-map).
     const narrowCell = !this.open.has(this.key(this.cell)) || (this.target && !this.open.has(this.key(this.target)));
     this.narrow += ((narrowCell ? 1 : 0) - this.narrow) * Math.min(1, dt * 3);
-    const open = -0.5 - 0.25 * this.rise;
+    const open = -0.62 - 0.2 * this.rise;
     const waterline = open + (-0.1 - open) * this.narrow + 1.7 * this.dive;
     position.y = 0.15 - waterline * s + bob;
     this.el.object3D.rotation.y = this.yaw;
