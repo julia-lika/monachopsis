@@ -3,6 +3,8 @@
 // chega perto (ou olha) para a peça que a dica explica. Elas reaparecem toda
 // vez que ele volta a chegar perto (com um intervalo mínimo por peça) e param
 // de vez quando a partida começa (o explorador entra na primeira fase).
+// Cada peça em que o operador chega perto conta como EXAMINADA: o explorador
+// só sai do lobby quando o operador examina todas (coop-host.js setExamined).
 // A primeira dica de cada papel (andar no lugar no VR, andar pela sala) sai
 // de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
 //
@@ -19,7 +21,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=pool2';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial4';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -181,6 +183,9 @@ AFRAME.registerComponent('coop-tutorial', {
     // Por dica: `armed` = pode aparecer (o jogador saiu de perto desde a
     // última vez), `at` = quando apareceu, `fallback` = a versão por tempo já saiu.
     this.steps = {};
+    // Peças da sala que o operador já examinou (chegou perto ou olhou).
+    this.examined = new Set();
+    this.examinedSent = '';
     this.stopped = false;
     this.startedAt = null;
     this.lastShown = 0;
@@ -241,8 +246,11 @@ AFRAME.registerComponent('coop-tutorial', {
     let byTime = false;
     steps.forEach((item) => {
       const state = this.steps[item.id] || (this.steps[item.id] = { armed: true, at: -Infinity, fallback: false });
+      // QPS já conectado (ou o slice, que já vem com ele) vale como examinado.
+      if (operator && item.id === 'qps' && item.skip?.()) this.examined.add(item.id);
       if (item.skip?.()) return;
       const inside = item.when(ctx);
+      if (operator && inside) this.examined.add(item.id);
       // Saiu de perto: a dica pode voltar na próxima vez que ele chegar.
       if (!inside) {
         state.armed = true;
@@ -254,6 +262,7 @@ AFRAME.registerComponent('coop-tutorial', {
       }
       if (!chosen && state.armed && now - state.at >= STEP_COOLDOWN_MS) chosen = item;
     });
+    const progress = operator ? this.syncExamined() : null;
     if (!chosen) return;
     const state = this.steps[chosen.id];
     // A primeira vez de cada dica respeita o intervalo longo; as que voltam, o curto.
@@ -263,7 +272,26 @@ AFRAME.registerComponent('coop-tutorial', {
     state.at = now;
     if (byTime) state.fallback = true;
     this.lastShown = now;
-    this.el.sceneEl.emit('interaction-hint', { text: pick(TUTORIAL_TEXT[chosen.id]), tutorial: true });
+    // Operador: a dica diz quanto da sala falta examinar para liberar o explorador.
+    const tail = progress && !progress.ok ? ` (${progress.done}/${progress.total} examinados)` : '';
+    this.el.sceneEl.emit('interaction-hint', { text: `${pick(TUTORIAL_TEXT[chosen.id])}${tail}`, tutorial: true });
+  },
+
+  // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.
+  syncExamined() {
+    const host = window.coopOperator;
+    const total = OPERATOR_STEPS.length;
+    const done = OPERATOR_STEPS.filter((item) => this.examined.has(item.id)).length;
+    const key = `${done}/${total}`;
+    if (host?.setExamined && key !== this.examinedSent) {
+      this.examinedSent = key;
+      host.setExamined(done, total);
+      if (done >= total) {
+        this.lastShown = performance.now();
+        this.el.sceneEl.emit('interaction-hint', { text: TUTORIAL_TEXT.examined, tutorial: true });
+      }
+    }
+    return { done, total, ok: done >= total };
   },
 
   // Mostra (ou repete) o objetivo do momento. Devolve true enquanto houver um

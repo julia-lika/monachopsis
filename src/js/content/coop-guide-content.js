@@ -95,6 +95,9 @@ export const TUTORIAL_TEXT = {
     pc: 'BOTÃO DE VARREDURA — A IA vai tentar prender o explorador. Aperte E (ou clique) aqui para liberá-lo.',
   },
   mic: 'MICROFONE — Verde: o explorador ouve você. Vermelho: mudo. Encoste, clique ou aperte V para trocar.',
+  examined: 'SALA EXAMINADA — Você já conhece tudo aqui. O explorador pode sair do lobby: guie ele pela voz.',
+  waitOperator: ({ done, total }) => `ESPERE O OPERADOR — Ele ainda está examinando a sala dele (${done}/${total}). A porta abre quando ele terminar.`,
+  roomReady: 'PORTA LIBERADA — O operador examinou a sala dele. Pode seguir.',
   voice: 'RÁDIO — O operador ouve você e só ele vê o mapa. Conte o que está vendo e peça o caminho.',
 };
 

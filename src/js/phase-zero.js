@@ -788,6 +788,13 @@ function transitionToNextFloor() {
       return;
     }
     if (!game.current.measured || coopRequest || transitioning) return;
+    // Lobby: a porta só libera depois que o operador examinar a sala dele
+    // (coop-tutorial.js; o aviso sai de coop-explorer.js).
+    if (coop().kind === 'lobby' && coop().examined && !coop().examined.ok) {
+      elements['backrooms-scene'].emit('coop-lobby-locked');
+      window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
+      return;
+    }
     // Última fase: sem o repelente de sorrisos a porta não deixa passar.
     if (coop().phase >= (coop().floor?.phases ?? 5) && !window.quantumPlayer.repellent) {
       setHint('A PORTA NÃO ABRE — Você precisa do repelente de sorrisos. A lata está em algum lugar desta fase.');
