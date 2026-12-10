@@ -30,7 +30,7 @@ import {
   DUO_PACE,
   isFinalFloor,
   isHardFloor,
-} from './campaign.js?v=pool2';
+} from './campaign.js?v=san1';
 import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
 import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
@@ -88,7 +88,7 @@ let inLimbo = false;
 const LIMBO_SANITY = 40;
 let coopBlocks = 0;
 // Duo: sanidade perdida por segundo dentro de uma jaula da IA.
-const COOP_CAGE_DRAIN = 1.6;
+const COOP_CAGE_DRAIN = 2.2;
 const SURVIVAL_TICK_MS = 100;
 // Névoa escura de base (o index.html define a cor); sobe com a loucura.
 const FOG_BASE_DENSITY = 0.085;
@@ -97,7 +97,8 @@ const FOG_ENRAGED_COLOR = '#2a0204';
 // O umibozu só tira sanidade quando encosta no jogador (water-monster touching,
 // a menos de 1,7 m): 15 por segundo, ~7 s encostado esvaziam a sanidade.
 // radius = até onde a tela já escurece com ele chegando.
-const WATER_MONSTER = { radius: 5, drainPerSecond: 15 };
+// duoDrainPerSecond: no duo o toque dele tira mais.
+const WATER_MONSTER = { radius: 5, drainPerSecond: 15, duoDrainPerSecond: 20 };
 let monsterWarned = false;
 
 // Estado compartilhado com os componentes A-Frame (fantasma, paredes superpostas).
@@ -1021,7 +1022,8 @@ function updateSurvival() {
     setHint('TEM ALGO NA ÁGUA — Nade para longe ou suba numa ilha seca. Se ele encostar em você, tira sua sanidade.');
   }
   if (monsterNear) {
-    setSanity(game.current.sanity - WATER_MONSTER.drainPerSecond * (SURVIVAL_TICK_MS / 1000));
+    const touch = coop() ? WATER_MONSTER.duoDrainPerSecond : WATER_MONSTER.drainPerSecond;
+    setSanity(game.current.sanity - touch * (SURVIVAL_TICK_MS / 1000));
     if (game.current.sanity <= 0 && !result.events.includes('sanity-lost')) result.events.push('sanity-lost');
   }
   document.body.classList.toggle(

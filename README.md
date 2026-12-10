@@ -139,6 +139,9 @@ conexão.
   longe e ~2,0 m/s caçando (a até 7 células; no solo normal, ~1,2 e ~1,6 m/s a
   até 5), e o umibozu caça a 2,1 m/s (no solo, 1,35). O explorador anda a
   ~2,2 m/s e nada a 3 m/s: dá para fugir, mas parar é perigoso.
+- **Sanidade no duo**: cai 2x mais rápido que no solo normal (o dreno de cada
+  fase e o de ficar perto da Bactéria), 2,2 %/s dentro da jaula da IA (antes
+  1,6) e 20 %/s com o umibozu encostando (no solo, 15).
 - **Objetivos do operador**: na mesma legenda verde, durante a partida, o que
   fazer agora, por ordem de urgência: partygoer no corredor com a porta aberta
   (feche no vermelho), explorador preso (corra até a varredura, com a recarga

@@ -55,7 +55,8 @@ export function difficulty(floor, agentFound) {
 // Duo: a Bactéria vai atrás do explorador mais rápido que no solo normal.
 // Caçando (até 7 células) ~2,0 m/s, de longe ~1,5 m/s: o explorador (~2,2 m/s)
 // ainda foge, mas por pouco; parar para conversar com o operador é perigoso.
-export const DUO_PACE = { enraged: false, drainMultiplier: 1, chaseMs: 700, huntMs: 520, huntRadius: 7 };
+// A sanidade cai 2x mais rápido que no solo normal (andar a andar e perto dela).
+export const DUO_PACE = { enraged: false, drainMultiplier: 2, chaseMs: 700, huntMs: 520, huntRadius: 7 };
 
 export function isFinalFloor(floor) {
   return floor >= CAMPAIGN.finalFloor;
