@@ -122,7 +122,7 @@ export const TUTORIAL_TEXT = {
   },
   mic: 'O MICROFONE — Verde, ele te ouve. Vermelho, você está mudo. Encoste, clique ou aperte V para trocar.',
   examined: 'TUDO CERTO — Você já conhece a sala. O explorador pode sair: agora é guiar ele pela voz.',
-  waitOperator: ({ done, total }) => `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). A porta abre assim que ele terminar.`,
+  waitOperator: ({ done, total, left }) => `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). A porta abre assim que ele terminar${Number.isFinite(left) ? `, ou sozinha em ${left} s` : ''}.`,
   roomReady: 'PODE IR — O operador terminou. A porta está aberta.',
   qlink: {
     vr: 'SEU RELÓGIO — Vire o pulso esquerdo para o rosto para ver sua sanidade e energia. O botão MIC liga e desliga sua voz.',

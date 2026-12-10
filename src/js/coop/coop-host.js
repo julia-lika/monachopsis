@@ -10,6 +10,9 @@ import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } 
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;
+// Trava do lobby do explorador (o operador examina a sala dele): no máximo
+// este tempo depois de o explorador chegar, a porta abre sozinha.
+export const LOBBY_LOCK_MAX_MS = 60000;
 // v2: a IA ficou mais agressiva (jogadas e valores iniciais novos); a tabela antiga não vale mais.
 const RL_STORAGE_KEY = 'quantum-backrooms-duo-rl-v2';
 export const STUDY_STORAGE_KEY = 'quantum-backrooms-duo-estudo-v1';
@@ -166,6 +169,29 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     send({ t: 'world', fx, ...world.snapshot() });
   }
 
+  // Quanto falta para a porta do lobby do explorador abrir sozinha (s), ou null.
+  function lockLeft(now = performance.now()) {
+    if (host.examined.ok || host.lockSince == null) return null;
+    return Math.max(0, Math.ceil((LOBBY_LOCK_MAX_MS - (now - host.lockSince)) / 1000));
+  }
+
+  function sendExamined(extra = {}) {
+    send({ t: 'examined', ...host.examined, left: lockLeft(), ...extra });
+  }
+
+  // Rede de segurança da trava do lobby: se o operador não terminar de examinar
+  // a sala (não achou uma peça, ou a peça nem apareceu), a porta abre sozinha
+  // LOBBY_LOCK_MAX_MS depois de o explorador chegar.
+  function checkLobbyLock(now) {
+    if (host.examined.ok || world.state.kind !== 'lobby' || !host.connected()) return;
+    if (host.lockSince == null) host.lockSince = now;
+    if (now - host.lockSince < LOBBY_LOCK_MAX_MS) return;
+    host.examined = { ...host.examined, ok: true };
+    record('room-examined-timeout', { done: host.examined.done, total: host.examined.total });
+    log('Tempo de espera acabou: o explorador pode sair do lobby');
+    sendExamined();
+  }
+
   function endPhase(reason) {
     const state = world.state;
     record('phase-end', {
@@ -241,7 +267,9 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         host.explorerVr = Boolean(message.vr);
         record('explorer-hello', { vr: host.explorerVr });
         sendFloor('start');
-        send({ t: 'examined', ...host.examined });
+        // A espera pelo operador conta a partir da chegada do explorador.
+        if (host.lockSince == null && world.state.kind === 'lobby') host.lockSince = now;
+        sendExamined();
         break;
       case 'pos': {
         if (![message.x, message.z, message.dirX, message.dirZ].every(Number.isFinite)) return;
@@ -279,8 +307,9 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       }
       case 'stairs': {
         // Lobby: o explorador só sai depois que o operador examinar a sala dele.
+        if (world.state.kind === 'lobby') checkLobbyLock(now);
         if (world.state.kind === 'lobby' && !host.examined.ok) {
-          send({ t: 'examined', ...host.examined, blocked: true });
+          sendExamined({ blocked: true });
           break;
         }
         const from = world.state.floor;
@@ -435,7 +464,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   // examinou. Libera a saída do lobby do explorador quando chega ao total.
   // ?tutorial=pular libera direto (testes).
   host.setExamined = (done, total) => {
-    const ok = done >= total || params.get('tutorial') === 'pular';
+    // Liberada (inclusive pelo tempo), a porta não tranca de novo.
+    const ok = host.examined.ok || done >= total || params.get('tutorial') === 'pular';
     if (host.examined.done === done && host.examined.total === total && host.examined.ok === ok) return;
     const unlocked = ok && !host.examined.ok;
     host.examined = { done, total, ok };
@@ -443,7 +473,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       record('room-examined', { done, total });
       log('Sala examinada: o explorador pode sair do lobby');
     }
-    send({ t: 'examined', ...host.examined });
+    sendExamined();
   };
   host.setOperatorVr = (vr) => {
     if (vr === host.operatorVr) return;
@@ -461,6 +491,12 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   window.setInterval(() => {
     if (host.playing()) handleEvents(world.update(performance.now()));
   }, TICK_MS);
+  // Trava do lobby: confere o tempo e manda ao explorador quanto falta.
+  window.setInterval(() => {
+    const now = performance.now();
+    checkLobbyLock(now);
+    if (!host.examined.ok && host.connected() && world.state.kind === 'lobby') sendExamined();
+  }, 5000);
   window.setInterval(() => {
     if (host.connected() && host.operatorPose) send({ t: 'op', ...host.operatorPose });
   }, OP_POS_MS);

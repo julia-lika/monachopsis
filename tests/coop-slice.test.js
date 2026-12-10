@@ -123,3 +123,17 @@ test('slice: fases 1 e 2 nas Poolrooms e fase 3 nas Backrooms', () => {
   assert.equal(sliceWorld(0).snapshot().theme, 'backrooms');
   assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
 });
+
+// Trava do lobby do explorador: se o operador não terminar de examinar a sala,
+// a porta abre sozinha depois de um minuto, e o explorador vê quanto falta.
+test('a porta do lobby do explorador abre sozinha depois do tempo de espera', async () => {
+  const { LOBBY_LOCK_MAX_MS } = await import('../src/js/coop/coop-host.js');
+  const { TUTORIAL_TEXT } = await import('../src/js/content/coop-guide-content.js');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(LOBBY_LOCK_MAX_MS, 60000);
+  assert.match(TUTORIAL_TEXT.waitOperator({ done: 2, total: 6, left: 42 }), /2\/6[\s\S]*sozinha em 42 s/);
+  assert.doesNotMatch(TUTORIAL_TEXT.waitOperator({ done: 2, total: 6 }), /sozinha/);
+  const host = readFileSync(new URL('../src/js/coop/coop-host.js', import.meta.url), 'utf8');
+  assert.match(host, /const ok = host\.examined\.ok \|\|/);
+  assert.match(host, /now - host\.lockSince < LOBBY_LOCK_MAX_MS/);
+});
