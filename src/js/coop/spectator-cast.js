@@ -131,14 +131,24 @@ export function spectatorCast({ peer, role, micStream }) {
     return document.querySelector('a-scene');
   }
 
+  function mainFrame(renderer, camera) {
+    const target = renderer.getRenderTarget();
+    if (target === null) return true;
+    return renderer.xr.isPresenting && (target.isXRRenderTarget === true || camera?.isArrayCamera === true);
+  }
+
   function ensureScreen() {
     if (screen) return screen;
     screen = createScreen();
     const el = scene();
     const begin = () => {
       // Depois de cada quadro desenhado (fora do quadro: render recursivo não).
-      el.object3D.onAfterRender = (renderer) => {
-        if (inFrame || !spectators.size || renderer.getRenderTarget() !== null) return;
+      // Só o quadro principal conta: no desktop ele vai para a tela (render
+      // target nulo); no VR o three.js desenha no render target do próprio
+      // headset (isXRRenderTarget, com a câmera dupla dos olhos), nunca nulo.
+      // Renders em texturas (monitores, câmeras) ficam de fora.
+      el.object3D.onAfterRender = (renderer, _scene, camera) => {
+        if (inFrame || !spectators.size || !mainFrame(renderer, camera)) return;
         inFrame = true;
         try { screen.tock(el); } finally { inFrame = false; }
       };
