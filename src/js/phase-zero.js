@@ -1697,13 +1697,14 @@ window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 let soloAmbience = null;
 let poolAmbience = null;
 let lateFloorsMusic = null;
-// Solo: a entidade chegando perto toca o mesmo som da criatura do corredor do
-// operador no duo, mais alto quanto mais perto ela está (até ~7 m).
+// Solo e explorador do duo (normal e vertical slice): a Bactéria chegando perto
+// toca o mesmo som da criatura do corredor do operador, mais alto quanto mais
+// perto ela está (até ~7 m).
 const MONSTER_NEAR_CELLS = 6.5;
 let monsterNearSound = null;
 function updateMonsterNear() {
   const distance = window.quantumPlayer?.ghost?.distance ?? Infinity;
-  const near = soloCampaign() && isActive() && game.current.floor > 0 && distance < MONSTER_NEAR_CELLS;
+  const near = (soloCampaign() || coop()) && isActive() && game.current.floor > 0 && distance < MONSTER_NEAR_CELLS;
   if (near && !monsterNearSound) monsterNearSound = new SeamlessLoop('assets/audio/partygoer-approach.mp3', 0);
   if (!monsterNearSound) return;
   if (near) {
