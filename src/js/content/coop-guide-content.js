@@ -17,48 +17,42 @@ const IMG = {
   repellent: 'assets/img/pc/repelente.png',
 };
 const DOOR_PANEL = panel('left', 'ARQUIVO // PORTA', 'CORREDOR', [
-  'Criaturas vêm pelo corredor.',
+  'As criaturas chegam pelo corredor.',
   '',
-  '• VERMELHO: fecha. Segure 10 s.',
-  '• BRANCO: acende a luz.',
-  '• Os dois gastam energia.',
+  'O botão vermelho fecha a porta: segure 10 s e ela desiste. O branco acende a luz.',
   '',
-  'Painel na parede, perto da porta.',
+  'Os dois gastam a energia do explorador.',
 ], IMG.buttons);
 const PARTYGOER_PANEL = panel('right', 'ARQUIVO // PARTYGOERS', 'ENTIDADE', [
-  'Altos, amarelos, sorriso pintado.',
+  'Altos, amarelos, com um sorriso pintado.',
   '',
-  '• Rondam o corredor e batem na porta.',
-  '• Chegou? Luzes piscam, mapa estático.',
-  '• Só o REPELENTE afasta de vez.',
+  'Quando um chega na porta, as luzes piscam e o mapa fica estático.',
+  '',
+  'Só o repelente do explorador afasta eles de vez.',
 ], IMG.partygoer);
 const SCREEN_PANEL = panel('nearB', 'ARQUIVO // TELÃO', 'VOCÊ GUIA', [
-  'O mapa mostra o explorador.',
+  'Aqui você vê o explorador. Ele não tem mapa: guie ele pela voz.',
   '',
-  '• Guie ele pela voz.',
-  '• IA prendeu ele? Corra até a VARREDURA e aperte.',
-  '• Ponto vermelho: Bactéria. Mande por outro caminho.',
+  'Se a IA prender ele, corra até a VARREDURA.',
+  '',
+  'O ponto vermelho é a Bactéria. Mande ele por outro caminho.',
 ], IMG.bacteria);
 
 export const OPERATOR_PANELS = {
   full: [
     panel('nearA', 'ARQUIVO // QPS', 'PRIMEIRO PASSO', [
-      'O chip liga o mapa.',
+      'Sem ele, o telão fica apagado.',
       '',
-      '• Pegue o QPS na mesa.',
-      '• Encoste no notebook.',
-      '• O mapa do explorador aparece no telão.',
+      'Pegue o chip na mesa e encoste no notebook: o mapa do explorador aparece no telão.',
     ], IMG.qps),
     SCREEN_PANEL, DOOR_PANEL, PARTYGOER_PANEL,
   ],
   // Vertical slice: o mapa já vem ligado; no lugar do QPS, o repelente.
   slice: [
     panel('nearA', 'ARQUIVO // REPELENTE', 'O FINAL', [
-      'O explorador vem até você.',
+      'O explorador vem até você com a lata, que está na fase 3.',
       '',
-      '• Ele traz a lata pela fase 3.',
-      '• Borrifa nos partygoers.',
-      '• A porta abre e vocês se encontram.',
+      'Quando ele borrifar os partygoers, a porta abre e vocês se encontram.',
     ], IMG.repellent),
     SCREEN_PANEL, DOOR_PANEL, PARTYGOER_PANEL,
   ],
@@ -69,13 +63,13 @@ export const OPERATOR_PANELS = {
 export const EXPLORER_GUIDE = {
   mission: {
     title: 'EXPLORADOR // MISSÃO', subtitle: 'RESGATE',
-    body: 'O operador está preso 5 níveis abaixo, cercado por PARTYGOERS.\n\n• O repelente está na 5ª fase.\n• Sem ele a última porta não abre.\n• O operador vê o mapa: fale com ele.\n\nVR: ande no lugar para andar.',
+    body: 'O operador está preso 5 níveis abaixo, cercado de partygoers. Só o repelente salva ele.\n\nA lata está na 5ª fase, e sem ela a última porta não abre.\n\nVocê não tem mapa, mas o operador tem: fale com ele o tempo todo.',
     image: 'assets/img/pc/repelente.png',
     width: 1.4, height: 0.95, fontSize: 29,
   },
   partygoers: {
     title: 'ARQUIVO // PARTYGOERS', subtitle: 'ENTIDADE',
-    body: 'Altos, amarelos, sorriso pintado.\n\n• Rondam no escuro e batem nas portas.\n• Luz e porta de ferro seguram por pouco.\n• Só o REPELENTE afasta de vez.',
+    body: 'Altos, amarelos, com um sorriso pintado. Rondam no escuro e batem nas portas.\n\nLuz e porta de ferro seguram eles por pouco tempo. Só o repelente afasta de vez.',
     image: 'assets/img/pc/partygoer.png',
     width: 1.4, height: 0.95, fontSize: 29,
   },
@@ -85,32 +79,27 @@ export const EXPLORER_GUIDE = {
 // o texto ocupa o painel todo), e a placa da saída. No duo completo ficam no
 // lugar das placas das estações (acima das mesas); no slice, onde não há
 // mesas, nas paredes livres (coop-explorer.js).
+const PICK = 'Pegue na mesa com uma pinça (E no PC).';
 const qlinkBody = (pick) => [
-  'Seu relógio: sanidade e energia.',
+  'É o seu relógio: mostra quanta sanidade e energia você ainda tem. A sanidade cai quando as criaturas chegam perto.',
   '',
-  pick,
-  '• VR: vire o pulso esquerdo para o rosto.',
-  '• PC: aperte H.',
-  '• Botão MIC no relógio: pinça (V no PC).',
-  '• Sanidade cai perto das criaturas.',
-].filter((line) => line !== null).join('\n');
+  `${pick ? `${pick} ` : ''}Para ver, vire o pulso esquerdo para o rosto (H no PC). O botão MIC liga e desliga sua voz para o operador (V no PC).`,
+].join('\n');
 const visorBody = (pick) => [
-  'Óculos que mostram as paredes roxas.',
+  'Com ele você enxerga as paredes roxas, que ficam abrindo e fechando. Espere abrir e passe.',
   '',
-  pick,
-  '• VR: pinça na testa. PC: Z.',
-  '• Roxa oscilando: passe quando abrir.',
-  '• Gasta energia (a porta do operador também).',
-  '• Sem energia? Água de Amêndoa.',
-].filter((line) => line !== null).join('\n');
+  `${pick ? `${pick} ` : ''}Para ligar, faça uma pinça na testa (Z no PC).`,
+  '',
+  'Ele gasta energia, e a porta do operador puxa da mesma reserva. Acabou? Uma Água de Amêndoa resolve.',
+].join('\n');
 const gearPanel = (title, subtitle, body) => ({ title, subtitle, body, width: 1.4, height: 0.95, fontSize: 29 });
 const EXIT_PANEL = {
   title: 'SAÍDA // FASE 1', subtitle: 'PORTA',
-  body: 'Siga por aqui.\nAbre quando o operador\nexaminar a sala dele.',
+  body: 'Por aqui você desce.\nA porta abre quando o operador\nterminar de conhecer a sala dele.',
   width: 1.35, height: 0.7, fontSize: 30,
 };
-EXPLORER_GUIDE.qlink = gearPanel('ARQUIVO // Q-LINK', 'O RELÓGIO', qlinkBody('• Pegue na mesa: pinça (E no PC).'));
-EXPLORER_GUIDE.visor = gearPanel('ARQUIVO // VISOR ZETA', 'OS ÓCULOS', visorBody('• Pegue na mesa: pinça (E no PC).'));
+EXPLORER_GUIDE.qlink = gearPanel('ARQUIVO // Q-LINK', 'O RELÓGIO', qlinkBody(PICK));
+EXPLORER_GUIDE.visor = gearPanel('ARQUIVO // VISOR ZETA', 'OS ÓCULOS', visorBody(PICK));
 EXPLORER_GUIDE.exit = EXIT_PANEL;
 export const EXPLORER_GUIDE_SLICE = {
   qlink: gearPanel('ARQUIVO // Q-LINK', 'O RELÓGIO', qlinkBody(null)),

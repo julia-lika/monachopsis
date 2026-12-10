@@ -22,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=aviso1';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=humano1';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).

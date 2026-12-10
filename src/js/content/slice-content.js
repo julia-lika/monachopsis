@@ -25,12 +25,12 @@ export const SLICE_SIGNS = {
   // placa larga "AS CRIATURAS"; o da Bactéria é criado ao lado.
   tv: {
     title: 'UMIBOZU // POOLROOMS', subtitle: 'AS CRIATURAS',
-    body: 'Busto gigante e escuro na água funda.\n\n• Segue você pelos canais, mas nunca sai da água.\n• Se encostar, tira sua sanidade.\n• Fuja nadando: você é mais rápido que ele.\n• Ilha seca: ali ele não alcança.',
+    body: 'Um busto gigante e escuro que vive na água funda. Ele te segue pelos canais, mas nunca sai da água.\n\nSe encostar, leva sua sanidade. Nade para longe (você é mais rápido) ou suba numa ilha seca.',
     width: 1.3, height: 0.88, fontSize: 28,
   },
   bacteria: {
     title: 'BACTÉRIA // NÍVEL 0', subtitle: 'AS CRIATURAS',
-    body: 'Preta, magra, braços compridos.\n\n• Segue você pelo caminho mais curto.\n• Encarar tira sanidade: cubra os olhos.\n• Encostar nela é quase fatal.\n• O operador vê ela no mapa: peça outro caminho.',
+    body: 'Preta, magra, de braços compridos. Ela vem atrás de você pelo caminho mais curto.\n\nNão encare: cubra os olhos. Se ela encostar, é quase o fim. O operador vê ela no mapa, então peça outro caminho.',
     width: 1.3, height: 0.88, fontSize: 28,
   },
   // Os arquivos do explorador ficam fixos nas paredes do lobby (sem o computador).
