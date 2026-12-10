@@ -313,6 +313,10 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
           log('O explorador borrifou o repelente: os partygoers fugiram!');
         }
         break;
+      case 'ending':
+        // O explorador viu o encontro: créditos e fim de jogo (operator-corridor.js).
+        document.querySelector('a-scene')?.emit('coop-ending');
+        break;
       case 'items':
         host.items = Array.isArray(message.items)
           ? message.items.filter((item) => Number.isFinite(item?.x) && Number.isFinite(item?.z)).slice(0, 12)
@@ -396,6 +400,15 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     send({ t: 'fx', kind: 'measure' });
     handleEvents(result.events);
     return { ok: true };
+  };
+
+  // Fim de jogo de vez: os dois se encontraram e os créditos acabaram.
+  host.gameOver = () => {
+    if (host.over) return;
+    host.over = true;
+    record('game-over', {});
+    writeJson(STUDY_STORAGE_KEY, host.study);
+    log('FIM DE JOGO — os dois se encontraram');
   };
 
   host.toggleMute = () => {

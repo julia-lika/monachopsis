@@ -152,6 +152,12 @@ conexão.
 - **Sanidade no duo**: cai 2x mais rápido que no solo normal (o dreno de cada
   fase e o de ficar perto da Bactéria), 2,2 %/s dentro da jaula da IA (antes
   1,6) e 20 %/s com o umibozu encostando (no solo, 15).
+- **Fim de jogo**: quando o explorador e o operador se encontram (a menos de
+  1,6 m, depois do repelente), os créditos rolam para os dois (quem vê o
+  encontro primeiro avisa o outro pela rede) e, no fim, o jogo acaba de vez:
+  tela preta com FIM, ninguém anda mais, o VR fecha sozinho depois de 7 s e a
+  página mostra VOLTAR AO MENU. A exploração livre continua só como opção do
+  menu, numa partida nova.
 - **Tempo para achar a porta**: o Q-LINK mostra, ao lado da sanidade, quanto
   tempo ela dura no ritmo de agora (média da queda dos últimos segundos,
   contando entidade, jaula e umibozu). No duo o mesmo tempo aparece no telão do

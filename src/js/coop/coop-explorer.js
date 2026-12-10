@@ -385,6 +385,10 @@ function handleMessage(message) {
     case 'op':
       updateOperatorAvatar(message);
       break;
+    case 'ending':
+      // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).
+      document.querySelector('a-scene')?.emit('coop-ending');
+      break;
     case 'slice-summary':
       // Vertical slice: o resumo da partida entra nos créditos (operator-corridor.js).
       window.coopSliceSummary = {

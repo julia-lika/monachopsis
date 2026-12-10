@@ -97,6 +97,8 @@ const DARK = {
 const CORRIDOR_EXTENSION = 15;
 // Créditos quando os dois se encontram (um quadro a cada ENDING_LINE_S).
 const ENDING_LINE_S = 3.6;
+// Fim de jogo: quanto tempo o quadro FIM fica no headset antes de o VR fechar.
+const GAME_OVER_VR_MS = 7000;
 const ENDING_LINES = [
   ['VOCÊS SE ENCONTRARAM', ''],
   ['Cinco andares. Uma voz no escuro.', 'O operador guiou, o explorador chegou.'],
@@ -178,7 +180,12 @@ AFRAME.registerComponent('operator-corridor', {
       const target = this.lookedAt();
       if (target) this.press(target, 'tecla');
     };
+    // O outro jogador viu o encontro primeiro: os créditos começam aqui também.
+    this.onRemoteEnding = () => {
+      if (!this.ending && !this.data.frozen && this.finaleGeo) this.startEnding(performance.now(), true);
+    };
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
+    this.el.sceneEl.addEventListener('coop-ending', this.onRemoteEnding);
     window.addEventListener('keydown', this.onKey);
     this.ensureCorridor();
   },
@@ -189,6 +196,7 @@ AFRAME.registerComponent('operator-corridor', {
       this.updateAlarm(performance.now());
     }
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
+    this.el.sceneEl.removeEventListener('coop-ending', this.onRemoteEnding);
     window.removeEventListener('keydown', this.onKey);
     this.stopApproach();
     this.ambience?.pause();
@@ -1499,6 +1507,10 @@ AFRAME.registerComponent('operator-corridor', {
     const { arrival, sprayed } = this.finaleState();
     const geo = this.finaleGeo;
     if (!arrival || !geo) return;
+    if (this.ending) {
+      this.updateEnding(now);
+      return;
+    }
     if (!this.crowd) this.buildCrowd();
     if (!this.finaleStarted) {
       this.finaleStarted = true;
@@ -1587,7 +1599,12 @@ AFRAME.registerComponent('operator-corridor', {
     this.startEnding(now);
   },
 
-  startEnding(now) {
+  startEnding(now, remote = false) {
+    // Avisa o outro jogador (cada um detecta o encontro do seu lado).
+    if (!remote) {
+      if (this.data.guest) window.quantumCoop?.send?.({ t: 'ending' });
+      else window.coopOperator?.link?.send({ t: 'ending' });
+    }
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 512;
@@ -1603,6 +1620,74 @@ AFRAME.registerComponent('operator-corridor', {
     this.ending = { start: now, canvas, texture, mesh, drawn: -1, lines: endingLines() };
     this.playEndingMusic((this.ending.lines.length * ENDING_LINE_S + 1.5) * 1000);
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#ffffff', duration: 1400, peak: 0.6 });
+  },
+
+  // Fim de jogo de vez (duo): depois dos créditos, tela preta com FIM para os
+  // dois. O jogo para (ninguém anda mais), o VR fecha sozinho depois de alguns
+  // segundos e a página mostra o botão para voltar ao menu.
+  gameOver() {
+    if (window.quantumCoop?.over) return;
+    if (window.quantumCoop) window.quantumCoop.over = true;
+    if (window.quantumPlayer) window.quantumPlayer.active = false;
+    this.el.sceneEl.emit('coop-game-over');
+    window.coopOperator?.gameOver?.();
+
+    // VR: um quadro preto preso à cabeça.
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe69b';
+    ctx.font = 'bold 120px Georgia, "Times New Roman", serif';
+    ctx.fillText('FIM', 512, 200);
+    ctx.font = 'italic 38px Georgia, "Times New Roman", serif';
+    ctx.fillText('Vocês se encontraram. Obrigado por jogar.', 512, 320);
+    ctx.font = '28px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = 'rgba(255, 230, 155, 0.7)';
+    ctx.fillText('Tire o headset: o menu está na tela.', 512, 390);
+    const texture = new THREE.CanvasTexture(canvas);
+    if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+    const group = new THREE.Group();
+    const black = new THREE.Mesh(
+      new THREE.SphereGeometry(0.6, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }),
+    );
+    black.renderOrder = 998;
+    const card = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 0.4),
+      new THREE.MeshBasicMaterial({ map: texture, depthTest: false, depthWrite: false, fog: false }),
+    );
+    card.renderOrder = 999;
+    card.position.set(0, 0, -0.5);
+    group.add(black, card);
+    document.getElementById('head')?.object3D.add(group);
+
+    // Página: tela preta com o botão de voltar ao menu (desktop e depois do VR).
+    const overlay = document.createElement('div');
+    overlay.id = 'coop-game-over';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000;color:#ffe69b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Georgia,"Times New Roman",serif;text-align:center';
+    overlay.innerHTML = '<div style="font-size:96px;font-weight:bold">FIM</div>'
+      + '<div style="font-size:26px;font-style:italic">Vocês se encontraram. Obrigado por jogar.</div>';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'VOLTAR AO MENU';
+    button.style.cssText = 'margin-top:24px;padding:14px 34px;font:bold 22px "Courier New",monospace;color:#000;background:#ffe69b;border:0;cursor:pointer';
+    // Sem o ?sala na URL: o menu abre limpo para uma nova partida.
+    button.addEventListener('click', () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('sala');
+      location.href = url.toString();
+    });
+    overlay.appendChild(button);
+    document.body.appendChild(overlay);
+    document.exitPointerLock?.();
+    window.setTimeout(() => {
+      this.el.sceneEl.renderer?.xr?.getSession?.()?.end?.().catch?.(() => {});
+    }, GAME_OVER_VR_MS);
   },
 
   // Os dois jogadores ouvem a música do final do solo nos créditos; ela some
@@ -1635,6 +1720,7 @@ AFRAME.registerComponent('operator-corridor', {
       ending.mesh.material.dispose();
       ending.texture.dispose();
       ending.done = true;
+      this.gameOver();
       return;
     }
     // Redesenha a ~20 quadros por segundo (só o fade muda).
