@@ -70,6 +70,12 @@ let transitioning = false;
 let survival = createSurvivalState();
 let lastSave = 0;
 let lastWristUpdate = 0;
+// Tempo que sobra até a sanidade zerar (o tempo para achar a porta), estimado
+// pela sanidade atual e pela queda média dos últimos segundos (inclui a
+// entidade, a jaula e o umibozu). Vai para o Q-LINK e, no duo, para o operador.
+let sanityRate = 0;
+let sanityRateFloor = null;
+const SANITY_RATE_SECONDS = 6;
 
 // Modo cooperativo (js/coop/coop-explorer.js): este navegador é o EXPLORADOR.
 // O operador, no desktop, é dono do andar; aqui só roda o corpo do jogador.
@@ -1003,6 +1009,7 @@ function updateSurvival() {
 
   checkDoorMeasurement();
   const ghost = window.quantumPlayer.ghost;
+  const sanityBefore = game.current.sanity;
   const result = tickSurvival(survival, game.current.sanity, {
     dt: SURVIVAL_TICK_MS / 1000,
     floor: game.current.floor,
@@ -1047,6 +1054,7 @@ function updateSurvival() {
     madness: 1 - game.current.sanity / 100,
   };
   syncAtmosphere();
+  updateTimeLeft(sanityBefore);
 
   result.events.forEach((event) => {
     if (event === 'visor-depleted') setHint('VISOR DESCARREGADO — Beba Água de Amêndoa para recarregar.');
@@ -1072,9 +1080,27 @@ function updateSurvival() {
       energy: survival.energy,
       visor: survival.visor,
       objective: objectiveText(),
+      timeLeft: window.quantumPlayer.timeLeft,
     });
     renderTelemetry();
   }
+}
+
+// Média móvel da queda de sanidade (%/s) e o tempo que sobra nesse ritmo.
+function updateTimeLeft(sanityBefore) {
+  const dt = SURVIVAL_TICK_MS / 1000;
+  const floor = game.current.floor;
+  // Andar novo: começa pela queda de base do andar (sem esperar a média).
+  if (sanityRateFloor !== floor) {
+    sanityRateFloor = floor;
+    const base = floor <= 0 ? 0 : SURVIVAL.ambientDrain + SURVIVAL.ambientDrainPerFloor * (floor - 1);
+    sanityRate = base * (window.quantumPlayer.difficulty?.drainMultiplier ?? 1);
+  }
+  const lost = Math.max(0, sanityBefore - game.current.sanity) / dt;
+  sanityRate += (lost - sanityRate) * Math.min(1, dt / SANITY_RATE_SECONDS);
+  window.quantumPlayer.timeLeft = floor > 0 && sanityRate > 0.01
+    ? Math.max(0, Math.round(game.current.sanity / sanityRate))
+    : null;
 }
 
 function bindGameEvents() {

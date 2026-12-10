@@ -152,6 +152,11 @@ conexão.
 - **Sanidade no duo**: cai 2x mais rápido que no solo normal (o dreno de cada
   fase e o de ficar perto da Bactéria), 2,2 %/s dentro da jaula da IA (antes
   1,6) e 20 %/s com o umibozu encostando (no solo, 15).
+- **Tempo para achar a porta**: o Q-LINK mostra, ao lado da sanidade, quanto
+  tempo ela dura no ritmo de agora (média da queda dos últimos segundos,
+  contando entidade, jaula e umibozu). No duo o mesmo tempo aparece no telão do
+  operador ("Tempo dele", piscando abaixo de 30 s) e, abaixo de 30 s, vira o
+  objetivo dele: guiar o explorador direto para a saída.
 - **Objetivos do operador**: na mesma legenda verde, durante a partida, o que
   fazer agora, por ordem de urgência: partygoer no corredor com a porta aberta
   (feche no vermelho), explorador preso (corra até a varredura, com a recarga

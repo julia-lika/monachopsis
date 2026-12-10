@@ -22,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial5';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tempo1';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -37,6 +37,8 @@ const QPS_FALLBACK_MS = 16000;
 const VOICE_AFTER_MS = 12000;
 // Objetivo urgente: repete com a contagem atualizada a cada tanto.
 const OBJECTIVE_REPEAT_MS = 4000;
+// Abaixo disto (s até a sanidade zerar), o objetivo vira guiar direto para a saída.
+const LOW_TIME_S = 30;
 // Parede nova da IA: vale como objetivo por estes segundos depois de fechar.
 const WALLED_FOR_MS = 7000;
 // Começo de fase: o objetivo aparece nos primeiros segundos.
@@ -183,6 +185,11 @@ function operatorObjective(now) {
   if (monster) {
     const held = corridor.closedSince === null ? 0 : (now - corridor.closedSince) / 1000;
     return { key: 'monster-hold', urgent: true, text: OBJECTIVE_TEXT.monsterHold({ left: Math.max(0, Math.ceil(DOOR_HOLD_S - held)) }) };
+  }
+  // Sanidade acabando: o tempo para achar a porta está no fim.
+  const left = host.explorerTimeLeft;
+  if (Number.isFinite(left) && left < LOW_TIME_S) {
+    return { key: 'low-time', urgent: true, text: OBJECTIVE_TEXT.lowTime({ left }) };
   }
   const wall = state.aiWalls.at(-1);
   if (wall?.since != null && now - wall.since < WALLED_FOR_MS) {

@@ -260,6 +260,22 @@ AFRAME.registerComponent('wrist-hud', {
     };
     const column = (width - pad * 2 - 30) / 2;
     gauge('SANIDADE', sanity, pad, column);
+    // Tempo para achar a porta: quanto dura a sanidade no ritmo de agora.
+    const left = this.state.timeLeft;
+    if (Number(floor) > 0 && Number.isFinite(left)) {
+      const color = left < 30 ? RED : (left < 60 ? AMBER : ORANGE);
+      const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = left < 30 ? 10 : 0;
+      ctx.font = `15px ${mono}`;
+      ctx.fillText('TEMPO P/ A PORTA', pad + column, pad + 120);
+      ctx.font = `bold 30px ${mono}`;
+      ctx.fillText(left > 5999 ? '--:--' : clock, pad + column, pad + 138);
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
+    }
     // No duo a energia é só a do Visor Zeta (o explorador não tem Salto de Fase).
     gauge(window.quantumCoop?.active ? (visor ? 'VISOR ● ATIVO' : 'ENERGIA DO VISOR') : 'ENERGIA', energy, pad + column + 30, column);
 
