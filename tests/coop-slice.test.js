@@ -141,3 +141,13 @@ test('a trava do lobby lista as peças que o operador ainda não examinou', asyn
   // Olhar para a peça conta: a direção vem da pose do óculos (xr-hands), não do #player-head.
   assert.match(tutorial, /components\['xr-hands'\]\?\.head/);
 });
+
+// Porta do lobby do explorador: com a sala examinada ele passa na hora (sem
+// fade e com a posição enviada junto); faltando peças, o aviso diz quais.
+test('a porta do lobby do explorador passa na hora ou mostra o que falta', async () => {
+  const { readFileSync } = await import('node:fs');
+  const phaseZero = readFileSync(new URL('../src/js/phase-zero.js', import.meta.url), 'utf8');
+  assert.match(phaseZero, /if \(lobbyLocked\) elements\['backrooms-scene'\]\.emit\('coop-lobby-locked'\)/);
+  assert.match(phaseZero, /coop\(\)\.sendPosition\?\.\(\);\s*coop\(\)\.send\(\{ t: 'stairs' \}\)/);
+  assert.match(phaseZero, /message\.reason === 'stairs' && coop\(\)\?\.kind === 'lobby'\) \{\s*apply\(\);/);
+});

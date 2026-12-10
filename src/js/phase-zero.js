@@ -796,12 +796,11 @@ function transitionToNextFloor() {
     }
     if (!game.current.measured || coopRequest || transitioning) return;
     // Lobby: a porta só libera depois que o operador examinar a sala dele
-    // (coop-tutorial.js; o aviso sai de coop-explorer.js).
-    if (coop().kind === 'lobby' && coop().examined && !coop().examined.ok) {
-      elements['backrooms-scene'].emit('coop-lobby-locked');
-      window.setTimeout(() => document.querySelector('[floor-transition]')?.components['floor-transition']?.reset(), 2500);
-      return;
-    }
+    // (coop-tutorial.js). Faltando peças, o aviso diz quais (coop-explorer.js);
+    // o pedido vai ao host mesmo assim, que decide com o estado de agora (se o
+    // operador acabou de terminar, o explorador passa na hora).
+    const lobbyLocked = coop().kind === 'lobby' && coop().examined && !coop().examined.ok;
+    if (lobbyLocked) elements['backrooms-scene'].emit('coop-lobby-locked');
     // Última fase: sem o repelente de sorrisos a porta não deixa passar.
     if (coop().phase >= (coop().floor?.phases ?? 5) && !window.quantumPlayer.repellent) {
       setHint('A PORTA NÃO ABRE — Você precisa do repelente de sorrisos. A lata está em algum lugar desta fase.');
@@ -809,12 +808,13 @@ function transitionToNextFloor() {
       return;
     }
     coopRequest = true;
+    coop().sendPosition?.();
     coop().send({ t: 'stairs' });
-    setHint('NA PORTA — Indo para a próxima fase...');
+    if (!lobbyLocked) setHint('NA PORTA — Indo para a próxima fase...');
     window.setTimeout(() => {
       coopRequest = false;
       document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
-    }, 2500);
+    }, lobbyLocked ? 2500 : 1200);
     return;
   }
   // No lobby a porta já está aberta; nos andares, só depois de medir o QPS.
@@ -1596,9 +1596,18 @@ function enterCoopFloor(message) {
     apply();
     return;
   }
+  const sanity = message.reason === 'sanity';
+  // Saindo do lobby pela porta: entra na fase na hora, sem o fade.
+  if (!sanity && message.reason === 'stairs' && coop()?.kind === 'lobby') {
+    apply();
+    setHint(coopEnterHint(message));
+    transitioning = false;
+    window.quantumPlayer.active = isActive();
+    renderTelemetry();
+    return;
+  }
   transitioning = true;
   window.quantumPlayer.active = false;
-  const sanity = message.reason === 'sanity';
   const className = sanity ? 'sanity-lost' : 'floor-transition';
   const duration = sanity ? 2400 : 900;
   document.body.classList.add(className);

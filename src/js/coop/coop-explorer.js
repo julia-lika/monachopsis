@@ -458,6 +458,8 @@ async function connect() {
     floor: null,
     muted: false,
     send: (message) => link.send(message),
+    // Manda a posição agora (antes da porta: o host confere se ele está nela).
+    sendPosition,
     toggleMute,
     micInfo: () => link?.micInfo?.() || null,
   };
