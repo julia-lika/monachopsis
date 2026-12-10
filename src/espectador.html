@@ -238,6 +238,15 @@
       control(call.peer);
       if (meta.cast === 'tela') {
         call.answer();
+        // Diagnóstico: mostra se a conexão de vídeo com o jogador falhou.
+        const pc = call.peerConnection;
+        pc?.addEventListener('iceconnectionstatechange', () => {
+          const state = pc.iceConnectionState;
+          console.info(`[espectador] tela do ${role}: ${state}`);
+          if (state === 'failed') status(`A tela do ${role} não conseguiu conectar (rede bloqueando a conexão direta). Tente outra rede ou o 4G.`);
+          if (state === 'checking') status(`Conectando à tela do ${role}…`);
+        });
+        call.on('error', (error) => status(`Erro na tela do ${role}: ${error?.type || error}`));
         call.on('stream', (stream) => {
           const box = document.querySelector(`.screen[data-role="${role}"]`);
           const video = box.querySelector('video');

@@ -127,11 +127,30 @@ function spectatorReady() {
   return SKIP_SPECTATOR || Boolean(window.quantumSpectatorCast?.watching?.());
 }
 
+// Com os dois jogadores na sala, o espectador tem até 20 s para começar a
+// receber a imagem; depois disso a fita começa sem ele (não trava o jogo se a
+// rede não deixar o vídeo chegar no telão).
+const SPECTATOR_GRACE_MS = 20000;
+let partnerSince = null;
+let spectatorGaveUp = false;
+
 // Quem falta na sala: 'EXPLORADOR', 'OPERADOR', 'ESPECTADOR' ou null (todos).
 function waitingFor(role) {
-  if (!partnerReady(role)) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
-  if (!spectatorReady()) return 'ESPECTADOR';
-  return null;
+  if (!partnerReady(role)) {
+    partnerSince = null;
+    return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
+  }
+  if (spectatorReady() || spectatorGaveUp) return null;
+  partnerSince ??= performance.now();
+  if (performance.now() - partnerSince > SPECTATOR_GRACE_MS) {
+    spectatorGaveUp = true;
+    document.querySelector('a-scene')?.emit('interaction-hint', { text: 'ESPECTADOR NÃO CONECTOU — A fita começou sem ele. O telão ainda pode entrar depois.', tutorial: true });
+    return null;
+  }
+  return 'ESPECTADOR';
+}
+function spectatorSecondsLeft() {
+  return partnerSince === null ? 0 : Math.max(0, Math.ceil((SPECTATOR_GRACE_MS - (performance.now() - partnerSince)) / 1000));
 }
 
 function tutorialExamined(id) {
@@ -757,7 +776,8 @@ AFRAME.registerComponent('training-tape', {
     const partner = this.state === 'partner';
     const code = window.quantumCoop?.code || '';
     const missing = partner ? waitingFor(this.data.role) : null;
-    const key = `${partner}:${missing}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
+    const left = missing === 'ESPECTADOR' ? spectatorSecondsLeft() : 0;
+    const key = `${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -786,7 +806,7 @@ AFRAME.registerComponent('training-tape', {
       ctx.fillText(line, width / 2, 116, width - 40);
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
-      ctx.fillText('A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
+      ctx.fillText(missing === 'ESPECTADOR' ? `A FITA COMEÇA SEM O ESPECTADOR EM ${left} S` : 'A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
     } else if (checking) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 72px monospace';
