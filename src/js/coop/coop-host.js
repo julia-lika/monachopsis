@@ -3,14 +3,15 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=20261208-slice3';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=ia3';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
-import { createAgent, seededRandom } from './coop-rl.js?v=20261202-duo2';
+import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador1';
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;
-const RL_STORAGE_KEY = 'quantum-backrooms-duo-rl-v1';
+// v2: a IA ficou mais agressiva (jogadas e valores iniciais novos); a tabela antiga não vale mais.
+const RL_STORAGE_KEY = 'quantum-backrooms-duo-rl-v2';
 export const STUDY_STORAGE_KEY = 'quantum-backrooms-duo-estudo-v1';
 
 function readJson(key) {
@@ -139,10 +140,11 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
 
   host.exportStudy = () => ({ ...host.study, rlTable: agent.table(), exportedAt: new Date().toISOString() });
 
-  function log(text) {
+  // `type`: o evento da IA que gerou a linha (o operador decide se vira legenda).
+  function log(text, type = null) {
     host.logLines.unshift({ time: new Date().toLocaleTimeString('pt-BR'), text });
     host.logLines.length = Math.min(host.logLines.length, 40);
-    onChange('log', text);
+    onChange('log', text, type);
   }
 
   function send(message) {
@@ -177,7 +179,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     const fx = [];
     events.forEach((event) => {
       const text = describeEvent(event);
-      if (text) log(text);
+      if (text) log(text, event.type);
       const { type, ...data } = event;
       record(type === 'decision' || type === 'learned' ? `ia-${type}` : type, data);
       if (type === 'warn') onChange('warn', event);

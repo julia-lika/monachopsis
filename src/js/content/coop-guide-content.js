@@ -97,3 +97,26 @@ export const TUTORIAL_TEXT = {
   mic: 'MICROFONE — Verde: o explorador ouve você. Vermelho: mudo. Encoste, clique ou aperte V para trocar.',
   voice: 'RÁDIO — O operador ouve você e só ele vê o mapa. Conte o que está vendo e peça o caminho.',
 };
+
+// Objetivos do operador durante a partida (coop-tutorial.js): a mesma legenda
+// verde, mas dizendo o que fazer AGORA. Cada função recebe os números do
+// momento (segundos, região do mapa) e devolve o texto.
+const PRESS = { vr: 'encoste a mão no botão verde', pc: 'aperte E no botão verde' };
+export const OBJECTIVE_TEXT = {
+  phase: ({ floor, phases }) => `FASE ${floor} DE ${phases} — Guie o explorador até a saída pelo rádio. A IA vai tentar prendê-lo: fique perto da VARREDURA.`,
+  limbo: ({ left }) => `O EXPLORADOR CAIU NO LIMBO — Opia vem pelo corredor e a porta não fecha. Olhe o telão e guie-o pelo rádio até levar Waldosia à flor: restam ${left} s.`,
+  monsterOpen: ({ energy }) => (energy
+    ? 'PARTYGOER NO CORREDOR — Corra até o painel da porta e feche no VERMELHO, já!'
+    : 'PARTYGOER NO CORREDOR — Sem energia para a porta: espere a reserva e feche no VERMELHO assim que puder.'),
+  monsterHold: ({ left }) => `SEGURE A PORTA FECHADA — O partygoer vai embora em ${left} s. Não abra ainda.`,
+  caged: ({ label, cooldown, vr }) => (cooldown > 0
+    ? `A IA PRENDEU O EXPLORADOR EM ${label} — A varredura volta em ${cooldown} s. Espere no botão e ${PRESS[vr ? 'vr' : 'pc']} assim que puder.`
+    : `A IA PRENDEU O EXPLORADOR EM ${label} — Corra até a VARREDURA no fundo da sala e ${PRESS[vr ? 'vr' : 'pc']}!`),
+  cageSoon: ({ label, seconds, cooldown }) => (cooldown > 0
+    ? `A IA VAI CERCAR O EXPLORADOR EM ${label} (${seconds} s) — Sem varredura agora (${cooldown} s): mande ele correr pelo rádio!`
+    : `A IA VAI CERCAR O EXPLORADOR EM ${label} (${seconds} s) — Aperte a VARREDURA antes que feche!`),
+  blockSoon: ({ label, seconds, cooldown }) => (cooldown > 0
+    ? `A IA VAI FECHAR ${label} EM ${seconds} s — Varredura recarregando: avise o explorador pelo rádio para desviar.`
+    : `A IA VAI FECHAR ${label} EM ${seconds} s — Aperte a VARREDURA ou avise o explorador pelo rádio para desviar.`),
+  walled: ({ label }) => `A IA FECHOU ${label} — Ache outro caminho no telão e guie o explorador pelo rádio.`,
+};

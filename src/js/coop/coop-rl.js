@@ -16,13 +16,13 @@
 // `prior`: valor inicial na tabela, para a IA começar invasiva (e não parada
 // esperando) antes de ter aprendido qualquer coisa.
 export const RL_ACTIONS = [
-  { id: 'wait', prior: 0 },
-  { id: 'cut-near', band: [3, 5], p: 0.85, prior: 0.2 },
-  { id: 'cut-mid', band: [5, 7], p: 0.8, prior: 0.3 },
-  { id: 'cut-far', band: [7, 10], p: 0.75, prior: 0.25 },
-  { id: 'split-near', band: [3, 6], p: 0.9, split: true, prior: 0.2 },
-  { id: 'split-far', band: [6, 10], p: 0.9, split: true, prior: 0.25 },
-  { id: 'cage', p: 0.7, prior: 0.15 },
+  { id: 'wait', prior: -0.2 },
+  { id: 'cut-near', band: [3, 5], p: 0.9, prior: 0.3 },
+  { id: 'cut-mid', band: [5, 7], p: 0.85, prior: 0.35 },
+  { id: 'cut-far', band: [7, 10], p: 0.8, prior: 0.25 },
+  { id: 'split-near', band: [3, 6], p: 0.95, split: true, prior: 0.25 },
+  { id: 'split-far', band: [6, 10], p: 0.95, split: true, prior: 0.25 },
+  { id: 'cage', p: 0.8, prior: 0.35 },
 ];
 
 // Gerador pseudoaleatório com semente (mulberry32): mesma semente, mesma partida.

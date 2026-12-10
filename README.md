@@ -78,24 +78,28 @@ conexão.
   `src/js/coop/coop-rl.js`). A cada jogada ela olha a fase, a distância do
   explorador até a porta, se a fase já passou do tempo esperado e se ele está
   travado, e escolhe: esperar, cortar o caminho perto, no meio ou longe,
-  dividir o corte entre dois lugares, ou (a partir da fase 2) cercá-lo numa
-  jaula. Ganha recompensa quando o caminho até a porta fica mais longo e
+  dividir o corte entre dois lugares, ou cercá-lo numa jaula (uma na fase 1,
+  mais nas seguintes). Ela é agressiva: primeira jogada 5 s depois de o
+  explorador entrar, uma jogada a cada 5,5 a 13,5 s (aperta a cada fase), até
+  fase + 1 paredes de pé ao mesmo tempo (no máximo 4, 5 com pressão alta) e
+  contra-ataque logo depois de uma varredura. Ganha recompensa quando o caminho até a porta fica mais longo e
   quando o colapso fecha o caminho; perde quando o explorador fica travado, a
   sanidade cai demais ou a fase passa muito do tempo. Assim ela fica invasiva
   sem deixar o jogo impossível: sempre sobra um desvio, a jaula some sozinha em
-  14 s e, com o explorador travado ou com pouca sanidade, ela só espera.
+  17 s e, com o explorador travado ou com pouca sanidade, ela só espera.
 - Cada jogada é **quântica**: as paredes entram em superposição (o explorador
   as vê tremeluzindo em roxo, o operador vê a probabilidade de cada uma no
   telão) e alguns segundos depois colapsam pela regra de Born, em parede ou em
   passagem. No corte dividido, a superposição é entre dois lugares e o colapso
-  escolhe um. As paredes da IA se desfazem depois de 45 s.
+  escolhe um. As paredes da IA se desfazem depois de 60 s. O operador tem 5 s de
+  aviso antes de um corte e 6 s antes de um cerco.
 - A VARREDURA é um botão num pedestal no fundo da sala do operador: ele corre
   até lá e aperta (E, clique ou encostar a mão no VR). Cancela a próxima jogada
-  e desfaz a jaula. Recarga de 20 s. V muta o microfone do operador.
+  e desfaz a jaula. Recarga de 14 s. V muta o microfone do operador.
 - O explorador muta o microfone com V (desktop) ou fazendo a pinça com a outra
   mão perto do Q-LINK (VR); o telão mostra quando ele está mudo.
 - A tabela da IA fica salva no navegador do operador
-  (`quantum-backrooms-duo-rl-v1`), então ela continua aprendendo entre
+  (`quantum-backrooms-duo-rl-v2`; a v1 era da IA mais branda), então ela continua aprendendo entre
   partidas. `?rl=novo` zera. `?semente=N` fixa a semente dos labirintos e dos
   colapsos, para repetir a mesma partida.
 - **Registro do estudo**: o operador grava, por fase, as jogadas da IA, as
@@ -131,6 +135,15 @@ conexão.
   instruções que ficavam no notebook agora são painéis na parede, com imagem
   (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.
+- **Objetivos do operador**: na mesma legenda verde, durante a partida, o que
+  fazer agora, por ordem de urgência: partygoer no corredor com a porta aberta
+  (feche no vermelho), explorador preso (corra até a varredura, com a recarga
+  se ela não estiver pronta), cerco ou corte da IA a caminho (região e
+  segundos), segurar a porta fechada (contagem), parede nova da IA (guie por
+  outro caminho), limbo e o começo de cada fase. Os urgentes repetem a cada 4 s
+  com a contagem atualizada e seguram as dicas do tutorial.
+- Os partygoers correm pelo corredor (1,7 m/s) e visitam mais vezes (primeira
+  visita entre 9 e 16 s, depois a cada 16 a 40 s).
 - **Espectador (telão)**: um terceiro computador abre
   `espectador.html?sala=CÓDIGO` (ou digita o código) e vê as duas telas lado
   a lado, explorador à esquerda e operador à direita. Cada jogador transmite a

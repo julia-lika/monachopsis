@@ -3,15 +3,15 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=espectador1';
+import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=ia3';
 import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador1';
-import { COOP } from './coop-world.js?v=20261208-slice3';
+import { COOP } from './coop-world.js?v=ia3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=grito2';
+import './operator-corridor.js?v=ia3';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial2';
-import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=tutorial2';
+import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=ia3';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -82,6 +82,9 @@ function scene() {
 }
 
 // urgent: passa na frente de uma legenda do tutorial (coop-tutorial.js).
+// Eventos da IA que o objetivo do operador já explica (coop-tutorial.js).
+const OBJECTIVE_EVENTS = new Set(['warn', 'trapped', 'blocked', 'collapsed', 'tutorial']);
+
 function hint(text, urgent = false) {
   scene()?.emit('interaction-hint', { text, urgent });
 }
@@ -827,14 +830,16 @@ async function startOperator() {
   host = await createCoopHost({
     ...(room.length === 4 ? { code: room } : {}),
     slice,
-    onChange: (kind, payload) => {
+    onChange: (kind, payload, type) => {
+      // Slice: o texto (corra até a varredura) vem do objetivo (coop-tutorial.js).
       if (kind === 'tutorial') {
-        hint('VARREDURA! Corra até o botão no fundo da sala antes de a parede fechar.', true);
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 600, peak: 0.25 });
         return;
       }
       if (kind === 'code') window.quantumCoop.code = payload;
-      if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
+      // Avisos da IA que viram OBJETIVO (o que fazer agora) saem de
+      // coop-tutorial.js; aqui só o resto do registro vira legenda.
+      if (kind === 'log' && window.quantumPlayer?.active && !OBJECTIVE_EVENTS.has(type)) hint(`OPERADOR — ${payload}`);
       if (kind === 'arrival') {
         hint('O explorador chegou! Ele está aqui com você.', true);
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 900, peak: 0.35 });

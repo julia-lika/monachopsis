@@ -13,7 +13,7 @@
 //
 // Nada aqui toca no DOM: o mesmo código roda no operador e nos testes.
 import { generateLobbyMap, generateQuantumMap } from '../map-generator.js';
-import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=20261202-duo2';
+import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=ia3';
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
@@ -23,25 +23,30 @@ export const COOP = {
   // Fases do labirinto (depois da última vem a sala do operador).
   phases: 5,
   // Primeira jogada da IA depois que o explorador entra na fase.
-  firstMoveMs: 8000,
-  // Intervalo entre jogadas: aperta a cada fase (IA invasiva: o operador
-  // precisa varrer com frequência).
-  moveMinGapMs: 13000,
-  moveGapStepMs: 1500,
-  moveGapSpreadMs: 5000,
+  firstMoveMs: 5000,
+  // Intervalo entre jogadas: aperta a cada fase (IA agressiva: o operador
+  // precisa varrer com frequência). Nunca abaixo de moveFloorMs.
+  moveMinGapMs: 9500,
+  moveGapStepMs: 1200,
+  moveGapSpreadMs: 4000,
+  moveFloorMs: 5500,
   // Jaula: some sozinha depois deste tempo (o explorador do duo não tem Salto de Fase).
-  cageLifeMs: 14000,
+  cageLifeMs: 17000,
   // Tempo esperado por fase (s): base + por fase. Passar muito disso faz a IA aliviar.
   targetBaseSeconds: 90,
   targetPerPhaseSeconds: 30,
   // Aviso (só para o operador) antes de a IA fechar um corredor.
-  blockWarnMs: 6000,
+  blockWarnMs: 5000,
   // Aviso antes de um cerco (jaula em volta do explorador).
-  cageWarnMs: 7000,
+  cageWarnMs: 6000,
   // A cada quantas jogadas a IA tenta um cerco.
   cageEvery: 2,
   // Paredes da IA se desfazem sozinhas depois de um tempo (o andar não trava).
-  wallLifeMs: 45000,
+  wallLifeMs: 60000,
+  // Quantas paredes da IA podem ficar de pé ao mesmo tempo: fase + este extra
+  // (até maxAiWalls). Com mais paredes o explorador fica encurralado.
+  extraWalls: 1,
+  maxAiWalls: 4,
   // Onde a IA corta o caminho: entre estes passos à frente do explorador.
   cutMinSteps: 3,
   cutMaxSteps: 9,
@@ -54,7 +59,9 @@ export const COOP = {
   skillMax: 1.5,
   skillUp: 0.35,
   skillDown: 0.3,
-  counterAfterScanMs: 3500,
+  counterAfterScanMs: 3000,
+  // A partir de que pressão a IA contra-ataca logo depois de uma varredura.
+  counterPressure: 0.3,
   // Quanto tempo o explorador precisa ficar fora da jaula para ela sumir.
   escapeReleaseMs: 1500,
   // Na hora de descer, o explorador precisa estar perto da porta.
@@ -254,7 +261,7 @@ export function createCoopWorld({
 
   function gap() {
     const phase = Math.max(1, world.floor);
-    const min = Math.max(7000, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
+    const min = Math.max(COOP.moveFloorMs, COOP.moveMinGapMs - COOP.moveGapStepMs * (phase - 1));
     return (min + random() * COOP.moveGapSpreadMs) * (1 - 0.3 * Math.min(1, pressure()));
   }
 
@@ -441,7 +448,7 @@ export function createCoopWorld({
     // Misericórdia: travado há muito tempo ou sanidade baixa, a IA só espera.
     if (stuckSeconds(at) > 60 || world.sanity < 25) return { allowed, plans };
     const push = pressure(at);
-    const maxWalls = Math.min(3, world.floor) + (push >= 1 ? 1 : 0);
+    const maxWalls = Math.min(COOP.maxAiWalls, world.floor + COOP.extraWalls) + (push >= 1 ? 1 : 0);
     RL_ACTIONS.forEach((action, index) => {
       if (!action.band) return;
       if (world.aiWalls.length >= maxWalls) return;
@@ -461,8 +468,9 @@ export function createCoopWorld({
       allowed.push(index);
     });
     const cageIndex = RL_ACTIONS.findIndex((action) => action.id === 'cage');
-    const cageFloor = push >= 1 ? 1 : 2;
-    const cageLimit = world.floor + (push >= 1 ? 1 : 0);
+    // Cerco desde a fase 1 (uma jaula só na fase 1; mais nas seguintes).
+    const cageFloor = 1;
+    const cageLimit = world.floor + 1 + (push >= 1 ? 1 : 0) - (world.floor === 1 ? 1 : 0);
     if (world.floor >= cageFloor && world.sanity > 40 && world.stats.cages < cageLimit) allowed.push(cageIndex);
     return { allowed, plans };
   }
@@ -512,10 +520,10 @@ export function createCoopWorld({
     world.stats.moves += 1;
     events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id) });
     if (def.id === 'wait') {
-      world.nextMoveAt = at + gap() / 2;
+      world.nextMoveAt = at + gap() / 3;
       return;
     }
-    const boost = 0.04 * pressure(at);
+    const boost = 0.05 * pressure(at);
     const p = Math.min(0.95, def.p + boost);
     if (def.id === 'cage') {
       const ms = warnMs(COOP.cageWarnMs, at);
@@ -587,7 +595,7 @@ export function createCoopWorld({
         return;
       }
       const center = explorerCell();
-      world.cage = { cells: buildCage(center), center, since: at, outsideSince: null };
+      world.cage = { cells: buildCage(center), center, label: labelAt(center), since: at, outsideSince: null };
       world.stats.cages += 1;
       world.stats.collapses.wall += 1;
       if (world.lastDecision) world.lastDecision.caged = true;
@@ -618,7 +626,7 @@ export function createCoopWorld({
     const before = pathNow();
     const placed = cells.map(({ x, z }) => ({ x, z, prev: '.', value: '#' }));
     placed.forEach(({ x, z }) => { world.maze[z][x] = '#'; });
-    world.aiWalls.push({ cells: placed, until: at + COOP.wallLifeMs, label: picked.label });
+    world.aiWalls.push({ cells: placed, since: at, until: at + COOP.wallLifeMs, label: picked.label });
     world.stats.collapses.wall += 1;
     const after = pathNow();
     if (world.lastDecision && after != null && before != null && after > before) world.lastDecision.collapsedOnPath = true;
@@ -732,7 +740,7 @@ export function createCoopWorld({
       if (releaseCage()) events.push({ type: 'released', reason: 'scan' });
       world.nextMoveAt = slice ? scheduleNext(at) : Math.max(world.nextMoveAt, at + gap());
       // IA esperta: a varredura vai ficar recarregando, então ela ataca logo.
-      if (!slice && pressure(at) >= 0.5) {
+      if (!slice && pressure(at) >= COOP.counterPressure) {
         world.nextMoveAt = at + COOP.counterAfterScanMs + random() * 2000;
         events.push({ type: 'counter' });
       }

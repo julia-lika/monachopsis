@@ -67,15 +67,17 @@ const MONSTER_HEIGHT = 1.95;
 const CROWD = [{ along: 0.9, across: -0.3 }, { along: 1.7, across: 0.35 }, { along: 2.5, across: -0.05 }];
 const FINALE_SPAWN_ALONG = 5.5;
 const FLEE_SPEED = 3.4;
-const MONSTER_SPEED = 1.1;
+// Partygoer correndo pelo corredor (m/s): rápido, mas dá tempo de fechar a porta
+// ao ouvir o som de chegada (o objetivo do operador avisa na hora).
+const MONSTER_SPEED = 1.7;
 const CLOSED_TO_LEAVE_MS = 10000;
 const DOOR_HEIGHT = 2.22;
 const FACADE_DEPTH = 0.1;
 const FAST = new URLSearchParams(location.search).get('corredor') === 'rapido';
 // Primeira visita logo depois que o explorador começa a jogar (10 a 20 s) e,
 // depois, uma a cada 20 a 50 s (ou 15 a 35 s no modo de teste).
-const FIRST_VISIT = FAST ? [8000, 12000] : [10000, 20000];
-const VISIT_GAP = FAST ? [15000, 35000] : [20000, 50000];
+const FIRST_VISIT = FAST ? [8000, 12000] : [9000, 16000];
+const VISIT_GAP = FAST ? [12000, 28000] : [16000, 40000];
 // Luminárias do teto do corredor (em células, ao longo de X).
 const LAMP_CELLS = [2.5, 5.5, 9.5, 13.5, 16];
 // Escuridão do corredor (js/corridor-dark.js): o preto vai chegando aos
@@ -465,7 +467,7 @@ AFRAME.registerComponent('operator-corridor', {
     this.el.sceneEl.emit('operator-corridor', { monster: 'coming' });
     // As luzes do corredor tremem quando ele chega.
     this.lightGlitchUntil = performance.now() + 1500;
-    hint('ALGO ESTÁ VINDO — Feche a porta no botão vermelho e segure 10 segundos.');
+    // O texto (feche a porta) é o objetivo do operador, em coop-tutorial.js.
   },
 
   // Som da criatura enquanto ela vem pelo corredor (mais alto quanto mais perto).
@@ -693,7 +695,7 @@ AFRAME.registerComponent('operator-corridor', {
       this.bloomScareAt = 0;
       // Grito já carregado: no jumpscare ele precisa sair no mesmo quadro do bote.
       this.preloadSound('bloom-scare', OPIA_SCREAM);
-      hint('OPIA ESTÁ VINDO PELO CORREDOR — O explorador caiu no limbo e tem 1 minuto para levar Waldosia até ela. A porta não fecha.');
+      // O texto (Opia vindo, guie o explorador) é o objetivo do operador (coop-tutorial.js).
       // A porta abre sozinha: Opia não deixa ninguém se trancar.
       if (this.doorClosed) {
         this.doorClosed = false;

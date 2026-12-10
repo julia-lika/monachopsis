@@ -10,7 +10,14 @@
 // Cada dica emite `interaction-hint` com `tutorial: true`: phase-zero.js segura
 // a legenda por alguns segundos (os avisos comuns esperam a vez). Entre uma
 // dica e outra há um intervalo, para dar tempo de ler.
-import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial2';
+//
+// OBJETIVOS do operador (na mesma legenda): durante a partida, diz o que ele
+// precisa fazer AGORA, pela ordem de urgência: partygoer com a porta aberta,
+// explorador preso na jaula, cerco ou corte da IA a caminho, segurar a porta,
+// parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
+// poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
+// na tela, as dicas do tutorial esperam.
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=ia3';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -19,6 +26,14 @@ const GAP_MS = 8000;
 const QPS_FALLBACK_MS = 16000;
 // Explorador: a dica do rádio vem depois da dica de andar.
 const VOICE_AFTER_MS = 12000;
+// Objetivo urgente: repete com a contagem atualizada a cada tanto.
+const OBJECTIVE_REPEAT_MS = 4000;
+// Parede nova da IA: vale como objetivo por estes segundos depois de fechar.
+const WALLED_FOR_MS = 7000;
+// Começo de fase: o objetivo aparece nos primeiros segundos.
+const PHASE_INTRO_S = 12;
+// Tempo que a porta precisa ficar fechada (igual a operator-corridor.js).
+const DOOR_HOLD_S = 10;
 
 const head = new THREE.Vector3();
 const forward = new THREE.Vector3();
@@ -106,8 +121,54 @@ const EXPLORER_STEPS = [
   },
 ];
 
+// Objetivo do operador agora, ou null. `urgent`: repete e segura o tutorial.
+function operatorObjective(now) {
+  const host = window.coopOperator;
+  const state = host?.world?.state;
+  if (!host?.connected?.() || !state) return null;
+  const limbo = host.limbo;
+  if (limbo?.state === 'playing') {
+    return { key: 'limbo', urgent: true, text: OBJECTIVE_TEXT.limbo({ left: limbo.left ?? 60 }) };
+  }
+  if (state.kind !== 'phase' || !host.playing()) return null;
+  const corridor = document.getElementById('operator-corridor')?.components['operator-corridor'];
+  const monster = corridor && !corridor.repelled && (corridor.monsterState === 'coming' || corridor.monsterState === 'door');
+  if (monster && !corridor.doorClosed) {
+    const energy = corridor.energy();
+    return { key: 'monster-open', urgent: true, text: OBJECTIVE_TEXT.monsterOpen({ energy: energy === null || energy >= 1 }) };
+  }
+  const cooldown = Math.ceil(host.scanCooldown() / 1000);
+  const vr = Boolean(scene()?.is('vr-mode'));
+  if (state.cage) {
+    return { key: 'caged', urgent: true, text: OBJECTIVE_TEXT.caged({ label: state.cage.label || '?', cooldown, vr }) };
+  }
+  const pending = state.pending[0];
+  if (pending) {
+    const seconds = Math.max(0, Math.ceil((pending.at - now) / 1000));
+    const text = pending.kind === 'cage'
+      ? OBJECTIVE_TEXT.cageSoon({ label: pending.label, seconds, cooldown })
+      : OBJECTIVE_TEXT.blockSoon({ label: pending.label, seconds, cooldown });
+    return { key: `${pending.kind}:${pending.since}`, urgent: true, text };
+  }
+  if (monster) {
+    const held = corridor.closedSince === null ? 0 : (now - corridor.closedSince) / 1000;
+    return { key: 'monster-hold', urgent: true, text: OBJECTIVE_TEXT.monsterHold({ left: Math.max(0, Math.ceil(DOOR_HOLD_S - held)) }) };
+  }
+  const wall = state.aiWalls.at(-1);
+  if (wall?.since != null && now - wall.since < WALLED_FOR_MS) {
+    return { key: `walled:${wall.since}`, urgent: false, text: OBJECTIVE_TEXT.walled({ label: wall.label }) };
+  }
+  if (host.world.phaseSeconds(now) < PHASE_INTRO_S) {
+    return { key: `phase:${state.floor}`, urgent: false, text: OBJECTIVE_TEXT.phase({ floor: state.floor, phases: state.phases }) };
+  }
+  return null;
+}
+
 AFRAME.registerComponent('coop-tutorial', {
   init() {
+    this.objectiveKey = null;
+    this.objectiveAt = 0;
+    this.objectivesSeen = new Set();
     this.done = new Set();
     this.startedAt = null;
     this.lastShown = 0;
@@ -148,8 +209,10 @@ AFRAME.registerComponent('coop-tutorial', {
       this.lastShown = now;
       return;
     }
-    if (now - this.lastShown < GAP_MS || !headPose()) return;
     const operator = coop.role === 'operator';
+    // Objetivos do operador: valem antes das dicas do tutorial.
+    if (operator && this.showObjective(now)) return;
+    if (now - this.lastShown < GAP_MS || !headPose()) return;
     let ctx;
     if (operator) {
       if (player.floor !== 0) return;
@@ -165,6 +228,27 @@ AFRAME.registerComponent('coop-tutorial', {
     this.done.add(step.id);
     this.lastShown = now;
     this.el.sceneEl.emit('interaction-hint', { text: pick(TUTORIAL_TEXT[step.id]), tutorial: true });
+  },
+
+  // Mostra (ou repete) o objetivo do momento. Devolve true enquanto houver um
+  // objetivo urgente: o tutorial espera a vez.
+  showObjective(now) {
+    const objective = operatorObjective(now);
+    if (!objective) {
+      this.objectiveKey = null;
+      return false;
+    }
+    const changed = objective.key !== this.objectiveKey;
+    const repeat = objective.urgent && now - this.objectiveAt >= OBJECTIVE_REPEAT_MS;
+    // Os não urgentes (parede nova, começo de fase) saem uma vez só.
+    if ((changed && (objective.urgent || !this.objectivesSeen.has(objective.key))) || repeat) {
+      this.objectiveKey = objective.key;
+      this.objectiveAt = now;
+      this.objectivesSeen.add(objective.key);
+      this.lastShown = now;
+      this.el.sceneEl.emit('interaction-hint', { text: objective.text, urgent: true, objective: true });
+    }
+    return objective.urgent;
   },
 });
 

@@ -149,12 +149,18 @@ test('a jaula (a partir da fase 2) isola o explorador e some sozinha; a varredur
   assert.equal(second.scan(at + 200).ok, false, 'a varredura recarrega');
 });
 
-test('na fase 1 não há jaula, e travado ou sem sanidade a IA só espera', () => {
+test('na fase 1 a IA já cerca (uma jaula só), e travado ou sem sanidade a IA só espera', () => {
   const agent = forcing('cage');
-  const world = makeWorld({ floor: 1, agent });
+  const world = makeWorld({ floor: 1, roll: 0.3, agent });
   enter(world);
   world.update(COOP.firstMoveMs);
-  assert.ok(!agent.calls[0].includes('cage'));
+  assert.ok(agent.calls[0].includes('cage'), 'cerco liberado desde a fase 1');
+  const at = COOP.firstMoveMs + COOP.cageWarnMs;
+  assert.ok(world.update(at).some((e) => e.type === 'trapped'));
+  assert.ok(world.state.cage.label, 'a jaula guarda a região (texto do objetivo do operador)');
+  world.update(at + COOP.cageLifeMs + 1);
+  world.update(at + COOP.cageLifeMs + 60000);
+  assert.ok(!agent.calls.at(-1).includes('cage'), 'na fase 1 só uma jaula');
 
   const stuckAgent = forcing('cut-near');
   const stuck = makeWorld({ floor: 3, agent: stuckAgent });
