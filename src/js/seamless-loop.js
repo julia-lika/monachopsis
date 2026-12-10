@@ -70,8 +70,13 @@ function load(url) {
 }
 
 export class SeamlessLoop {
-  constructor(url, volume = 1) {
+  // spatial: true passa o som por um PannerNode (HRTF) para vir de um lugar no
+  // espaço; setPosition(x, y, z) recebe a posição relativa à cabeça (x direita,
+  // y cima, -z frente). O volume pela distância fica com quem chama (volume).
+  constructor(url, volume = 1, { spatial = false } = {}) {
     this.url = url;
+    this.spatial = spatial;
+    this.relative = [0, 0, -1];
     this.wanted = false;
     this.source = null;
     this.gainValue = volume;
@@ -97,6 +102,19 @@ export class SeamlessLoop {
     if (this.fallback) this.fallback.volume = value;
   }
 
+  setPosition(x, y, z) {
+    this.relative = [x, y, z];
+    if (!this.panner) return;
+    if (this.panner.positionX) {
+      const t = this.panner.context.currentTime;
+      this.panner.positionX.setTargetAtTime(x, t, 0.05);
+      this.panner.positionY.setTargetAtTime(y, t, 0.05);
+      this.panner.positionZ.setTargetAtTime(z, t, 0.05);
+    } else {
+      this.panner.setPosition(x, y, z);
+    }
+  }
+
   async play() {
     this.wanted = true;
     const ctx = audioContext();
@@ -111,7 +129,18 @@ export class SeamlessLoop {
     if (!this.wanted || this.source) return undefined;
     this.gain = this.gain || ctx.createGain();
     this.gain.gain.value = this.gainValue;
-    this.gain.connect(ctx.destination);
+    if (this.spatial && !this.panner) {
+      // O ouvinte fica parado na origem olhando para -z; só a fonte se move.
+      this.panner = ctx.createPanner();
+      this.panner.panningModel = 'HRTF';
+      this.panner.distanceModel = 'linear';
+      this.panner.rolloffFactor = 0;
+      this.gain.connect(this.panner);
+      this.panner.connect(ctx.destination);
+      this.setPosition(...this.relative);
+    } else if (!this.spatial) {
+      this.gain.connect(ctx.destination);
+    }
     this.source = ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;

@@ -21,7 +21,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { SeamlessLoop } from './seamless-loop.js?v=20261203-pg2';
+import { SeamlessLoop } from './seamless-loop.js?v=20261210-umi1';
 import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=porta1';
 import {
   AGENT_MESSAGE,
@@ -1697,3 +1697,43 @@ function syncPoolSound() {
   if (poolSwimSound) fadeLoop(poolSwimSound, swimming ? POOL_SWIM_VOLUME : 0, POOL_SWIM_VOLUME);
 }
 window.setInterval(syncPoolSound, 100);
+
+// Poolrooms: o som do umibozu (assets/audio/umibozu.mp3) vem de onde ele está
+// (som 3D, HRTF) e cresce quanto mais perto: começa baixinho a ~22 m e fica no
+// máximo encostado. Afundado (mergulhando para sumir) ele fica abafado.
+const UMIBOZU_HEAR_METERS = 22;
+const UMIBOZU_MAX_VOLUME = 0.9;
+let umibozuSound = null;
+let umibozuHeadQuaternion = null;
+let umibozuOffset = null;
+function syncUmibozuSound() {
+  const monster = window.quantumPlayer?.waterMonster;
+  const pool = isActive() && game.current.floor > 0 && currentTheme() === 'poolrooms';
+  const audible = pool && monster && monster.distance < UMIBOZU_HEAR_METERS;
+  if (audible && !umibozuSound) {
+    umibozuSound = new SeamlessLoop('assets/audio/umibozu.mp3', 0, { spatial: true });
+    umibozuHeadQuaternion = new THREE.Quaternion();
+    umibozuOffset = new THREE.Vector3();
+  }
+  if (!umibozuSound) return;
+  let target = 0;
+  if (audible) {
+    const head = document.getElementById('head')?.object3D;
+    const body = document.getElementById('water-monster')?.object3D;
+    if (head && body) {
+      // Posição dele no referencial da cabeça (para onde o jogador olha).
+      head.getWorldPosition(umibozuOffset);
+      const headY = umibozuOffset.y;
+      umibozuOffset.subVectors(body.position, umibozuOffset);
+      umibozuOffset.y = Math.max(0.15, body.position.y) - headY;
+      head.getWorldQuaternion(umibozuHeadQuaternion).invert();
+      umibozuOffset.applyQuaternion(umibozuHeadQuaternion);
+      umibozuSound.setPosition(umibozuOffset.x, umibozuOffset.y, umibozuOffset.z);
+    }
+    const t = 1 - monster.distance / UMIBOZU_HEAR_METERS;
+    const muffled = 0.35 + 0.65 * Math.min(1, monster.risen + 0.4);
+    target = UMIBOZU_MAX_VOLUME * (0.08 + 0.92 * t * t) * muffled;
+  }
+  fadeLoop(umibozuSound, target, UMIBOZU_MAX_VOLUME);
+}
+window.setInterval(syncUmibozuSound, 100);

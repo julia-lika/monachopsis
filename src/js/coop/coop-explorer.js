@@ -2,7 +2,7 @@
 // operador: digita o código da sala, conecta, liga a voz e, dentro do jogo,
 // manda a posição 10 vezes por segundo e aplica o que o operador decide.
 import { createCoopLink, normalizeRoomCode, prepareIceServers, requestMicrophone } from './coop-net.js?v=espectador1';
-import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
+import { SeamlessLoop } from '../seamless-loop.js?v=20261210-umi1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=grito2';

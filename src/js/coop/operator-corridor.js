@@ -19,7 +19,7 @@
 // do lado de fora, e um bando de partygoers bloqueia a porta (as luzes do
 // corredor acendem). Ele borrifa o repelente de sorrisos (repellent-spray.js),
 // os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
-import { SeamlessLoop } from '../seamless-loop.js?v=20261203-pg2';
+import { SeamlessLoop } from '../seamless-loop.js?v=20261210-umi1';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
 

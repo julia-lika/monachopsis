@@ -167,6 +167,12 @@ Provided by the project owner (original file names kept as reference):
 - `audio/poolrooms-swimming.mp3`: "swimming sounds" (dragon-studio, 331502),
   re-encoded to 128 kbps. Loops while the player swims in the deep water of the
   Poolrooms (fades in and out).
+- `audio/umibozu.mp3`: "Umibōzu sounds" by Mazellmi
+  (https://www.youtube.com/watch?v=wajz2d1MuSo), sent by the project owner
+  (Lika). Re-encoded to 96 kbps mono and loudness-normalised (-16 LUFS). Loops
+  as 3D (HRTF) sound coming from the umibozu in the Poolrooms, louder the closer
+  he is (audible from ~22 m) and muffled while he dives. Check the creator's
+  usage terms before publishing or distributing the project.
 - `audio/solo-floors-6-10.mp3`: "voltage element" (moodmode, 217820). Loops on
   floors 6 to 10 of the single-player campaign.
 - `audio/door-opening.mp3`: "door opening" (dragon-studio, 454242). Plays when
