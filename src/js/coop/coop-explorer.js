@@ -385,6 +385,15 @@ function handleMessage(message) {
     case 'op':
       updateOperatorAvatar(message);
       break;
+    case 'slice-restart': {
+      // Vertical slice: perdeu a sanidade e tudo recomeça da fase 1 (a lata e
+      // as garrafas voltam para os lugares).
+      if (window.quantumPlayer) window.quantumPlayer.repellent = false;
+      window.quantumCoop.sprayed = false;
+      document.querySelector('[quantum-map]')?.components['quantum-map']?.consumed?.clear();
+      document.querySelector('a-scene')?.emit('interaction-hint', { text: 'SUA SANIDADE ACABOU — Tudo recomeça da fase 1.', urgent: true });
+      break;
+    }
     case 'ending':
       // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).
       document.querySelector('a-scene')?.emit('coop-ending');

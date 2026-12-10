@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=slice35';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=reinicio1';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador1';
@@ -339,6 +339,20 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'sanity-lost':
         host.limbo = null;
         endPhase('sanity');
+        // Vertical slice (sem limbo): recomeça tudo da fase 1 para os dois.
+        if (slice) {
+          world.restartFromStart(now);
+          host.repellent = false;
+          host.sliceStats = [];
+          host.sliceStartAt = null;
+          host.sliceVisitAt = null;
+          host.explorerActive = false;
+          record('slice-restart', {});
+          log('O explorador perdeu a sanidade: o vertical slice recomeça do zero, na FASE 1');
+          send({ t: 'slice-restart' });
+          sendFloor('sanity');
+          break;
+        }
         world.restart(now);
         // Slice: a fase recomeça, mas a lata continua com ele (a jaula não espera de novo).
         if (host.repellent) world.flag('repellent');
