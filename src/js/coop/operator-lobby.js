@@ -495,6 +495,8 @@ AFRAME.registerComponent('operator-lobby', {
       slides.setAttribute('position', { x: at(7.5) - 0.03, y: SLIDES_Y, z: at(SLIDES_CELL_Z) });
       slides.setAttribute('rotation', { x: 0, y: -90, z: 0 });
     }
+    // A fita de treinamento do operador toca no lugar do telão de slides.
+    if (!this.data.guest) window.mountTrainingTape?.('operator');
   },
 
   distanceToButton() {

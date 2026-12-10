@@ -122,6 +122,8 @@ function tidyLobby() {
   const coop = window.quantumCoop;
   if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
   const arrival = coop.kind === 'arrival';
+  // A fita de treinamento do explorador toca no lugar do telão de slides.
+  if (!arrival) window.mountTrainingTape?.('explorer');
   if (!arrival && coop.floor?.slice) {
     tidySliceLobby();
     return;
