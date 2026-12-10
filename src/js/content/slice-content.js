@@ -11,7 +11,7 @@ export const SLICE_SIGNS = {
   // Uma placa por papel: cada ação com o comando do PC e o do VR lado a lado.
   explorer: {
     title: 'EXPLORADOR // COMANDOS', subtitle: 'PC E VR',
-    body: 'AÇÃO       PC      VR\nAndar      WASD    ande no lugar\nOlhar      mouse   cabeça\nNadar      ESPAÇO  braçadas\nVisor      Z       pinça na testa\nPegar      E       pinça no item\nBeber      E       garrafa na boca\nBorrifar   F       pinça na lata\nMicrofone  V       pinça no relógio',
+    body: 'AÇÃO       PC      VR\nAndar      WASD    ande no lugar\nOlhar      mouse   cabeça\nNadar      ESPAÇO  braçadas\nVisor      Z       pinça na testa\nPegar      E       pinça no item\nBeber      E       garrafa na boca\nBorrifar   R       pinça na lata\nMicrofone  V       pinça no relógio',
     width: 1.9, height: 1.35, fontSize: 30,
   },
   operator: {

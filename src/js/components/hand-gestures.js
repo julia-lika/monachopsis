@@ -303,8 +303,10 @@ AFRAME.registerComponent('hand-gestures', {
 
     // Empurra a palma alguns centímetros para frente e testa se encosta na parede.
     const probe = palm.clone().addScaledVector(toPalm, 0.08);
+    const time = this.el.sceneEl.time / 1000;
+    if (physics.isPointSolid) return physics.isPointSolid(world, probe.x, probe.z, time);
     const cell = physics.worldToCell(world, probe.x, probe.z);
-    return physics.isCellSolid(world, cell.x, cell.z, this.el.sceneEl.time / 1000);
+    return physics.isCellSolid(world, cell.x, cell.z, time);
   },
 
   // Desktop: perto do QPS, Q (ou um clique nele) coleta. A Água de Amêndoa é pega

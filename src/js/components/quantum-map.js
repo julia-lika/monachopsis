@@ -304,6 +304,7 @@ AFRAME.registerComponent('quantum-map', {
 
     window.quantumWorld = physics.createMazeWorld(map.maze, { cellSize, superposed });
     if (lobby) window.quantumWorld.lobbyMaxZ = map.lobbyMaxZ;
+    if (lobby && map.facade) window.quantumWorld.facade = { ...map.facade };
     if (!lobby) this.prepareDoorSuperposition(map);
 
     if (!lobby) map.stairs = this.doorCell(map.doorCandidates, map.stairs);

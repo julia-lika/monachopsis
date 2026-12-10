@@ -22,7 +22,7 @@ import {
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
 import { SeamlessLoop } from './seamless-loop.js?v=20261210-umi1';
-import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=porta1';
+import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=porta2';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,
@@ -253,7 +253,7 @@ const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para c
   ? ' No VR, ande no lugar para se mover.'
   : ' WASD anda e o mouse olha.'} Os painéis nas paredes explicam cada coisa.`;
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
-const DUO_FINALE_HINT = 'Tem partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
+const DUO_FINALE_HINT = 'Tem partygoers na porta! Mire a lata e borrife (R, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
 const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Quando puder, siga pela porta.';
 const slice = () => Boolean(coop()?.floor?.slice);

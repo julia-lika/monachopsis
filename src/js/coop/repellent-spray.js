@@ -3,7 +3,7 @@
 // partygoers bloqueia a porta (operator-corridor.js). Borrifar o spray neles:
 //   - VR: com a mão (ou o controle) que segura a lata, faça a pinça (ou aperte o
 //     gatilho), apontando para eles. A lata passa para a mão que borrifou.
-//   - Desktop: F (a lata fica no canto da tela).
+//   - Desktop: R (a lata fica no canto da tela).
 // Acertou (perto e mirando): avisa o operador, o bando foge e a porta abre.
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 
@@ -87,7 +87,7 @@ AFRAME.registerComponent('repellent-spray', {
     this.inVr = null;
 
     this.onKey = (event) => {
-      if (event.code !== 'KeyF' || event.repeat) return;
+      if (event.code !== 'KeyR' || event.repeat) return;
       if (event.target instanceof HTMLInputElement) return;
       this.spray();
     };
