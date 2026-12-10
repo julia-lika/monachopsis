@@ -22,6 +22,7 @@
 import { SeamlessLoop } from '../seamless-loop.js?v=20261210-umi1';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
+import { drawBulbIcon, drawDoorIcon } from '../ui-icons.js?v=icones1';
 
 const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
@@ -1192,16 +1193,11 @@ AFRAME.registerComponent('operator-corridor', {
       ctx.lineTo(textX - 10, y);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = color;
-      ctx.font = 'bold 30px "Courier New", monospace';
-      ctx.fillText(label, textX, y + 2);
-      ctx.font = '15px "Courier New", monospace';
-      ctx.fillStyle = '#9b8a5c';
-      ctx.fillText(sub, textX, y + 22);
-      ctx.font = 'bold 19px "Courier New", monospace';
-      ctx.fillStyle = on ? color : '#6d6450';
-      ctx.fillText(state, textX, y + 44);
+      // Só o ícone (sem texto), com o estado: porta aberta/fechada, lâmpada
+      // acesa/apagada.
+      const iconX = textX + 70;
+      if (label === 'PORTA') drawDoorIcon(ctx, iconX, y, 96, color, this.doorClosed);
+      else drawBulbIcon(ctx, iconX, y, 96, on ? color : '#6d6450', on);
     });
 
     ctx.textAlign = 'center';
