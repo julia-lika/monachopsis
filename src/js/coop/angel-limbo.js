@@ -12,8 +12,8 @@
 // volta para onde estava, com um pouco de sanidade.
 const ANGEL_MODEL = 'url(assets/models/limbo-angel.glb)';
 const FLOWER_MODEL = 'url(assets/models/limbo-flower.glb)';
-// Grito gravado pela Lika (autoral): Waldosia pulando no rosto do explorador.
-const SCARE_SOUND = 'assets/audio/limbo-grito.mp3?v=1';
+// Grito feminino autoral (Lika), distorcido: Waldosia pulando no rosto do explorador.
+const SCARE_SOUND = 'assets/audio/waldosia-grito.mp3?v=1';
 const MUSIC = 'assets/audio/limbo-dreamcore.mp3';
 const MUSIC_VOLUME = 0.5;
 // Saída da segunda chance (models/limbo-wall.glb, "wall-dreamcore"): depois da

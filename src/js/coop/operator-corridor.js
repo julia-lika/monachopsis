@@ -43,10 +43,14 @@ const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
 // perder, ela entra e dá o jumpscare no operador.
 const BLOOM_MODEL = 'url(assets/models/limbo-flower.glb)';
 const BLOOM_MS = 60000;
-const OPIA_SCARE_MS = 1700;
-const SCARE_SOUND = 'assets/audio/sanity-jumpscare.mp3';
-// Grito gravado pela Lika (autoral): Opia pulando no rosto do operador.
-const OPIA_SCREAM = 'assets/audio/limbo-grito.mp3?v=1';
+// Jumpscare da Opia em três tempos: apagão com ela parada na porta
+// (OPIA_STARE_MS), bote rápido até o rosto (OPIA_LUNGE_MS, o grito começa
+// junto) e ela tremendo colada na cara até a tela cortar para o preto.
+const OPIA_SCARE_MS = 2100;
+const OPIA_STARE_MS = 320;
+const OPIA_LUNGE_MS = 190;
+// Grito masculino autoral (Lika), distorcido: Opia pulando no rosto do operador.
+const OPIA_SCREAM = 'assets/audio/opia-grito.mp3?v=1';
 const APPROACH_SOUND = 'assets/audio/partygoer-approach.mp3';
 const AMBIENCE_SOUND = 'assets/audio/operator-ambience.mp3';
 // Música do final: a mesma do final do modo solo (phase-zero.js playEndingMusic).
@@ -479,6 +483,14 @@ AFRAME.registerComponent('operator-corridor', {
     this.approach.preload();
   },
 
+  preloadSound(key, url) {
+    this.sounds = this.sounds || {};
+    if (this.sounds[key]) return;
+    this.sounds[key] = new Audio(url);
+    this.sounds[key].preload = 'auto';
+    this.sounds[key].load();
+  },
+
   playSound(key, url, volume) {
     this.sounds = this.sounds || {};
     if (!this.sounds[key]) this.sounds[key] = new Audio(url);
@@ -679,6 +691,8 @@ AFRAME.registerComponent('operator-corridor', {
       this.bloomSince = limbo.since;
       this.bloomScared = false;
       this.bloomScareAt = 0;
+      // Grito já carregado: no jumpscare ele precisa sair no mesmo quadro do bote.
+      this.preloadSound('bloom-scare', OPIA_SCREAM);
       hint('OPIA ESTÁ VINDO PELO CORREDOR — O explorador caiu no limbo e tem 1 minuto para levar Waldosia até ela. A porta não fecha.');
       // A porta abre sozinha: Opia não deixa ninguém se trancar.
       if (this.doorClosed) {
@@ -688,22 +702,9 @@ AFRAME.registerComponent('operator-corridor', {
         this.doorFailure('A PORTA ABRIU SOZINHA');
       }
     }
-    // Jumpscare: Opia voa da porta até o rosto do operador.
+    // Jumpscare: apagão, bote até o rosto e Opia tremendo colada na cara.
     if (this.bloomScareAt) {
-      const t = Math.min(1, (now - this.bloomScareAt) / OPIA_SCARE_MS);
-      const fly = Math.min(1, t / 0.45);
-      const ease = fly * fly;
-      const bloom = this.bloom.object3D;
-      if (camera) {
-        camera.getWorldDirection(this.toTargetDir || (this.toTargetDir = new THREE.Vector3()));
-        const face = this.toTarget.clone().addScaledVector(this.toTargetDir, 0.85);
-        bloom.position.lerpVectors(this.bloomScareFrom, face, ease);
-        bloom.position.y += -1.05 * (1 + ease * 0.6) * ease + Math.sin(now / 30) * 0.02 * ease;
-        bloom.rotation.set(0, Math.atan2(this.toTarget.x - bloom.position.x, this.toTarget.z - bloom.position.z), Math.sin(now / 40) * 0.12 * ease);
-      }
-      bloom.scale.setScalar(1 + ease * 0.6);
-      bloom.visible = t < 1;
-      if (t >= 1) bloom.scale.setScalar(1);
+      this.animateOpiaScare(now, camera);
       return;
     }
     if (!limbo) return;
@@ -718,12 +719,84 @@ AFRAME.registerComponent('operator-corridor', {
       this.bloomScared = true;
       this.bloomScareAt = now;
       this.bloomScareFrom = this.bloom.object3D.position.clone();
-      this.playSound('bloom-scare', OPIA_SCREAM, 1);
-      glitchSound(0.4);
-      this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 1400, peak: 0.75 });
-      window.setTimeout(() => glitchFlash(this.el.sceneEl, ['OPIA', 'TE ENCONTROU'], { duration: 1900 }), 650);
-      this.lightGlitchUntil = now + 2200;
+      this.startOpiaScare(now);
     }
+  },
+
+  startOpiaScare(now) {
+    const scene = this.el.sceneEl;
+    const timers = (this.scareTimers = this.scareTimers || []);
+    timers.splice(0).forEach((id) => window.clearTimeout(id));
+    const later = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+    this.preloadSound('bloom-scare', OPIA_SCREAM);
+    // 1) Apagão: as luzes morrem e ela fica parada na porta, tremendo.
+    this.blackoutUntil = now + OPIA_STARE_MS;
+    this.shakeOffset = this.shakeOffset || new THREE.Vector3();
+    glitchSound(0.25);
+    scene.emit('screen-effect', { type: 'flash', color: '#000000', duration: OPIA_STARE_MS, peak: 0.55 });
+    // 2) Bote: o grito sai junto e chega no pico quando ela encosta no rosto.
+    later(OPIA_STARE_MS, () => {
+      this.playSound('bloom-scare', OPIA_SCREAM, 1);
+      glitchSound(0.5);
+      this.lightGlitchUntil = performance.now() + OPIA_SCARE_MS;
+    });
+    // 3) Na cara: estrobo vermelho/branco, texto quebrado e corte para o preto.
+    const hit = OPIA_STARE_MS + OPIA_LUNGE_MS;
+    const strobe = [
+      [0, '#ff1030', 0.9, 160],
+      [170, '#ffffff', 0.55, 90],
+      [270, '#b0001a', 0.85, 220],
+      [520, '#ffffff', 0.4, 80],
+      [620, '#b0001a', 0.75, 600],
+    ];
+    strobe.forEach(([at, color, peak, duration]) => later(hit + at, () => scene.emit('screen-effect', { type: 'flash', color, duration, peak })));
+    later(hit + 120, () => glitchFlash(scene, ['OPIA', 'TE ENCONTROU'], { duration: 1500, distance: 0.45 }));
+    later(hit + 650, () => glitchSound(0.35));
+    later(OPIA_SCARE_MS - 260, () => scene.emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 }));
+  },
+
+  // Quadro a quadro do jumpscare (chamado pelo updateBloom).
+  animateOpiaScare(now, camera) {
+    const elapsed = now - this.bloomScareAt;
+    const t = Math.min(1, elapsed / OPIA_SCARE_MS);
+    const bloom = this.bloom.object3D;
+    const hit = OPIA_STARE_MS + OPIA_LUNGE_MS;
+    // Bote: começa devagar e termina de uma vez (cúbica), como um salto.
+    const lunge = Math.max(0, Math.min(1, (elapsed - OPIA_STARE_MS) / OPIA_LUNGE_MS));
+    const ease = lunge * lunge * lunge;
+    const atFace = elapsed >= hit;
+    // Tremor forte, mais violento logo depois de encostar e diminuindo.
+    const violence = elapsed < OPIA_STARE_MS ? 0.35 : atFace ? Math.max(0.35, 1 - (elapsed - hit) / 1100) : 0.6;
+    const jitter = () => (Math.random() - 0.5) * violence;
+    if (camera) {
+      camera.getWorldDirection(this.toTargetDir || (this.toTargetDir = new THREE.Vector3()));
+      const face = this.toTarget.clone().addScaledVector(this.toTargetDir, 0.72);
+      bloom.position.lerpVectors(this.bloomScareFrom, face, ease);
+      // A flor tem o "rosto" a ~1 m do chão do modelo: desce para ficar na altura dos olhos.
+      bloom.position.y += -1.05 * (1 + ease * 0.6) * ease;
+      bloom.position.x += jitter() * 0.08;
+      bloom.position.y += jitter() * 0.08;
+      bloom.rotation.set(jitter() * 0.15, Math.atan2(this.toTarget.x - bloom.position.x, this.toTarget.z - bloom.position.z) + jitter() * 0.2, jitter() * 0.6);
+    }
+    // Pulsa de tamanho colada no rosto (~18 Hz), como se respirasse em cima dele.
+    bloom.scale.setScalar((1 + ease * 0.6) * (atFace ? 1 + Math.sin(now / 9) * 0.06 * violence : 1));
+    bloom.visible = t < 1 && !(atFace && Math.random() < 0.08);
+    this.shakeView(atFace && elapsed - hit < 700 ? 0.035 * (1 - (elapsed - hit) / 700) : 0);
+    if (t >= 1) {
+      bloom.scale.setScalar(1);
+      bloom.visible = false;
+    }
+  },
+
+  // Tremor de câmera curto: desloca o jogador uns centímetros por quadro e
+  // desfaz o deslocamento anterior, sem girar a cabeça (girar enjoa no VR).
+  shakeView(amount) {
+    const rig = document.getElementById('player')?.object3D;
+    if (!rig || !this.shakeOffset) return;
+    rig.position.sub(this.shakeOffset);
+    if (amount > 0) this.shakeOffset.set((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount * 0.6, (Math.random() - 0.5) * amount);
+    else this.shakeOffset.set(0, 0, 0);
+    rig.position.add(this.shakeOffset);
   },
 
   // Tentou fechar a porta com Opia no corredor: falha com texto quebrado.
@@ -1319,7 +1392,9 @@ AFRAME.registerComponent('operator-corridor', {
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
     const glitch = now < (this.lightGlitchUntil || 0);
-    if (this.lightsOn && glitch) {
+    if (this.lightsOn && now < (this.blackoutUntil || 0)) {
+      this.lights.forEach((light) => light.setAttribute('light', 'intensity', 0));
+    } else if (this.lightsOn && glitch) {
       const on = Math.random() > 0.6;
       this.lights.forEach((light) => light.setAttribute('light', 'intensity', on ? 0.9 : 0));
     } else if (this.lightsOn) {

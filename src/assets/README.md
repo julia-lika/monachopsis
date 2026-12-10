@@ -173,14 +173,19 @@ Provided by the project owner (original file names kept as reference):
   the yellow door to the next floor opens (single player and duo explorer).
 - `audio/door-bang-echo.mp3`: "door bang echo" (tanweraman, 505135). Plays a
   few times while the partygoer pounds on the operator's closed iron door.
+  `audio/door-bang.mp3` is its first hit alone, played when the door shuts.
 - `audio/radio-static-in.mp3` and `audio/radio-static-out.mp3`: two short cuts
   (0.5 s and 0.6 s, faded and loudness-normalised) of "radio static"
   (freesound_community, 6382). They play at the start and end of each sentence
   in the duo voice chat, for the explorer and the operator.
-- `audio/limbo-grito.mp3`: original scream recorded by the project owner (Lika),
-  trimmed to 0.95 s and normalised. Plays when Waldosia jumps at the explorer and
-  when Opia jumps at the operator in the duo limbo.
-  `audio/door-bang.mp3` is its first hit alone, played when the door shuts.
+- `audio/waldosia-grito.mp3`: original female scream recorded by the project
+  owner (Lika), trimmed to 1.0 s and distorted in a jumpscare style (pitch-shifted
+  layers, ring modulation, hard clipping, bitcrush and band-passed electronic
+  static), loudness-normalised. Plays when Waldosia jumps at the explorer in the
+  duo limbo.
+- `audio/opia-grito.mp3`: original male scream recorded by the project owner
+  (Lika), trimmed to 1.4 s with the same distortion. Plays when Opia jumps at the
+  operator in the duo limbo.
 - `audio/almond-gulp.mp3`: one gulp cut from "gulping water" (freesound_community,
   83421). Plays when the player drinks Almond Water.
 - `audio/almond-pickup.mp3`: "glass clink 7" (floraphonic, 188132). Plays when the
