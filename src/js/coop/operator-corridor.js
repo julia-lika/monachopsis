@@ -1193,21 +1193,11 @@ AFRAME.registerComponent('operator-corridor', {
       ctx.lineTo(textX - 10, y);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = color;
-      ctx.font = 'bold 30px "Courier New", monospace';
-      ctx.fillText(label, textX, y + 2);
-      ctx.font = '15px "Courier New", monospace';
-      ctx.fillStyle = '#9b8a5c';
-      ctx.fillText(sub, textX, y + 22);
-      ctx.font = 'bold 19px "Courier New", monospace';
-      ctx.fillStyle = on ? color : '#6d6450';
-      ctx.fillText(state, textX, y + 44);
-      // Ícone com o estado: porta aberta/fechada, lâmpada acesa/apagada.
-      const iconX = width - 52;
-      const iconY = y + 14;
-      if (label === 'PORTA') drawDoorIcon(ctx, iconX, iconY, 62, color, this.doorClosed);
-      else drawBulbIcon(ctx, iconX, iconY, 62, on ? color : '#6d6450', on);
+      // Só o ícone (sem texto), com o estado: porta aberta/fechada, lâmpada
+      // acesa/apagada.
+      const iconX = textX + 70;
+      if (label === 'PORTA') drawDoorIcon(ctx, iconX, y, 96, color, this.doorClosed);
+      else drawBulbIcon(ctx, iconX, y, 96, on ? color : '#6d6450', on);
     });
 
     ctx.textAlign = 'center';
