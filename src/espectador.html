@@ -17,6 +17,7 @@
     .screen { position: relative; background: #000; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
     .screen video { width: 100%; height: 100%; object-fit: contain; background: #000; }
     .screen .tag { position: absolute; top: 8px; left: 10px; padding: 2px 10px; background: rgba(0, 0, 0, 0.6); color: var(--accent); letter-spacing: 0.1em; font-size: 22px; }
+    .screen .diag { position: absolute; left: 10px; bottom: 8px; padding: 2px 8px; background: rgba(0, 0, 0, 0.7); color: var(--mute); font-size: 15px; max-width: calc(100% - 20px); }
     .screen .talk { position: absolute; top: 10px; right: 10px; width: 14px; height: 14px; border-radius: 50%; background: #234; box-shadow: 0 0 0 2px #000; }
     .screen.hearing .tag::after { content: ' · OUVINDO VOCÊ'; color: var(--accent); }
     .screen .talk.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
@@ -50,12 +51,12 @@
   <main>
     <section class="screen" data-role="explorador">
       <video playsinline autoplay muted></video>
-      <span class="tag">EXPLORADOR</span><span class="talk"></span>
+      <span class="tag">EXPLORADOR</span><span class="talk"></span><span class="diag"></span>
       <span class="empty">Esperando o explorador transmitir…</span>
     </section>
     <section class="screen" data-role="operador">
       <video playsinline autoplay muted></video>
-      <span class="tag">OPERADOR</span><span class="talk"></span>
+      <span class="tag">OPERADOR</span><span class="talk"></span><span class="diag"></span>
       <span class="empty">Esperando o operador transmitir…</span>
     </section>
   </main>
@@ -84,7 +85,7 @@
     // (chamada 'voz'). O som sai unificado aqui: o jogo de cada um uma vez
     // (explorador à esquerda, operador à direita, se marcado) e cada voz uma
     // vez. O microfone do espectador vai para os dois jogadores.
-    import { normalizeRoomCode, peerIdFor, prepareIceServers, iceServersFromUrl } from './js/coop/coop-net.js?v=espectador1';
+    import { normalizeRoomCode, peerIdFor, prepareIceServers, iceServersFromUrl } from './js/coop/coop-net.js?v=espectador3';
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -179,6 +180,7 @@
       const conn = peer.connect(id, { reliable: true, serialization: 'json', metadata: { role: 'spectator' } });
       controls.set(id, conn);
       conn.on('open', () => conn.send(config()));
+      conn.on('data', (message) => { if (message?.t === 'cast-stats') showStats(message); });
       conn.on('close', () => controls.delete(id));
       return conn;
     }
@@ -232,6 +234,38 @@
       }
     }
 
+    // Diagnóstico no canto de cada tela: conexão da imagem, quadros que o
+    // jogador desenhou, quadros que chegaram aqui e o último erro de captura.
+    const diag = { explorador: {}, operador: {} };
+    function renderDiag(role) {
+      const d = diag[role];
+      const el = document.querySelector(`.screen[data-role="${role}"] .diag`);
+      if (!el) return;
+      const parts = [`rede: ${d.ice || '—'}`];
+      if (d.stats) {
+        parts.push(`${d.stats.xr ? 'VR' : 'tela'} · desenhados: ${d.stats.frames}`);
+        if (d.stats.hidden) parts.push('aba em segundo plano');
+        if (d.stats.errors) parts.push(`erros: ${d.stats.errors} (${d.stats.lastError})`);
+      } else {
+        parts.push('sem notícias do jogo');
+      }
+      if (Number.isFinite(d.received)) parts.push(`recebidos: ${d.received}`);
+      el.textContent = parts.join(' · ');
+    }
+    function showStats(message) {
+      const role = message.role === 'operador' ? 'operador' : 'explorador';
+      diag[role].stats = message;
+      renderDiag(role);
+    }
+    window.setInterval(() => {
+      ['explorador', 'operador'].forEach((role) => {
+        const video = document.querySelector(`.screen[data-role="${role}"] video`);
+        const quality = video?.getVideoPlaybackQuality?.();
+        if (video?.srcObject) diag[role].received = quality ? quality.totalVideoFrames : (video.videoWidth ? 1 : 0);
+        renderDiag(role);
+      });
+    }, 1000);
+
     function onCall(call) {
       const meta = call.metadata || {};
       const role = meta.role === 'operador' ? 'operador' : 'explorador';
@@ -243,8 +277,11 @@
         pc?.addEventListener('iceconnectionstatechange', () => {
           const state = pc.iceConnectionState;
           console.info(`[espectador] tela do ${role}: ${state}`);
+          diag[role].ice = state;
+          renderDiag(role);
           if (state === 'failed') status(`A tela do ${role} não conseguiu conectar (rede bloqueando a conexão direta). Tente outra rede ou o 4G.`);
           if (state === 'checking') status(`Conectando à tela do ${role}…`);
+          if (state === 'connected' || state === 'completed') status(`Assistindo a sala ${$('code').value}.`);
         });
         call.on('error', (error) => status(`Erro na tela do ${role}: ${error?.type || error}`));
         call.on('stream', (stream) => {

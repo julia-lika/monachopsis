@@ -14,7 +14,7 @@
 // canvas e no VR são malhas presas à cabeça (vr-effects). Por isso eles são
 // redesenhados aqui no canvas 2D, por cima de cada quadro (cast-effects.js).
 
-import { drawCssEffects, drawVrEffects, hideVrEffects } from './cast-effects.js?v=1';
+import { drawCssEffects, drawVrEffects, hideVrEffects } from './cast-effects.js?v=2';
 
 const DEFAULTS = { height: 360, fps: 15 };
 const ASPECT = 16 / 9;
@@ -37,6 +37,8 @@ function createScreen() {
   let pixels = null;
   let image = null;
   let lastAt = 0;
+  // Diagnóstico mandado ao espectador (aparece no canto de cada tela).
+  const stats = { frames: 0, errors: 0, lastError: '', xr: false };
   const camera = new THREE.PerspectiveCamera(80, ASPECT, 0.05, 200);
 
   function resize() {
@@ -92,15 +94,20 @@ function createScreen() {
     const renderer = scene.renderer;
     if (!renderer) return;
     try {
+      stats.xr = renderer.xr.isPresenting;
       if (renderer.xr.isPresenting) frameFromXr(scene, renderer);
       else drawCssEffects(ctx, scene.canvas, canvas.width, canvas.height);
+      stats.frames += 1;
     } catch (error) {
+      stats.errors += 1;
+      stats.lastError = String(error?.message || error).slice(0, 120);
       console.warn('[espectador] quadro perdido', error);
     }
   }
 
   return {
     canvas,
+    stats,
     // Sem fps fixo: sai um quadro a cada desenho no canvas (no ritmo pedido).
     stream: canvas.captureStream(),
     setConfig(next) {
@@ -223,7 +230,26 @@ export function spectatorCast({ peer, role, micStream }) {
   }
 
   // Canal de controle do espectador (resolução e fps).
+  const controls = new Set();
+  window.setInterval(() => {
+    if (!controls.size) return;
+    const el = scene();
+    const message = {
+      t: 'cast-stats',
+      role: label,
+      frames: screen?.stats.frames || 0,
+      errors: screen?.stats.errors || 0,
+      lastError: screen?.stats.lastError || '',
+      xr: Boolean(el?.renderer?.xr?.isPresenting),
+      calling: spectators.size,
+      hidden: document.hidden,
+    };
+    controls.forEach((conn) => { if (conn.open) conn.send(message); });
+  }, 2000);
+
   function control(conn) {
+    controls.add(conn);
+    conn.on('close', () => controls.delete(conn));
     conn.on('data', (message) => {
       if (message?.t === 'cast-config') ensureScreen().setConfig(message);
       if (message?.t === 'cast-ok' && spectators.has(conn.peer)) watching.add(conn.peer);

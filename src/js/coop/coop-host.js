@@ -6,7 +6,7 @@
 import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=slice35';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
-import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador1';
+import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador3';
 
 const TICK_MS = 200;
 const OP_POS_MS = 200;

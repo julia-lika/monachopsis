@@ -155,8 +155,48 @@ function drawBodyAfter(ctx, w, h) {
   ctx.restore();
 }
 
+// Fita de treinamento no desktop (training-tape.js): o vídeo em tela cheia e a
+// faixa SUA VEZ / AGUARDANDO são elementos HTML por cima do canvas, então
+// também são pintados aqui (no VR eles já são malhas no mundo).
+function visibleOpacity(element) {
+  if (!element || !element.isConnected) return 0;
+  const style = getComputedStyle(element);
+  if (style.display === 'none' || style.visibility === 'hidden') return 0;
+  return opacityOf(style);
+}
+
+function drawTrainingTape(ctx, source, w, h) {
+  const screen = document.querySelector('.training-tape-screen');
+  const opacity = visibleOpacity(screen);
+  if (opacity > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    const video = screen.querySelector('video');
+    if (video && video.readyState >= 2 && video.videoWidth) {
+      // object-fit: contain
+      const scale = Math.min(w / video.videoWidth, h / video.videoHeight);
+      const vw = video.videoWidth * scale;
+      const vh = video.videoHeight * scale;
+      ctx.drawImage(video, (w - vw) / 2, (h - vh) / 2, vw, vh);
+    }
+    ctx.restore();
+  }
+  const banner = document.querySelector('.training-tape-turn');
+  const canvas = banner?.querySelector('canvas');
+  if (!canvas || visibleOpacity(banner) <= 0.01) return;
+  const area = source.getBoundingClientRect();
+  const box = canvas.getBoundingClientRect();
+  if (!area.width || !area.height || !box.width) return;
+  const sx = w / area.width;
+  const sy = h / area.height;
+  ctx.drawImage(canvas, (box.left - area.left) * sx, (box.top - area.top) * sy, box.width * sx, box.height * sy);
+}
+
 export function drawCssEffects(ctx, source, w, h) {
   drawSource(ctx, source, w, h);
   drawEnragedTint(ctx, w, h);
   drawBodyAfter(ctx, w, h);
+  drawTrainingTape(ctx, source, w, h);
 }

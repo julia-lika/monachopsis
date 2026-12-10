@@ -7,7 +7,7 @@
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 import { radioVoice } from './radio-voice.js?v=espectador1';
-import { spectatorCast } from './spectator-cast.js?v=4';
+import { spectatorCast } from './spectator-cast.js?v=6';
 
 const PEER_PREFIX = 'quantum-backrooms-sala-';
 
