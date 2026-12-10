@@ -228,9 +228,8 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
 - **Final**: o corredor com os partygoers, o repelente, a porta abre e os
   créditos mostram o tempo, quantas vezes o labirinto tentou prender a dupla,
   as paredes que fecharam e as varreduras (também no telão do operador).
-- 3 fases em vez de 5 e sem visitas aleatórias do partygoer. Sem o limbo do
-  anjo: zerar a sanidade recomeça tudo da fase 1 para os dois (mesmos
-  labirintos e roteiro; a lata e as garrafas voltam, a sanidade volta a 100%).
+- 3 fases em vez de 5 e sem visitas aleatórias do partygoer. O limbo do anjo
+  continua: zerar a sanidade leva a Waldosia e Opia, como no duo normal.
 - A IA é roteirizada: não lê nem grava a tabela de Q-learning. A semente é
   fixa (`SLICE.seed`, ou `?semente=N`), então os labirintos são sempre os
   mesmos. O registro do estudo marca `mode: vertical-slice`.

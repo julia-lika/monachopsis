@@ -666,15 +666,7 @@ export function createCoopWorld({
     events.push({ type: 'blocked', label: picked.label, cells: placed.length });
   }
 
-  // Bits sorteados de cada fase, guardados: o slice recomeçado do zero repete
-  // os mesmos labirintos.
-  const floorBits = {};
-  function bitsFor(value) {
-    if (!floorBits[value]) floorBits[value] = drawBits(value) || '010110101100';
-    return floorBits[value];
-  }
-
-  loadFloor(floor, kindOf(floor) === 'phase' ? bitsFor(floor) : '000000000000', now);
+  loadFloor(floor, kindOf(floor) === 'phase' ? (drawBits(floor) || '010110101100') : '000000000000', now);
 
   const api = {
     get state() {
@@ -793,16 +785,9 @@ export function createCoopWorld({
       if (Math.hypot(world.explorer.x - door.x, world.explorer.z - door.z) > COOP.stairsRadius) return false;
       rateFloor(at);
       const next = world.floor + 1;
-      loadFloor(next, kindOf(next) === 'phase' ? bitsFor(next) : '000000000000', at);
+      loadFloor(next, kindOf(next) === 'phase' ? (drawBits(next) || '010110101100') : '000000000000', at);
       world.explorer = null;
       return true;
-    },
-
-    // Vertical slice, sanidade zerada: recomeça tudo da fase 1 (mesmos
-    // labirintos e o mesmo roteiro), sem o limbo.
-    restartFromStart(at) {
-      loadFloor(1, bitsFor(1), at);
-      world.explorer = null;
     },
 
     // Sanidade zerada: volta ao começo da fase atual (mesmo labirinto).

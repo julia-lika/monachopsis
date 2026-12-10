@@ -584,8 +584,6 @@ AFRAME.registerComponent('operator-corridor', {
       return;
     }
     if (this.nextVisit === null) this.scheduleVisit(now);
-    // Slice recomeçado do zero (coop-host.js zera sliceVisitAt): a visita volta a valer.
-    if (window.coopOperator?.slice && window.coopOperator.sliceVisitAt == null) this.sliceVisited = false;
     const sliceVisit = window.coopOperator?.slice && window.coopOperator.sliceVisitAt != null && !this.sliceVisited;
     if (this.monsterState === 'away' && sliceVisit) {
       this.sliceVisited = true;

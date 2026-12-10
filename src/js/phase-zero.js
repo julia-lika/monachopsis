@@ -900,8 +900,7 @@ function loseSanity() {
     playSanitySound();
     // Primeiro o limbo do anjo: levar o anjo até a flor devolve o explorador
     // para onde estava; encostar nas paredes é GAME OVER (recomeça a fase).
-    // No vertical slice não tem limbo: zerou a sanidade, recomeça a fase.
-    const limbo = slice() ? null : window.quantumLimbo;
+    const limbo = window.quantumLimbo;
     if (limbo && coop().phase != null && limbo.enter({
       win: () => {
         inLimbo = false;

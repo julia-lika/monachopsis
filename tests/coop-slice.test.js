@@ -123,22 +123,3 @@ test('slice: fases 1 e 2 nas Poolrooms e fase 3 nas Backrooms', () => {
   assert.equal(sliceWorld(0).snapshot().theme, 'backrooms');
   assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
 });
-
-test('slice: sem limbo, perder a sanidade recomeça tudo da fase 1 com os mesmos labirintos', () => {
-  const world = sliceWorld(0);
-  const seen = {};
-  for (let floor = 1; floor <= 3; floor += 1) {
-    const door = world.state.doorCandidates[world.state.door] || { x: 1, z: 1 };
-    world.setExplorer({ x: door.x, z: door.z }, null, { sanity: 100 });
-    world.nextFloor(floor * 1000);
-    seen[floor] = world.state.bitstring;
-  }
-  assert.equal(world.state.floor, 3);
-  world.restartFromStart(9000);
-  assert.equal(world.state.floor, 1);
-  assert.equal(world.state.bitstring, seen[1]);
-  assert.equal(world.state.scriptIndex, 0);
-  world.setExplorer({ ...world.state.doorCandidates[world.state.door] }, null, { sanity: 100 });
-  world.nextFloor(10000);
-  assert.equal(world.state.bitstring, seen[2], 'a fase 2 repete o mesmo labirinto');
-});
