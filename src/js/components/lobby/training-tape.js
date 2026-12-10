@@ -1,11 +1,12 @@
 // Treinamento imersivo do duo. Quando o jogador chega ao lobby, a sala fica
-// toda preta, com chiado VHS por cima da visão, e a fita de treinamento do papel
-// dele (operador ou explorador) toca numa tela que flutua no campo de visão.
+// toda preta e a fita de treinamento do papel dele (operador ou explorador)
+// toca em tela cheia no desktop e numa tela grande no mundo, à frente, no VR.
 //
 // A fita é interativa: cada passo com um comando (andar no lugar, olhar ao
-// redor, ir até a mesa, apertar um botão do painel...) para no fim do trecho
-// e espera o jogador fazer o comando; aí mostra ✓, toca o som de passo
-// cumprido e segue. Os passos de "ir até a peça" usam as mesmas peças
+// redor, ir até a mesa, apertar um botão do painel...) para no fim do trecho,
+// o vídeo sai da frente, aparece "SUA VEZ" e o recurso do comando ganha
+// contorno e seta; quando o jogador cumpre, mostra ✓, toca o som de passo
+// cumprido e o vídeo volta. Os passos de "ir até a peça" usam as mesmas peças
 // examinadas do coop-tutorial.js (a trava das peças que libera o explorador).
 //
 // No escuro, os objetos aparecem um de cada vez, com uma luz em cima, quando a
@@ -16,8 +17,8 @@
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
 const TRAINING_TAPES = {
-  operator: 'assets/video/tutorial-operador.mp4?v=misto1',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=misto1',
+  operator: 'assets/video/tutorial-operador.mp4?v=suavez1',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=suavez1',
 };
 // Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
@@ -58,7 +59,13 @@ const WALK_METERS = 1.5;
 // Olhar ao redor: quanto a cabeça precisa girar no total (rad, ~85°).
 const LOOK_SPAN = 1.5;
 const CHECK_SHOW_MS = 1600;
-const OVERLAY = { width: 640, height: 360 };
+// Faixa "SUA VEZ" (o mesmo canvas no desktop, em cima da tela, e no VR).
+const OVERLAY = { width: 640, height: 200 };
+// VR: a fita fica no mundo, a uma distância confortável, ocupando a maior
+// parte da visão; a faixa fica mais perto e acima da linha dos olhos (a
+// legenda das dicas fica embaixo).
+const VR_TAPE = { distance: 2.6, width: 4.0, drop: 0.1 };
+const VR_BANNER = { distance: 1.6, width: 0.95, drop: -0.28 };
 // Camada em que o que ainda não foi revelado fica (a câmera não desenha).
 const HIDDEN_LAYER = 7;
 
@@ -82,6 +89,7 @@ window.tutorialSfx = function tutorialSfx(name, volume = 0.8) {
 const tapeHead = new THREE.Vector3();
 const tapeForward = new THREE.Vector3();
 const tapeTarget = new THREE.Vector3();
+const tapeVR = new THREE.Vector3();
 
 // Mesma pose de cabeça do coop-tutorial.js (VR pelo xr-hands, desktop pela câmera).
 function tapeHeadPose() {
@@ -127,8 +135,11 @@ const TAPE_CHECKS = {
   },
   // Qualquer botão do painel da porta (operator-corridor.js grava window.coopCorridor).
   press: (s) => window.coopCorridor !== undefined && window.coopCorridor !== s.pressRef,
-  // O relógio aberto (pulso no rosto ou H) ou chegar perto da placa/mesa do Q-LINK.
-  qlink: () => (document.querySelector('[wrist-hud]')?.components['wrist-hud']?.opacity ?? 0) > 0.3
+  // O relógio aberto (pulso no rosto no VR, H no desktop; vale a tentativa
+  // mesmo antes de pegar o relógio) ou chegar perto da placa/mesa do Q-LINK.
+  qlink: (s) => (window.qlinkLookedAt ?? -Infinity) > s.startedAt
+    || (document.querySelector('[wrist-hud]')?.components['wrist-hud']?.opacity ?? 0) > 0.3
+    || document.querySelector('.hud-screen-left')?.classList.contains('open')
     || nearTo(document.querySelector('[data-duo-sign="qlink"], [data-slice-sign="qlink"]')?.object3D, 1.8)
     || nearTo(document.querySelector('[data-item="qlink"]')?.object3D, 1.5),
 };
@@ -171,6 +182,8 @@ const CONCEALED = {
   ],
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
+// Recurso em destaque enquanto a fita espera cada comando.
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
 
@@ -189,7 +202,6 @@ function setLayerDeep(object3D, store, hide) {
 AFRAME.registerComponent('training-tape', {
   schema: {
     role: { type: 'string', default: 'explorer' },
-    width: { type: 'number', default: 0.9 },
   },
 
   init() {
@@ -208,10 +220,8 @@ AFRAME.registerComponent('training-tape', {
     this.layerStore = new Map();
     this.lights = new Set();
     this.spots = [];
-    this.veilBurst = 0;
-    const width = this.data.width;
-    const height = width * (9 / 16);
-
+    this.vrShow = 0;
+    this.focusKey = null;
     const video = document.createElement('video');
     video.src = TRAINING_TAPES[this.data.role] || TRAINING_TAPES.explorer;
     video.playsInline = true;
@@ -229,47 +239,62 @@ AFRAME.registerComponent('training-tape', {
     bed.volume = 0.35;
     this.bed = bed;
 
-    // Tela da fita, presa à câmera, um pouco abaixo do centro da visão. Sempre
-    // por cima de tudo (não entra na parede quando o jogador chega perto dela).
-    const hudMaterial = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-    const plane = new THREE.PlaneGeometry(width, height);
-    this.disposables = [plane];
-    const frame = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.03, height + 0.03), new THREE.MeshBasicMaterial({ color: '#0b1a10', depthTest: false, depthWrite: false }));
-    const screen = new THREE.Mesh(plane, hudMaterial(this.texture));
     this.overlayCanvas = document.createElement('canvas');
     this.overlayCanvas.width = OVERLAY.width;
     this.overlayCanvas.height = OVERLAY.height;
     this.overlayTexture = new THREE.CanvasTexture(this.overlayCanvas);
     if ('colorSpace' in this.overlayTexture) this.overlayTexture.colorSpace = THREE.SRGBColorSpace;
-    const overlay = new THREE.Mesh(plane, hudMaterial(this.overlayTexture));
+
+    // Desktop: a fita ocupa a tela inteira; na vez do jogador ela sai e fica
+    // só a faixa "SUA VEZ" no alto da tela.
+    this.dom = document.createElement('div');
+    this.dom.className = 'training-tape-screen';
+    Object.assign(this.dom.style, {
+      position: 'fixed', inset: '0', zIndex: '30', background: '#000', display: 'none',
+      pointerEvents: 'none', opacity: '1', transition: 'opacity 0.35s ease',
+    });
+    Object.assign(video.style, { width: '100%', height: '100%', objectFit: 'contain', display: 'block' });
+    this.dom.appendChild(video);
+    this.banner = document.createElement('div');
+    this.banner.className = 'training-tape-turn';
+    Object.assign(this.banner.style, {
+      position: 'fixed', left: '50%', top: '3%', transform: 'translateX(-50%)', width: 'min(46vw, 640px)',
+      zIndex: '31', pointerEvents: 'none', display: 'none',
+    });
+    Object.assign(this.overlayCanvas.style, { width: '100%', height: 'auto', display: 'block' });
+    this.banner.appendChild(this.overlayCanvas);
+    document.body.append(this.dom, this.banner);
+
+    // VR: tela da fita e faixa "SUA VEZ" no mundo (ver followTape). Sempre
+    // por cima de tudo (não entram na parede quando o jogador chega perto).
+    const hudMaterial = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    const tapeHeight = VR_TAPE.width * (9 / 16);
+    const frame = new THREE.Mesh(
+      new THREE.PlaneGeometry(VR_TAPE.width + 0.06, tapeHeight + 0.06),
+      new THREE.MeshBasicMaterial({ color: '#0b1a10', transparent: true, depthTest: false, depthWrite: false }),
+    );
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(VR_TAPE.width, tapeHeight), hudMaterial(this.texture));
+    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(VR_BANNER.width, VR_BANNER.width * (OVERLAY.height / OVERLAY.width)), hudMaterial(this.overlayTexture));
+    this.tapeMaterials = [frame.material, screen.material];
+    this.disposables = [frame.geometry, screen.geometry, overlay.geometry];
     [frame, screen, overlay].forEach((mesh, index) => {
       mesh.renderOrder = 1000 + index;
       mesh.frustumCulled = false;
+      // Fica de fora do escuro (applyBlackout esconde o que brilha).
+      mesh.userData.training = true;
       this.disposables.push(mesh.material);
     });
-    this.disposables.push(frame.geometry);
     const tape = new THREE.Group();
-    tape.add(frame, screen, overlay);
-    // Acima do centro: a legenda das dicas fica embaixo.
-    tape.position.set(0, 0.24, -1.2);
-    this.el.object3D.add(tape);
+    tape.add(frame, screen);
+    tape.visible = false;
+    const bannerGroup = new THREE.Group();
+    bannerGroup.add(overlay);
+    bannerGroup.visible = false;
+    this.el.sceneEl.object3D.add(tape, bannerGroup);
     this.tapeGroup = tape;
-
-    // Chiado VHS por cima da visão inteira enquanto a sala está no escuro.
-    this.veilCanvas = document.createElement('canvas');
-    this.veilCanvas.width = 160;
-    this.veilCanvas.height = 90;
-    this.veilTexture = new THREE.CanvasTexture(this.veilCanvas);
-    this.veilTexture.magFilter = THREE.NearestFilter;
-    const veil = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), new THREE.MeshBasicMaterial({
-      map: this.veilTexture, transparent: true, opacity: 0.16, depthTest: false, depthWrite: false, toneMapped: false,
-    }));
-    veil.position.set(0, 0, -0.9);
-    veil.renderOrder = 990;
-    veil.frustumCulled = false;
-    this.el.object3D.add(veil);
-    this.veil = veil;
-    this.disposables.push(veil.geometry, veil.material);
+    this.bannerGroup = bannerGroup;
+    this.anchorDir = new THREE.Vector3(0, 0, -1);
+    this.snapTape = true;
 
     this.startBlackout();
     window.trainingBlackout = {
@@ -298,7 +323,11 @@ AFRAME.registerComponent('training-tape', {
     this.bed.pause();
     this.texture.dispose();
     this.overlayTexture.dispose();
-    this.veilTexture.dispose();
+    this.tapeGroup.parent?.remove(this.tapeGroup);
+    this.bannerGroup.parent?.remove(this.bannerGroup);
+    this.dom.remove();
+    this.banner.remove();
+    this.clearFocus();
     this.disposables.forEach((item) => item.dispose());
   },
 
@@ -368,7 +397,6 @@ AFRAME.registerComponent('training-tape', {
       scene.add(light);
       this.spots.push(light);
     });
-    this.veilBurst = performance.now() + 450;
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 260, peak: 0.18 });
   },
 
@@ -393,7 +421,6 @@ AFRAME.registerComponent('training-tape', {
       light.position.set(at.x, 2.2, at.z);
       this.el.sceneEl.object3D.add(light);
       this.repellent = { prop, light };
-      this.veilBurst = performance.now() + 450;
     } else if (!on && this.repellent) {
       this.repellent.prop.parentNode?.removeChild(this.repellent.prop);
       this.repellent.light.parent?.remove(this.repellent.light);
@@ -416,7 +443,6 @@ AFRAME.registerComponent('training-tape', {
     this.spots = [];
     this.ambient?.parent?.remove(this.ambient);
     this.showRepellent(false);
-    this.veil.visible = false;
   },
 
   // Fim da fita: a sala inteira aparece como ela é e a tela da fita some.
@@ -427,6 +453,10 @@ AFRAME.registerComponent('training-tape', {
     this.video.pause();
     this.bed.pause();
     this.tapeGroup.visible = false;
+    this.bannerGroup.visible = false;
+    this.dom.style.display = 'none';
+    this.banner.style.display = 'none';
+    this.clearFocus();
     if (reason === 'tape') {
       window.tutorialSfx('done');
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#fff3c4', duration: 700, peak: 0.45 });
@@ -435,26 +465,116 @@ AFRAME.registerComponent('training-tape', {
     window.setTimeout(() => this.el.parentNode?.removeChild(this.el), 50);
   },
 
-  drawVeil(time) {
-    const ctx = this.veilCanvas.getContext('2d');
-    const { width, height } = this.veilCanvas;
-    const image = ctx.createImageData(width, height);
-    const band = Math.floor((time / 18) % (height + 30)) - 15;
-    for (let y = 0; y < height; y += 1) {
-      const scan = y % 2 ? 0.55 : 1;
-      const inBand = y >= band && y < band + 6;
-      for (let x = 0; x < width; x += 1) {
-        const v = Math.random() * (inBand ? 255 : 150) * scan;
-        const i = (y * width + x) * 4;
-        image.data[i] = v * 0.7;
-        image.data[i + 1] = v;
-        image.data[i + 2] = v * 0.6;
-        image.data[i + 3] = 255;
+  // Onde a fita aparece. Desktop: em tela cheia (HTML por cima do jogo). VR:
+  // no mundo, a ~2,6 m, ocupando a maior parte da visão, e só vem atrás com
+  // calma quando o jogador vira a cabeça para longe dela (presa ao rosto
+  // incomoda). Na vez do jogador (fita esperando o comando) o vídeo sai da
+  // frente nos dois casos, fica a faixa "SUA VEZ" e o recurso ganha contorno.
+  followTape(delta) {
+    if (tapeDone[this.data.role]) return;
+    const vr = this.el.sceneEl.is('vr-mode');
+    const dt = Math.min(0.1, (delta || 16) / 1000);
+    const turn = this.state === 'waiting';
+    const bannerOn = turn || performance.now() < this.checkUntil;
+    this.updateFocus(turn && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
+
+    this.dom.style.display = vr ? 'none' : 'block';
+    this.dom.style.opacity = turn ? '0' : '1';
+    this.banner.style.display = !vr && bannerOn ? 'block' : 'none';
+
+    this.vrShow += ((vr && !turn ? 1 : 0) - this.vrShow) * (1 - Math.exp(-dt * 5));
+    this.tapeMaterials.forEach((material) => { material.opacity = this.vrShow; });
+    this.tapeGroup.visible = this.vrShow > 0.02;
+    this.bannerGroup.visible = vr && bannerOn;
+    if (!vr) {
+      this.snapTape = true;
+      return;
+    }
+    if (!tapeHeadPose()) return;
+    tapeForward.y = 0;
+    if (tapeForward.lengthSq() < 1e-6) return;
+    tapeForward.normalize();
+    const angle = this.anchorDir.angleTo(tapeForward);
+    if (this.snapTape) {
+      this.anchorDir.copy(tapeForward);
+      this.snapTape = false;
+    } else {
+      if (angle > 0.6) this.tapeFollowing = true;
+      if (this.tapeFollowing) {
+        this.anchorDir.lerp(tapeForward, 1 - Math.exp(-dt * 3));
+        if (this.anchorDir.lengthSq() < 1e-4) this.anchorDir.copy(tapeForward);
+        this.anchorDir.normalize();
+        if (angle < 0.06) this.tapeFollowing = false;
       }
     }
-    ctx.putImageData(image, 0, 0);
-    this.veilTexture.needsUpdate = true;
-    this.veil.material.opacity = performance.now() < this.veilBurst ? 0.55 : 0.16;
+    const place = (group, spec) => {
+      group.position.copy(tapeHead).addScaledVector(this.anchorDir, spec.distance);
+      group.position.y = tapeHead.y - spec.drop;
+      tapeVR.set(tapeHead.x, group.position.y, tapeHead.z);
+      group.lookAt(tapeVR);
+    };
+    place(this.tapeGroup, VR_TAPE);
+    place(this.bannerGroup, VR_BANNER);
+  },
+
+  // Contorno verde e seta piscando no recurso do comando em espera.
+  updateFocus(on, dt) {
+    const key = on ? FOCUS[this.chapter.check] : null;
+    if (key !== this.focusKey) {
+      this.clearFocus();
+      this.focusKey = key;
+      if (key) this.buildFocus(key);
+    }
+    if (!this.focus) return;
+    this.focusTime += dt;
+    const pulse = 0.55 + 0.45 * Math.sin(this.focusTime * 6);
+    this.focus.forEach(({ box, arrow, top }) => {
+      box.material.opacity = pulse;
+      arrow.material.opacity = 0.4 + 0.6 * pulse;
+      arrow.position.y = top + 0.32 + 0.08 * Math.sin(this.focusTime * 4);
+    });
+  },
+
+  buildFocus(key) {
+    const scene = this.el.sceneEl.object3D;
+    this.focus = [];
+    this.focusTime = 0;
+    (REVEAL_TARGETS[key]?.() || []).forEach((item) => {
+      const object3D = objectOf(item);
+      if (!object3D) return;
+      object3D.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(object3D);
+      if (bounds.isEmpty()) return;
+      const size = bounds.getSize(new THREE.Vector3()).addScalar(0.08);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const box = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z)),
+        new THREE.LineBasicMaterial({ color: '#39ff88', transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
+      );
+      box.position.copy(center);
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.09, 0.2, 4),
+        new THREE.MeshBasicMaterial({ color: '#39ff88', transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
+      );
+      arrow.rotation.x = Math.PI;
+      arrow.position.set(center.x, bounds.max.y + 0.32, center.z);
+      [box, arrow].forEach((mesh) => {
+        mesh.userData.training = true;
+        mesh.renderOrder = 980;
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+      });
+      this.focus.push({ box, arrow, top: bounds.max.y });
+    });
+  },
+
+  clearFocus() {
+    (this.focus || []).forEach(({ box, arrow }) => [box, arrow].forEach((mesh) => {
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }));
+    this.focus = null;
   },
 
   // ---------- passos da fita ----------
@@ -463,7 +583,7 @@ AFRAME.registerComponent('training-tape', {
   },
 
   startMeasure() {
-    this.measure = { walked: 0, bobs: 0, yawMin: Infinity, yawMax: -Infinity, yawLast: null, yaw: 0, headY: null, bobDir: 0, pressRef: window.coopCorridor };
+    this.measure = { startedAt: performance.now(), walked: 0, bobs: 0, yawMin: Infinity, yawMax: -Infinity, yawLast: null, yaw: 0, headY: null, bobDir: 0, pressRef: window.coopCorridor };
     this.rigLast = null;
   },
 
@@ -522,7 +642,8 @@ AFRAME.registerComponent('training-tape', {
     return coop.kind !== 'lobby' || (window.quantumPlayer?.floor ?? 0) !== 0;
   },
 
-  tick(time) {
+  tick(time, delta) {
+    this.followTape(delta);
     if (time - this.lastTick < TAPE_TICK_MS) return;
     this.lastTick = time;
     if (tapeDone[this.data.role]) return;
@@ -535,10 +656,14 @@ AFRAME.registerComponent('training-tape', {
     this.seenLobby = true;
     const nowMs = performance.now();
     this.applyBlackout(nowMs);
-    this.drawVeil(time);
 
     const now = this.video.currentTime;
-    const chapter = this.state === 'waiting' ? this.chapter : this.chapterAt(now);
+    let chapter = this.state === 'waiting' ? this.chapter : this.chapterAt(now);
+    // Aparelho lento (tick atrasado) passou do fim de um trecho com comando
+    // sem parar: a fita espera nele mesmo assim (o vídeo sai da frente).
+    const previous = this.chapter;
+    if (this.state === 'playing' && previous?.check && !this.passed.has(previous.check)
+      && chapter !== previous && now >= previous.end - PAUSE_EARLY_S) chapter = previous;
     if (chapter !== this.chapter) {
       this.chapter = chapter;
       if (chapter) this.startMeasure();
@@ -569,11 +694,13 @@ AFRAME.registerComponent('training-tape', {
     this.drawOverlay(time);
   },
 
+  // Faixa "SUA VEZ": aparece quando a fita para e espera o comando, e o ✓
+  // quando o jogador cumpre (aí o vídeo volta).
   drawOverlay(time) {
     const checking = performance.now() < this.checkUntil;
     const waiting = this.state === 'waiting' && this.chapter && !this.passed.has(this.chapter.check);
     const blinkOn = Math.floor(time / 450) % 2 === 0;
-    const key = `${checking}:${waiting}:${waiting && blinkOn}:${waiting ? waitText(this.chapter) : ''}`;
+    const key = `${checking}:${waiting}:${waiting && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -581,27 +708,35 @@ AFRAME.registerComponent('training-tape', {
     ctx.clearRect(0, 0, width, height);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (waiting) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
-      ctx.fillRect(0, 0, width, 92);
-      ctx.strokeStyle = '#39ff88';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(6, 6, width - 12, 80);
+    if (!waiting && !checking) {
+      this.overlayTexture.needsUpdate = true;
+      return;
+    }
+    ctx.fillStyle = 'rgba(0, 10, 4, 0.88)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = '#39ff88';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, width - 12, height - 12);
+    if (checking) {
       ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 20px monospace';
-      ctx.fillText(blinkOn ? '▶ AGUARDANDO COMANDO' : '  AGUARDANDO COMANDO', width / 2, 26);
+      ctx.font = 'bold 72px monospace';
+      ctx.fillText('✓ FEITO', width / 2, 70);
       ctx.fillStyle = '#e8e2c4';
       ctx.font = 'bold 24px monospace';
-      ctx.fillText(waitText(this.chapter), width / 2, 62, width - 30);
-    }
-    if (checking) {
-      ctx.fillStyle = 'rgba(0, 20, 8, 0.6)';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 150px monospace';
-      ctx.fillText('✓', width / 2, height / 2 - 30);
+      ctx.fillText(this.checkText, width / 2, 136, width - 40);
+      ctx.fillStyle = '#7fbf95';
+      ctx.font = '18px monospace';
+      ctx.fillText('A FITA CONTINUA...', width / 2, 172);
+    } else {
+      ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
+      ctx.font = 'bold 64px monospace';
+      ctx.fillText('▶ SUA VEZ', width / 2, 62);
+      ctx.fillStyle = '#e8e2c4';
       ctx.font = 'bold 26px monospace';
-      ctx.fillText(this.checkText, width / 2, height / 2 + 80, width - 30);
+      ctx.fillText(waitText(this.chapter), width / 2, 128, width - 40);
+      ctx.fillStyle = '#7fbf95';
+      ctx.font = '18px monospace';
+      ctx.fillText('FAÇA AGORA — A FITA ESPERA VOCÊ', width / 2, 168);
     }
     this.overlayTexture.needsUpdate = true;
   },

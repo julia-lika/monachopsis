@@ -97,6 +97,8 @@ AFRAME.registerComponent('wrist-hud', {
       if (event.code !== this.data.key || event.repeat) return;
       // Duo, operador: sem Q-LINK (a tecla não faz nada).
       if (isOperator()) return;
+      // O treinamento (training-tape.js) conta a tentativa de olhar o relógio.
+      window.qlinkLookedAt = performance.now();
       if (!window.quantumPlayer?.gear?.qlink) {
         this.desktopOpen = false;
         this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — Pegue o relógio na mesa do lobby.' });
@@ -380,8 +382,9 @@ AFRAME.registerComponent('wrist-hud', {
     } else if (!enabled) {
       show = false;
       // No VR, olhar o pulso sem ter pegado o relógio não mostrava nada: avisa.
-      if (tracker.inVr && hand?.tracked && tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000)) &&
-        time - (this.lastNoGearHint || -1e9) > 5000) {
+      const looking = tracker.inVr && hand?.tracked && tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000));
+      if (looking) window.qlinkLookedAt = performance.now();
+      if (looking && time - (this.lastNoGearHint || -1e9) > 5000) {
         this.lastNoGearHint = time;
         this.el.sceneEl.emit('interaction-hint', { text: 'SEM Q-LINK — Pegue o relógio na mesa do lobby.' });
       }
@@ -390,6 +393,7 @@ AFRAME.registerComponent('wrist-hud', {
         // Só com o gesto deliberado de olhar o pulso (ver xr-hands.wristLook).
         this.el.object3D.position.copy(hand.position).add({ x: 0, y: 0.08, z: 0 });
         show = tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000));
+        if (show) window.qlinkLookedAt = performance.now();
         this.el.object3D.lookAt(head.world);
       }
     }
