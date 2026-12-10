@@ -124,16 +124,20 @@ test('slice: fases 1 e 2 nas Poolrooms e fase 3 nas Backrooms', () => {
   assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
 });
 
-// Trava do lobby do explorador: se o operador não terminar de examinar a sala,
-// a porta abre sozinha depois de um minuto, e o explorador vê quanto falta.
-test('a porta do lobby do explorador abre sozinha depois do tempo de espera', async () => {
-  const { LOBBY_LOCK_MAX_MS } = await import('../src/js/coop/coop-host.js');
-  const { TUTORIAL_TEXT } = await import('../src/js/content/coop-guide-content.js');
+// Trava do lobby do explorador: não abre sozinha; o operador e o explorador
+// veem quais peças da sala ainda faltam examinar.
+test('a trava do lobby lista as peças que o operador ainda não examinou', async () => {
+  const { TUTORIAL_TEXT, EXAMINE_LABELS, missingText } = await import('../src/js/content/coop-guide-content.js');
   const { readFileSync } = await import('node:fs');
-  assert.equal(LOBBY_LOCK_MAX_MS, 60000);
-  assert.match(TUTORIAL_TEXT.waitOperator({ done: 2, total: 6, left: 42 }), /2\/6[\s\S]*sozinha em 42 s/);
-  assert.doesNotMatch(TUTORIAL_TEXT.waitOperator({ done: 2, total: 6 }), /sozinha/);
+  assert.deepEqual(Object.keys(EXAMINE_LABELS), ['qps', 'desk', 'door', 'panel', 'scan', 'mic']);
+  assert.equal(missingText(['scan', 'mic']), 'varredura, microfone');
+  assert.match(TUTORIAL_TEXT.waitOperator({ done: 4, total: 6, missing: ['scan', 'mic'] }), /4\/6[\s\S]*Falta ele ver: varredura, microfone/);
+  assert.match(TUTORIAL_TEXT.missing({ done: 5, total: 6, missing: ['panel'] }), /FALTA EXAMINAR \(5\/6\): painel da porta/);
   const host = readFileSync(new URL('../src/js/coop/coop-host.js', import.meta.url), 'utf8');
-  assert.match(host, /const ok = host\.examined\.ok \|\|/);
-  assert.match(host, /now - host\.lockSince < LOBBY_LOCK_MAX_MS/);
+  assert.doesNotMatch(host, /LOBBY_LOCK_MAX_MS|lockSince/);
+  assert.match(host, /host\.examined = \{ done, total, ok, missing: list \}/);
+  const tutorial = readFileSync(new URL('../src/js/coop/coop-tutorial.js', import.meta.url), 'utf8');
+  assert.match(tutorial, /host\.setExamined\(done, total, missing\)/);
+  // Olhar para a peça conta: a direção vem da pose do óculos (xr-hands), não do #player-head.
+  assert.match(tutorial, /components\['xr-hands'\]\?\.head/);
 });

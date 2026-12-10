@@ -107,6 +107,21 @@ export const EXPLORER_GUIDE_SLICE = {
   exit: EXIT_PANEL,
 };
 
+// Nome curto de cada peça da sala do operador (coop-tutorial.js OPERATOR_STEPS),
+// para as listas do que falta examinar.
+export const EXAMINE_LABELS = {
+  qps: 'QPS',
+  desk: 'mesa e telão',
+  door: 'porta',
+  panel: 'painel da porta',
+  scan: 'varredura',
+  mic: 'microfone',
+};
+
+export function missingText(missing = []) {
+  return missing.map((id) => EXAMINE_LABELS[id] || id).join(', ');
+}
+
 // Legendas do tutorial. `vr`/`pc` trocam um pedaço conforme o modo.
 export const TUTORIAL_TEXT = {
   qps: 'O QPS — Pegue o chip na mesa e encoste no notebook. É ele que acende o mapa no telão.',
@@ -122,7 +137,11 @@ export const TUTORIAL_TEXT = {
   },
   mic: 'O MICROFONE — Verde, ele te ouve. Vermelho, você está mudo. Encoste, clique ou aperte V para trocar.',
   examined: 'TUDO CERTO — Você já conhece a sala. O explorador pode sair: agora é guiar ele pela voz.',
-  waitOperator: ({ done, total, left }) => `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). A porta abre assim que ele terminar${Number.isFinite(left) ? `, ou sozinha em ${left} s` : ''}.`,
+  waitOperator: ({ done, total, missing = [] }) => (missing.length
+    ? `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). Falta ele ver: ${missingText(missing)}. A porta abre assim que ele terminar.`
+    : `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). A porta abre assim que ele terminar.`),
+  // Operador: o que ainda falta examinar (as peças pendentes têm uma seta amarela em cima).
+  missing: ({ done, total, missing = [] }) => `FALTA EXAMINAR (${done}/${total}): ${missingText(missing)} — Vá até as setas amarelas. O explorador só sai do lobby depois disso.`,
   roomReady: 'PODE IR — O operador terminou. A porta está aberta.',
   qlink: {
     vr: 'SEU RELÓGIO — Vire o pulso esquerdo para o rosto para ver sua sanidade e energia. O botão MIC liga e desliga sua voz.',

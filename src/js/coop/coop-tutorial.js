@@ -22,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=trava1';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT, missingText } from '../content/coop-guide-content.js?v=falta1';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -61,11 +61,20 @@ function vr() {
   return Boolean(scene()?.is('vr-mode'));
 }
 
+// Cabeça de verdade (VR ou desktop): a do xr-hands, que lê a pose do óculos.
+// O #player-head só recebe a posição (nunca gira), então olhar para uma peça
+// não contava: só chegar perto.
 function headPose() {
-  const el = document.getElementById('player-head');
-  if (!el) return false;
-  el.object3D.getWorldPosition(head);
-  el.object3D.getWorldDirection(forward).negate();
+  const tracked = document.querySelector('[xr-hands]')?.components['xr-hands']?.head;
+  if (tracked?.world && tracked.forward?.lengthSq() > 1e-6) {
+    head.copy(tracked.world);
+    forward.copy(tracked.forward).normalize();
+    return true;
+  }
+  const camera = document.getElementById('head');
+  if (!camera) return false;
+  camera.object3D.getWorldPosition(head);
+  camera.object3D.getWorldDirection(forward).negate();
   return true;
 }
 
@@ -203,6 +212,22 @@ function operatorObjective(now) {
   return null;
 }
 
+// Onde fica cada peça da sala do operador (para a seta das que faltam).
+function stepTarget(id, ctx) {
+  if (id === 'qps') return document.querySelector('[data-item="qps"]')?.object3D;
+  if (id === 'desk') return ctx.computer || ctx.lobby?.monitor?.object3D;
+  if (id === 'door') return ctx.door;
+  if (id === 'panel') return ctx.corridor?.panel?.object3D;
+  if (id === 'scan') return ctx.lobby?.station?.object3D;
+  if (id === 'mic') return ctx.lobby?.mic?.object3D;
+  return null;
+}
+
+// A lista do que falta volta à legenda de tempos em tempos.
+const MISSING_REPEAT_MS = 15000;
+// Altura das setas amarelas (abaixo do teto de 2,8 m).
+const ARROW_Y = 2.2;
+
 AFRAME.registerComponent('coop-tutorial', {
   init() {
     this.objectiveKey = null;
@@ -220,6 +245,46 @@ AFRAME.registerComponent('coop-tutorial', {
     this.lastShown = 0;
     this.lastCheck = 0;
     this.doorMarker = new THREE.Object3D();
+    this.arrows = new Map();
+    this.missingAt = -Infinity;
+  },
+
+  remove() {
+    this.arrows.forEach((arrow) => {
+      arrow.parent?.remove(arrow);
+      arrow.geometry.dispose();
+    });
+    this.arrows.clear();
+    this.arrowMaterial?.dispose();
+  },
+
+  // Seta amarela girando em cima de cada peça que o operador ainda não olhou.
+  updateArrows(missing, ctx, now) {
+    const scene = this.el.sceneEl.object3D;
+    const pending = new Set(missing || []);
+    this.arrows.forEach((arrow, id) => { arrow.visible = pending.has(id); });
+    if (!ctx) return;
+    pending.forEach((id) => {
+      const object3D = stepTarget(id, ctx);
+      if (!object3D) return;
+      let arrow = this.arrows.get(id);
+      if (!arrow) {
+        if (!this.arrowMaterial) {
+          this.arrowMaterial = new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: 0.9, toneMapped: false, depthTest: false });
+        }
+        // Cone de ponta para baixo.
+        arrow = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), this.arrowMaterial);
+        arrow.rotation.x = Math.PI;
+        arrow.renderOrder = 10;
+        arrow.name = `examinar-${id}`;
+        scene.add(arrow);
+        this.arrows.set(id, arrow);
+      }
+      object3D.getWorldPosition(target);
+      arrow.position.set(target.x, ARROW_Y + Math.sin(now / 260) * 0.06, target.z);
+      arrow.rotation.y = now / 600;
+      arrow.visible = true;
+    });
   },
 
   // Contexto do operador: o telão, o totem e o mic (operator-lobby.js), o
@@ -261,12 +326,21 @@ AFRAME.registerComponent('coop-tutorial', {
     this.showSanityNotice(now, operator);
     // A partida começou (o explorador entrou na primeira fase): fim do tutorial.
     if (!this.stopped && (operator ? window.coopOperator?.world?.state?.kind === 'phase' : coop.kind === 'phase')) this.stopped = true;
-    if (this.stopped || !headPose()) return;
+    if (this.stopped || !headPose()) {
+      this.updateArrows(null);
+      return;
+    }
     let ctx;
     if (operator) {
-      if (player.floor !== 0) return;
+      if (player.floor !== 0) {
+        this.updateArrows(null);
+        return;
+      }
       ctx = this.operatorContext();
-      if (!ctx) return;
+      if (!ctx) {
+        this.updateArrows(null);
+        return;
+      }
     } else {
       ctx = {};
     }
@@ -292,7 +366,13 @@ AFRAME.registerComponent('coop-tutorial', {
       }
       if (!chosen && state.armed && now - state.at >= STEP_COOLDOWN_MS) chosen = item;
     });
-    const progress = operator ? this.syncExamined() : null;
+    const progress = operator ? this.syncExamined(now) : null;
+    if (operator) this.updateArrows(progress && !progress.ok ? progress.missing : null, ctx, now);
+    // Lembrete do que falta, quando nenhuma dica nova sai.
+    if (progress && !progress.ok && !chosen && now - this.missingAt >= MISSING_REPEAT_MS && now - this.lastShown >= GAP_MS) {
+      this.showMissing(progress, now);
+      return;
+    }
     if (!chosen) return;
     const state = this.steps[chosen.id];
     // A primeira vez de cada dica respeita o intervalo longo; as que voltam, o curto.
@@ -303,27 +383,42 @@ AFRAME.registerComponent('coop-tutorial', {
     if (byTime) state.fallback = true;
     this.lastShown = now;
     // Operador: a dica diz quanto da sala falta examinar para liberar o explorador.
-    const tail = progress && !progress.ok ? ` (${progress.done}/${progress.total} examinados)` : '';
+    const tail = progress && !progress.ok && progress.missing.length ? ` (falta: ${missingText(progress.missing)})` : '';
     const entry = TUTORIAL_TEXT[chosen.id];
     const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
     this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
   },
 
   // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.
-  syncExamined() {
+  syncExamined(now = performance.now()) {
     const host = window.coopOperator;
     const total = OPERATOR_STEPS.length;
     const done = OPERATOR_STEPS.filter((item) => this.examined.has(item.id)).length;
-    const key = `${done}/${total}`;
+    const missing = OPERATOR_STEPS.filter((item) => !this.examined.has(item.id)).map((item) => item.id);
+    // Liberado pelo host (inclusive ?tutorial=pular): nada mais falta.
+    const ok = done >= total || Boolean(host?.examined?.ok);
+    const progress = { done, total, ok, missing: ok ? [] : missing };
+    const key = `${done}/${total}:${missing.join()}`;
     if (host?.setExamined && key !== this.examinedSent) {
+      const first = this.examinedSent === '';
       this.examinedSent = key;
-      host.setExamined(done, total);
+      host.setExamined(done, total, missing);
       if (done >= total) {
-        this.lastShown = performance.now();
+        this.lastShown = now;
         this.el.sceneEl.emit('interaction-hint', { text: TUTORIAL_TEXT.examined, tutorial: true });
+      } else if (!first) {
+        // Mais uma peça vista: a dica dela sai com o que ainda falta, e o
+        // lembrete volta logo depois.
+        this.missingAt = now - MISSING_REPEAT_MS + GAP_MS;
       }
     }
-    return { done, total, ok: done >= total };
+    return progress;
+  },
+
+  showMissing(progress, now) {
+    this.missingAt = now;
+    this.lastShown = now;
+    this.el.sceneEl.emit('interaction-hint', { text: TUTORIAL_TEXT.missing(progress), tutorial: true });
   },
 
   // A cada 20 s de fase: quanta sanidade o explorador tem e quanto tempo isso

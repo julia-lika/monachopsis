@@ -8,7 +8,7 @@ import './repellent-spray.js?v=teclar1';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=mrg2';
-import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=trava1';
+import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=falta1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -351,8 +351,7 @@ function lobbyLocked() {
   if (now - lockedAt < 2000) return;
   lockedAt = now;
   const examined = window.quantumCoop?.examined || { done: 0, total: 6 };
-  const left = Number.isFinite(examined.until) ? Math.max(1, Math.ceil((examined.until - now) / 1000)) : null;
-  document.querySelector('a-scene')?.emit('interaction-hint', { text: TUTORIAL_TEXT.waitOperator({ ...examined, left }), urgent: true });
+  document.querySelector('a-scene')?.emit('interaction-hint', { text: TUTORIAL_TEXT.waitOperator(examined), urgent: true });
 }
 
 function handleMessage(message) {
@@ -404,8 +403,8 @@ function handleMessage(message) {
       // Quanto da sala o operador já examinou: a porta do lobby só libera no fim.
       const before = window.quantumCoop.examined;
       const examined = { done: Number(message.done) || 0, total: Number(message.total) || 1, ok: Boolean(message.ok) };
-      // Quantos segundos faltam para a porta abrir sozinha (coop-host.js).
-      if (Number.isFinite(message.left)) examined.until = performance.now() + message.left * 1000;
+      // O que o operador ainda não olhou (ids de coop-tutorial.js).
+      examined.missing = Array.isArray(message.missing) ? message.missing.filter((id) => typeof id === 'string') : [];
       window.quantumCoop.examined = examined;
       const lobby = window.quantumCoop.kind === 'lobby' && window.quantumPlayer?.active;
       if (message.blocked) lobbyLocked();
