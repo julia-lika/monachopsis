@@ -17,8 +17,8 @@
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
 const TRAINING_TAPES = {
-  operator: 'assets/video/tutorial-operador.mp4?v=suavez1',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=suavez1',
+  operator: 'assets/video/tutorial-operador.mp4?v=visor1',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=visor1',
 };
 // Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
@@ -43,12 +43,15 @@ const TAPE_CHAPTERS = {
     { start: 11.53, end: 17.4, check: 'look', wait: 'OLHE PARA OS LADOS' },
     { start: 17.4, end: 23.56 },
     { start: 23.56, end: 30.59 },
-    { start: 30.59, end: 38.25, check: 'qlink', wait: 'OLHE O SEU RELÓGIO (PULSO NO ROSTO OU H)' },
-    { start: 38.25, end: 47.66, reveal: 'tv-pool' },
-    { start: 47.66, end: 54.4, reveal: 'tv-bacteria' },
-    { start: 54.4, end: 60.48, reveal: 'repellent' },
-    { start: 60.48, end: 68.3, reveal: 'repellent' },
-    { start: 68.3, end: 73.75 },
+    { start: 30.59, end: 38.25, check: 'qlink', wait: 'OLHE O SEU RELÓGIO (PULSO NO ROSTO OU H)', reveal: 'qlink' },
+    { start: 38.25, end: 45.87, check: 'visor', wait: 'PEGUE OS ÓCULOS NA MESA E LIGUE O VISOR (PINÇA NA TESTA OU Z)', reveal: 'visor' },
+    { start: 45.87, end: 55.73 },
+    { start: 55.73, end: 63.1 },
+    { start: 63.1, end: 72.51, reveal: 'tv-pool' },
+    { start: 72.51, end: 79.25, reveal: 'tv-bacteria' },
+    { start: 79.25, end: 85.33, reveal: 'repellent' },
+    { start: 85.33, end: 93.15, reveal: 'repellent' },
+    { start: 93.15, end: 98.6 },
   ],
 };
 const TAPE_TICK_MS = 100;
@@ -147,6 +150,8 @@ const TAPE_CHECKS = {
   press: (s) => window.coopCorridor !== undefined && window.coopCorridor !== s.pressRef,
   // O relógio aberto (pulso no rosto no VR, H no desktop; vale a tentativa
   // mesmo antes de pegar o relógio) ou chegar perto da placa/mesa do Q-LINK.
+  // Visor Zeta ligado (pinça na testa no VR, Z no desktop; phase-zero.js).
+  visor: () => Boolean(window.quantumPlayer?.visor),
   qlink: (s) => (window.qlinkLookedAt ?? -Infinity) > s.startedAt
     || (document.querySelector('[wrist-hud]')?.components['wrist-hud']?.opacity ?? 0) > 0.3
     || document.querySelector('.hud-screen-left')?.classList.contains('open')
@@ -177,6 +182,9 @@ const REVEAL_TARGETS = {
   panel: () => [operatorCorridor()?.panel],
   scan: () => [operatorLobby()?.station],
   mic: () => [operatorLobby()?.mic],
+  // Explorador: a mesa do relógio e a dos óculos (no escuro até o passo delas).
+  qlink: () => [$one('[data-item="qlink"]'), $one('[data-duo-sign="qlink"], [data-slice-sign="qlink"]')],
+  visor: () => [$one('[data-item="visor"]')],
   'tv-pool': () => [poolTv()],
   'tv-bacteria': () => [bacteriaTv()],
 };
@@ -193,7 +201,7 @@ const CONCEALED = {
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
 // Recurso em destaque enquanto a fita espera cada comando.
-const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic' };
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', visor: 'visor' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
 
@@ -378,7 +386,9 @@ AFRAME.registerComponent('training-tape', {
         const glows = material?.isMeshBasicMaterial || (material?.emissive && material.emissive.getHex() !== 0 && material.emissiveIntensity > 0);
         if (!glows || object.userData.training) return;
         const prop = this.repellent?.prop.object3D;
-        for (let p = object; p; p = p.parent) if (p === camera || p === this.el.object3D || p === prop) return;
+        // Nada do próprio jogador some (mãos, relógio no pulso, mapa do QPS, itens na mão).
+        const rig = document.getElementById('player')?.object3D;
+        for (let p = object; p; p = p.parent) if (p === camera || p === this.el.object3D || p === prop || p === rig) return;
         setLayerDeep(object, this.layerStore, true);
       });
     }
