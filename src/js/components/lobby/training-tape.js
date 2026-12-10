@@ -106,6 +106,16 @@ function tapeHeadPose() {
   return true;
 }
 
+// Os dois jogadores na sala. Operador: o explorador conectado e andando no
+// lobby (coop-host.js recebe a posição dele). Explorador: a pose do operador
+// chegando pela rede (coop-explorer.js grava operatorSeenAt).
+const PARTNER_FRESH_MS = 3000;
+function partnerReady(role) {
+  if (role === 'operator') return Boolean(window.coopOperator?.playing?.());
+  const seen = window.quantumCoop?.operatorSeenAt;
+  return Number.isFinite(seen) && performance.now() - seen < PARTNER_FRESH_MS;
+}
+
 function tutorialExamined(id) {
   if (window.coopOperator?.examined?.ok) return true;
   return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
@@ -210,7 +220,8 @@ AFRAME.registerComponent('training-tape', {
     this.chapters = TAPE_CHAPTERS[this.data.role] || [];
     this.passed = new Set();
     this.revealed = new Set();
-    this.state = 'playing';
+    // A fita só começa com os dois jogadores na sala (ver partnerReady).
+    this.state = 'partner';
     this.chapter = null;
     this.measure = null;
     this.checkUntil = 0;
@@ -307,7 +318,7 @@ AFRAME.registerComponent('training-tape', {
     // e ganha som no próximo clique/toque/tecla.
     this.unlock = () => {
       if (this.state === 'playing') this.video.play().catch(() => {});
-      if (this.state === 'waiting') this.bed.play().catch(() => {});
+      if (this.state === 'waiting' || this.state === 'partner') this.bed.play().catch(() => {});
     };
     ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, this.unlock, { passive: true }));
     this.el.sceneEl.addEventListener('enter-vr', this.unlock);
@@ -474,7 +485,7 @@ AFRAME.registerComponent('training-tape', {
     if (tapeDone[this.data.role]) return;
     const vr = this.el.sceneEl.is('vr-mode');
     const dt = Math.min(0.1, (delta || 16) / 1000);
-    const turn = this.state === 'waiting';
+    const turn = this.state === 'waiting' || this.state === 'partner';
     const bannerOn = turn || performance.now() < this.checkUntil;
     this.updateFocus(turn && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
 
@@ -656,6 +667,18 @@ AFRAME.registerComponent('training-tape', {
     this.seenLobby = true;
     const nowMs = performance.now();
     this.applyBlackout(nowMs);
+    if (this.state === 'partner') {
+      if (partnerReady(this.data.role)) {
+        this.state = 'playing';
+        this.bed.pause();
+        window.tutorialSfx('step');
+      } else {
+        this.setPlaying(false);
+        this.bed.play().catch(() => {});
+        this.drawOverlay(time);
+        return;
+      }
+    }
 
     const now = this.video.currentTime;
     let chapter = this.state === 'waiting' ? this.chapter : this.chapterAt(now);
@@ -700,7 +723,9 @@ AFRAME.registerComponent('training-tape', {
     const checking = performance.now() < this.checkUntil;
     const waiting = this.state === 'waiting' && this.chapter && !this.passed.has(this.chapter.check);
     const blinkOn = Math.floor(time / 450) % 2 === 0;
-    const key = `${checking}:${waiting}:${waiting && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
+    const partner = this.state === 'partner';
+    const code = window.quantumCoop?.code || '';
+    const key = `${partner}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -708,7 +733,7 @@ AFRAME.registerComponent('training-tape', {
     ctx.clearRect(0, 0, width, height);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (!waiting && !checking) {
+    if (!waiting && !checking && !partner) {
       this.overlayTexture.needsUpdate = true;
       return;
     }
@@ -717,7 +742,18 @@ AFRAME.registerComponent('training-tape', {
     ctx.strokeStyle = '#39ff88';
     ctx.lineWidth = 4;
     ctx.strokeRect(6, 6, width - 12, height - 12);
-    if (checking) {
+    if (partner) {
+      const operator = this.data.role === 'operator';
+      ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
+      ctx.font = 'bold 40px monospace';
+      ctx.fillText(operator ? 'AGUARDANDO O EXPLORADOR' : 'AGUARDANDO O OPERADOR', width / 2, 54, width - 40);
+      ctx.fillStyle = '#e8e2c4';
+      ctx.font = 'bold 30px monospace';
+      ctx.fillText(operator && code ? `CÓDIGO DA SALA: ${code}` : 'CONECTANDO À SALA...', width / 2, 116, width - 40);
+      ctx.fillStyle = '#7fbf95';
+      ctx.font = '18px monospace';
+      ctx.fillText('A FITA COMEÇA QUANDO OS DOIS ESTIVEREM NA SALA', width / 2, 166, width - 40);
+    } else if (checking) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 72px monospace';
       ctx.fillText('✓ FEITO', width / 2, 70);

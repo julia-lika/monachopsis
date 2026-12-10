@@ -307,6 +307,8 @@ function handleMessage(message) {
       game()?.coopEffect(message.kind);
       break;
     case 'op':
+      // A fita de treinamento (training-tape.js) espera o operador na sala.
+      window.quantumCoop.operatorSeenAt = performance.now();
       updateOperatorAvatar(message);
       break;
     case 'ending':
