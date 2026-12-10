@@ -238,18 +238,25 @@ function checkDoorMeasurement() {
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'Leia o computador. Pegue os 3 itens.';
 const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.';
-const DUO_LOBBY_HINT = 'Leia o computador. Pegue o relógio e o visor. Siga a porta.';
+const DUO_LOBBY_HINT = 'Leia as placas. Pegue o relógio e o visor. Siga a porta.';
+// Começo do operador (o resto do tutorial vem do coop-tutorial.js, conforme ele
+// chega perto da mesa, da porta, do botão de varredura...).
+const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para entender melhor suas mecânicas.${vr
+  ? ' No VR, ande no lugar para se movimentar.'
+  : ' WASD anda, o mouse olha.'} As instruções ficam na placa da parede.`;
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
-const SLICE_OPERATOR_HINT = 'Você é o operador. O mapa dele já está no telão. Guie pela voz.';
 const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Siga pela porta.';
 const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
-  if (operatorMode()) return window.quantumCoop?.slice ? SLICE_OPERATOR_HINT : OPERATOR_HINT;
+  if (operatorMode()) return operatorStartHint(elements['backrooms-scene'].is('vr-mode'));
   if (coop()) return coop().kind === 'arrival' ? (coop().sprayed ? DUO_ARRIVAL_HINT : DUO_FINALE_HINT) : (slice() ? SLICE_LOBBY_HINT : DUO_LOBBY_HINT);
   return SOLO_LOBBY_HINT;
 };
+
+// Quanto tempo uma dica do tutorial do duo segura a legenda (coop-tutorial.js).
+const TUTORIAL_HOLD_MS = 7000;
 
 function setHint(message) {
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
@@ -1212,8 +1219,27 @@ function bindGameEvents() {
     const missing = lobbyMissing();
     setHint(missing.length ? `Missão lida. Falta: ${missing.join(', ')}.` : 'Missão lida. Tudo pronto. A porta amarela está aberta.');
   });
+  // Dicas do tutorial do duo (detail.tutorial) ficam um tempo na tela: os
+  // avisos comuns que chegam nesse meio-tempo esperam a vez (só o último),
+  // salvo os urgentes (detail.urgent).
+  let tutorialUntil = 0;
+  let heldHint = null;
+  let heldTimer = 0;
   scene.addEventListener('interaction-hint', ({ detail }) => {
-    if (isActive()) setHint(detail.text);
+    if (!isActive()) return;
+    const now = performance.now();
+    if (detail.tutorial || detail.urgent || now >= tutorialUntil) {
+      if (detail.tutorial) tutorialUntil = now + TUTORIAL_HOLD_MS;
+      heldHint = null;
+      setHint(detail.text);
+      return;
+    }
+    heldHint = detail.text;
+    window.clearTimeout(heldTimer);
+    heldTimer = window.setTimeout(() => {
+      if (heldHint && isActive()) setHint(heldHint);
+      heldHint = null;
+    }, tutorialUntil - now);
   });
   // Poolrooms: afundou e ficou sem ar (swim-controller.js).
   scene.addEventListener('player-drowned', () => {
@@ -1447,9 +1473,12 @@ function beginCoopGame() {
   } finally {
     window.quantumPlayer.active = isActive();
   }
-  if (slice()) setHint(elements['backrooms-scene'].is('vr-mode') ? SLICE_LOBBY_HINT : `${SLICE_LOBBY_HINT} WASD anda, Z liga o visor.`);
-  else setHint(elements['backrooms-scene'].is('vr-mode')
-    ? 'Pegue o relógio e o visor. Siga a porta.'
+  // No VR anda-se marchando no lugar (player-locomotion.js): é a primeira dica.
+  const vr = elements['backrooms-scene'].is('vr-mode');
+  const walk = 'EXPLORADOR — Ande no lugar para se movimentar no VR.';
+  if (slice()) setHint(vr ? `${walk} ${SLICE_LOBBY_HINT}` : `${SLICE_LOBBY_HINT} WASD anda, Z liga o visor.`);
+  else setHint(vr
+    ? `${walk} Pegue o relógio e o visor e siga a porta.`
     : 'Pegue o relógio e o visor. Siga a porta. WASD anda.');
   syncAtmosphere();
   renderTelemetry();

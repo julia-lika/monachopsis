@@ -1,7 +1,8 @@
 // Textos do VERTICAL SLICE do duo (coop-world.js SLICE): uma placa de comandos
 // por papel (PC e VR lado a lado), a placa das TVs e os arquivos. No lobby do
 // explorador os arquivos (partygoers e repelente) são placas fixas e o
-// computador some; o do operador abre SLICE_FILES.operator. A Bactéria e o
+// computador some; os do operador também viraram placa (OPERATOR_GUIDE_SLICE,
+// em coop-guide-content.js). A Bactéria e o
 // umibozu ficam só nas TVs. Textos curtos: o slice inteiro dura ~3 minutos.
 // Publicado em window.QB_SLICE_CONTENT para os componentes sem import
 // (lobby-computer.js).
@@ -10,12 +11,12 @@ export const SLICE_SIGNS = {
   // Uma placa por papel: cada ação com o comando do PC e o do VR lado a lado.
   explorer: {
     title: 'EXPLORADOR // COMANDOS', subtitle: 'PC E VR',
-    body: 'AÇÃO       PC      VR\nAndar      WASD    analógico\nOlhar      mouse   cabeça\nNadar      ESPAÇO  braçadas\nVisor      Z       pinça na testa\nPegar      E       pinça no item\nBeber      E       garrafa na boca\nBorrifar   F       pinça na lata\nMicrofone  V       pinça no relógio',
+    body: 'AÇÃO       PC      VR\nAndar      WASD    ande no lugar\nOlhar      mouse   cabeça\nNadar      ESPAÇO  braçadas\nVisor      Z       pinça na testa\nPegar      E       pinça no item\nBeber      E       garrafa na boca\nBorrifar   F       pinça na lata\nMicrofone  V       pinça no relógio',
     width: 1.9, height: 1.35, fontSize: 30,
   },
   operator: {
     title: 'OPERADOR // COMANDOS', subtitle: 'PC E VR',
-    body: 'AÇÃO       PC           VR\nAndar      WASD         analógico\nOlhar      mouse        cabeça\nBotões     E ou clique  encoste a mão\nMicrofone  V            botão do poste',
+    body: 'AÇÃO       PC           VR\nAndar      WASD         ande no lugar\nOlhar      mouse        cabeça\nBotões     E ou clique  encoste a mão\nMicrofone  V            botão do poste',
     width: 1.9, height: 0.95, fontSize: 30,
   },
   // Placa larga acima das duas TVs (coop-explorer.js addSliceTvs).
@@ -77,41 +78,6 @@ export const SLICE_FILES = {
         '• Paredes roxas podem fechar. Fale com ele.',
       ],
       image: 'repellent',
-    },
-  ],
-  operator: [
-    {
-      title: 'OPERADOR // TELÃO', subtitle: 'VOCÊ GUIA',
-      body: [
-        'O mapa dele já está no telão.',
-        '',
-        '• Lilás piscando: parede vindo.',
-        '• Corra até a VARREDURA e aperte.',
-        '• Ela solta a jaula também.',
-        '• Fale o caminho pela voz.',
-      ],
-    },
-    {
-      title: 'ARQUIVO // PARTYGOERS', subtitle: 'ENTIDADE',
-      body: [
-        'Altos, amarelos, sorriso pintado.',
-        '',
-        '• Rondam o corredor da sua sala.',
-        '• Batem na porta e gritam.',
-        '• Só o REPELENTE do explorador afasta de vez.',
-      ],
-      image: 'partygoer',
-    },
-    {
-      title: 'PORTA // PARTYGOERS', subtitle: 'SUA SALA',
-      body: [
-        'Um partygoer vem pelo corredor.',
-        '',
-        '• VERMELHO: fecha a porta. Segure 10 s.',
-        '• BRANCO: acende a luz.',
-        '• Gastam a energia do visor dele.',
-      ],
-      image: 'buttons',
     },
   ],
 };

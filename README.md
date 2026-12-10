@@ -123,6 +123,14 @@ conexão.
   `index.html?transporte=local&operador&sala=TEST` e `index.html?transporte=local&sala=TEST`
   (`operador.html` também leva ao jogo como operador)
   (sem voz).
+- **Tutorial**: legendas curtas na parte de baixo da tela, uma vez cada, no
+  momento certo. No começo: andar no lugar (VR) e, para o operador, andar pela
+  sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
+  olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
+  de varredura e o microfone; o explorador recebe a dica do rádio. As
+  instruções que ficavam no notebook agora são placas na parede (a do operador
+  fica ao lado do balcão). Textos em `src/js/content/coop-guide-content.js`,
+  lógica em `src/js/coop/coop-tutorial.js`.
 - **Espectador (telão)**: um terceiro computador abre
   `espectador.html?sala=CÓDIGO` (ou digita o código) e vê as duas telas lado
   a lado, explorador à esquerda e operador à direita. Cada jogador transmite a
@@ -144,7 +152,7 @@ no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abr
 o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).
 
 - **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
-  tutorial). O explorador já vem com o relógio e o visor. Sem mesas, itens e
+  o passo do QPS no tutorial). O explorador já vem com o relógio e o visor. Sem mesas, itens e
   paredes de treino nem telão de slides: uma placa de comandos por papel (cada
   ação com o comando do PC e o do VR lado a lado) e, no lobby do explorador,
   duas TVs (o umibozu e a Bactéria) e os arquivos dos partygoers e do repelente

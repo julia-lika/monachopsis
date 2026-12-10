@@ -10,7 +10,8 @@ import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=grito2';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial1';
+import { OPERATOR_GUIDE, OPERATOR_GUIDE_SLICE } from '../content/coop-guide-content.js?v=tutorial1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -31,6 +32,9 @@ const SLIDES_CELL_Z = 4.4;
 // nasce olhando para o telão, para ver o partygoer chegando sem sair do lugar.
 const TV = { cellX: 1.85, y: 1.42 };
 const SLIDES_Y = 1.6;
+// Placa de instruções do operador (o que antes ficava no notebook): na parede
+// ao lado do balcão (a de trás do telão), entre o balcão e a mesa de metal.
+const GUIDE = { cellX: 5.15, y: 1.5 };
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -69,8 +73,9 @@ function scene() {
   return document.querySelector('a-scene');
 }
 
-function hint(text) {
-  scene()?.emit('interaction-hint', { text });
+// urgent: passa na frente de uma legenda do tutorial (coop-tutorial.js).
+function hint(text, urgent = false) {
+  scene()?.emit('interaction-hint', { text, urgent });
 }
 
 function regionOf(state, point) {
@@ -369,6 +374,7 @@ AFRAME.registerComponent('operator-lobby', {
     this.monitor.object3D.rotation.set(0, THREE.MathUtils.degToRad(MONITOR.rotation), 0);
     this.station.object3D.position.set(at(STATION.x), 0, at(STATION.z));
     this.mic.object3D.position.set(at(MIC.cellX), 0, at(MIC.cellZ));
+    if (!this.data.guest) this.placeGuide(at, world.cellSize);
     const tv = document.querySelector('[entity-tv]');
     if (tv && !this.data.guest) {
       // Pelo atributo: a TV pode ainda não ter iniciado (o atributo de origem venceria).
@@ -380,6 +386,28 @@ AFRAME.registerComponent('operator-lobby', {
       tv.pause();
     }
     this.hideWelcomeSign();
+  },
+
+  // Placa com as instruções do operador, presa à parede da frente (a do spawn,
+  // z = célula 0,5), virada para dentro da sala.
+  placeGuide(at, cellSize) {
+    const guide = host?.slice ? OPERATOR_GUIDE_SLICE : OPERATOR_GUIDE;
+    if (!this.guide) {
+      this.guide = document.createElement('a-entity');
+      this.guide.id = 'operator-guide';
+      this.el.appendChild(this.guide);
+    }
+    this.guide.setAttribute('terminal-panel', {
+      title: guide.title,
+      subtitle: guide.subtitle,
+      body: guide.body.replace(/\n/g, '\\n'),
+      width: guide.width,
+      height: guide.height,
+      fontSize: guide.fontSize,
+    });
+    // Pelo atributo: a placa pode ainda não ter iniciado (o padrão 0 0 0 venceria).
+    this.guide.setAttribute('position', { x: at(GUIDE.cellX), y: GUIDE.y, z: at(0) + cellSize / 2 + 0.02 });
+    this.guide.setAttribute('rotation', { x: 0, y: 0, z: 0 });
   },
 
   // A placa de boas-vindas (FASE 0 // LOBBY) dá lugar ao telão. O Q-LINK e o
@@ -430,9 +458,9 @@ AFRAME.registerComponent('operator-lobby', {
         return;
       }
       el.setAttribute('terminal-panel', {
-        title: 'QPS // TUTORIAL',
-        subtitle: 'O CHIP QUÂNTICO',
-        body: 'Pegue o chip.\\nEncoste no computador.\\nO mapa vai pro telão.',
+        title: 'QPS // O CHIP',
+        subtitle: 'MAPA DO EXPLORADOR',
+        body: 'Pegue o chip.\\nEncoste no notebook.\\nO mapa vai pro telão.',
       });
     });
     const slides = document.querySelector('[quantum-slides]');
@@ -779,14 +807,14 @@ async function startOperator() {
     slice,
     onChange: (kind, payload) => {
       if (kind === 'tutorial') {
-        hint('VARREDURA! Corra até o botão no fundo da sala antes de a parede fechar.');
+        hint('VARREDURA! Corra até o botão no fundo da sala antes de a parede fechar.', true);
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 600, peak: 0.25 });
         return;
       }
       if (kind === 'code') window.quantumCoop.code = payload;
       if (kind === 'log' && window.quantumPlayer?.active) hint(`OPERADOR — ${payload}`);
       if (kind === 'arrival') {
-        hint('O explorador chegou! Ele está aqui com você.');
+        hint('O explorador chegou! Ele está aqui com você.', true);
         scene()?.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 900, peak: 0.35 });
       }
     },

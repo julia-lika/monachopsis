@@ -1,7 +1,11 @@
 // Notebook do briefing sobre a mesa: clicar, apertar E por perto ou encostar a
-// mão (VR) abre o arquivo da agente desaparecida.
+// mão (VR) abre o arquivo da agente desaparecida. No duo as instruções não
+// ficam mais no notebook, e sim numa placa na parede (coop-explorer.js e
+// operator-lobby.js): o do operador só conecta o QPS e mostra o estado dele.
 // Tempo de sincronização do QPS do operador (tutorial do duo).
 const LINK_MS = 2500;
+// Histórias em que o notebook não abre arquivos (as instruções estão na parede).
+const WALL_STORIES = new Set(['duo', 'operator', 'slice-operator']);
 // Imagens dos arquivos: renders dos modelos usados no jogo.
 const IMAGES = {
   agent: 'assets/img/pc/agente-mara.png',
@@ -149,6 +153,9 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Rodapé da tela do notebook: com vários arquivos, diz como passar de um para o outro.
   screenFooter(story) {
+    if (WALL_STORIES.has(story)) {
+      return story === 'operator' && this.operatorStep() === 'connect' ? '> TOQUE PARA CONECTAR' : '> INSTRUÇÕES NA PLACA DA PAREDE';
+    }
     const count = this.filesFor(story).length;
     if (!this.open) return count > 1 ? `> ${count} ARQUIVOS — CLIQUE OU APERTE E` : '> CLIQUE OU APERTE E';
     const index = this.fileIndex || 0;
@@ -168,9 +175,7 @@ AFRAME.registerComponent('lobby-computer', {
       duo: {
         title: 'DIVISÃO Q',
         subtitle: 'EXPLORADOR',
-        body: this.open
-          ? 'ARQUIVOS ABERTOS\nLendo...'
-          : 'MISSÃO: RESGATE\nOPERADOR 5 NÍVEIS ABAIXO\n\n2 ARQUIVOS',
+        body: 'MISSÃO: RESGATE\nOPERADOR 5 NÍVEIS ABAIXO',
       },
       operator: this.operatorScreen(),
       'slice-explorer': {
@@ -181,7 +186,7 @@ AFRAME.registerComponent('lobby-computer', {
       'slice-operator': {
         title: 'TERMINAL DO OPERADOR',
         subtitle: 'VERTICAL SLICE',
-        body: this.open ? 'ARQUIVOS ABERTOS\nLendo...' : 'MAPA NO TELÃO\nCOMO GUIAR\n\n3 ARQUIVOS',
+        body: 'MAPA DO EXPLORADOR\nNO TELÃO ●',
       },
       arrival: {
         title: 'DIVISÃO Q',
@@ -196,6 +201,10 @@ AFRAME.registerComponent('lobby-computer', {
       blink: true,
     });
     this.screenTexture.needsUpdate = true;
+    // Anel pulsando: no duo só quando há algo a fazer aqui (conectar o QPS).
+    if (this.ring) {
+      this.ring.object3D.visible = !this.open && (!WALL_STORIES.has(story) || (story === 'operator' && this.operatorStep() === 'connect'));
+    }
   },
 
   operatorStep() {
@@ -217,37 +226,11 @@ AFRAME.registerComponent('lobby-computer', {
       };
     }
     const bodies = {
-      pick: 'TUTORIAL // PASSO 1 DE 3\n\nQPS NÃO DETECTADO\nPEGUE O CHIP NA MESA\nDA PAREDE ESQUERDA',
-      connect: 'TUTORIAL // PASSO 2 DE 3\n\nQPS DETECTADO NA SUA MÃO\n> CLIQUE PARA CONECTAR',
-      done: 'TUTORIAL // CONCLUÍDO\n\nQPS CONECTADO ●\nMAPA DO EXPLORADOR\nLIGADO NO TELÃO',
+      pick: 'QPS NÃO DETECTADO\nPEGUE O CHIP NA MESA\nDA PAREDE ESQUERDA',
+      connect: 'QPS NA SUA MÃO\nTOQUE PARA CONECTAR',
+      done: 'QPS CONECTADO ●\nMAPA DO EXPLORADOR\nNO TELÃO',
     };
     return { title: 'TERMINAL DO OPERADOR', subtitle: 'QPS', body: bodies[step] };
-  },
-
-  // Painel do tutorial do operador, com o passo atual marcado.
-  operatorMessage() {
-    const step = this.operatorStep();
-    const order = ['pick', 'connect', 'linking', 'done'];
-    const at = order.indexOf(step);
-    const mark = (index) => (at > index || step === 'done' ? '[X]' : at === index || (index === 1 && step === 'linking') ? '[>]' : '[ ]');
-    const lines = [
-      `${mark(0)} 1. Pegue o chip na mesa.`,
-      `${mark(1)} 2. Toque no computador.`,
-      `${step === 'done' ? '[X]' : '[ ]'} 3. O mapa aparece no telão.`,
-      '',
-      step === 'done' ? 'Pronto! Agora guie o explorador pela voz.' : step === 'linking' ? 'Conectando... fique perto.' : '',
-    ];
-    return {
-      title: 'TUTORIAL // QPS DO OPERADOR',
-      subtitle: step === 'done' ? 'CONCLUÍDO' : `PASSO ${Math.min(3, at === 3 ? 3 : at === 2 ? 2 : at + 1)} DE 3`,
-      body: lines.join('\\n'),
-      footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
-      image: IMAGES.qps,
-      width: 1.4,
-      height: 0.95,
-      fontSize: 29,
-      blink: false,
-    };
   },
 
   // Conecta o QPS: alguns segundos de sincronização e o mapa liga.
@@ -256,7 +239,14 @@ AFRAME.registerComponent('lobby-computer', {
     if (window.quantumPlayer) window.quantumPlayer.qpsLinked = true;
     this.playClick();
     this.el.sceneEl.emit('operator-qps-linked');
-    this.refreshMessage();
+    this.drawScreen();
+  },
+
+  // Toque no notebook do duo: ele não abre arquivos, só lembra onde estão as instruções.
+  wallHint(story) {
+    if (story === 'duo') return 'As instruções estão nas placas da parede.';
+    if (story === 'operator' && this.operatorStep() === 'pick') return 'Primeiro pegue o QPS na mesa da parede esquerda. As instruções estão na placa da parede.';
+    return 'O mapa do explorador está no telão. As instruções estão na placa da parede.';
   },
 
   // Aviso na tela: qual arquivo está aberto e como ir para o próximo.
@@ -272,7 +262,7 @@ AFRAME.registerComponent('lobby-computer', {
   refreshMessage() {
     const story = this.story();
     const config = this.messageFor(story);
-    const key = `${story}:${story === 'operator' ? this.operatorStep() : ''}:${this.fileIndex || 0}`;
+    const key = `${story}:${this.fileIndex || 0}`;
     if (key === this.messageKey) return;
     this.messageKey = key;
     this.messageStory = story;
@@ -310,62 +300,18 @@ AFRAME.registerComponent('lobby-computer', {
   },
 
   // Arquivos do computador, conforme a história. Clicar passa para o próximo
-  // arquivo; depois do último, fecha. Solo: o arquivo da agente. Duo,
-  // explorador: o arquivo do repelente e o arquivo sobre os partygoers.
-  // Duo, operador: tutorial do QPS, da porta e o arquivo sobre a Bactéria.
+  // arquivo; depois do último, fecha. Solo: o arquivo da agente. No duo os
+  // arquivos viraram placas na parede (WALL_STORIES): aqui não há nenhum.
   filesFor(story) {
     const panel = (title, subtitle, body, image, size = {}) => ({
       title, subtitle, body, image: image || '', footer: '', width: 1.4, height: 0.95, fontSize: 29, blink: false, ...size,
     });
-    if (story === 'duo') {
-      return [
-        panel('ARQUIVO // REPELENTE DE SORRISOS', 'MISSÃO', [
-          'O operador está preso 5 níveis abaixo, cercado por PARTYGOERS.',
-          '',
-          '• O repelente está na 5ª fase.',
-          '• Sem ele a última porta não abre.',
-          '• O operador vê o mapa e guia você pela voz.',
-        ].join('\\n'), IMAGES.repellent),
-        panel('ARQUIVO // PARTYGOERS', 'ENTIDADE', [
-          'Altos, amarelos, com um sorriso pintado e às vezes um balão.',
-          '',
-          '• Rondam no escuro e batem nas portas.',
-          '• Luz e porta de ferro seguram por pouco tempo.',
-          '• Só o REPELENTE afasta de vez.',
-          '',
-          'Viu um sorriso no escuro? Não vá até ele.',
-        ].join('\\n'), IMAGES.partygoer),
-      ];
-    }
-    if (story === 'slice-explorer' || story === 'slice-operator') {
-      const files = window.QB_SLICE_CONTENT.SLICE_FILES[story === 'slice-explorer' ? 'explorer' : 'operator'];
+    if (story === 'slice-explorer') {
+      const files = window.QB_SLICE_CONTENT.SLICE_FILES.explorer;
       return files.map((file) => panel(file.title, file.subtitle, file.body.join('\\n'), IMAGES[file.image] || ''));
     }
     if (story === 'arrival') {
       return [panel('ARQUIVO // OPERADOR', 'LOCALIZADO', 'Missão cumprida.\\n\\nO operador está nesta sala. Olhe em volta.', '', { width: 1.3, height: 0.8, fontSize: 30 })];
-    }
-    if (story === 'operator') {
-      return [
-        this.operatorMessage(),
-        panel('TUTORIAL // PORTA DO CORREDOR', 'PARTYGOERS', [
-          'Partygoers vêm pelo corredor. Você ouve os gritos.',
-          '',
-          '• VERMELHO: fecha a porta. Segure 10 s e ele vai embora.',
-          '• BRANCO: acende o corredor.',
-          '• Os dois gastam energia. Zerou, a porta abre.',
-          '',
-          'Painel na parede direita, perto da porta.',
-        ].join('\\n'), IMAGES.buttons),
-        panel('ARQUIVO // BACTERIA', 'ENTIDADE', [
-          'A caçadora do Level 0: preta, magra, braços compridos.',
-          '',
-          '• Segue o explorador pelo caminho mais curto.',
-          '• Encarar tira sanidade: cubra os olhos.',
-          '• Encostar nela é quase fatal.',
-          '',
-          'No telão é um ponto vermelho. Avise e mande por outro caminho.',
-        ].join('\\n'), IMAGES.bacteria),
-      ];
     }
     return [this.soloMessage];
   },
@@ -401,15 +347,25 @@ AFRAME.registerComponent('lobby-computer', {
     if (now - this.lastToggle < 800) return;
     this.lastToggle = now;
     if (!silent) this.playClick();
-    // Operador com o QPS na mão: o toque conecta (e abre o tutorial).
+    // Operador com o QPS na mão: o toque conecta.
     if (!silent && this.story() === 'operator' && this.operatorStep() === 'connect') {
       this.linking = true;
       this.linkStart = now;
       this.el.sceneEl.emit('interaction-hint', { text: 'Conectando o QPS...' });
       this.open = false;
     }
+    // Duo: o notebook não abre painel (as instruções estão na parede).
+    const story = this.story();
+    if (WALL_STORIES.has(story)) {
+      if (!silent && !this.linking) this.el.sceneEl.emit('interaction-hint', { text: this.wallHint(story) });
+      this.open = false;
+      this.message.object3D.visible = false;
+      if (window.quantumPlayer) window.quantumPlayer.briefingOpen = false;
+      this.drawScreen();
+      return;
+    }
     // Aberto e com mais arquivos: passa para o próximo em vez de fechar.
-    const files = this.filesFor(this.story());
+    const files = this.filesFor(story);
     if (!silent && this.open && (this.fileIndex || 0) < files.length - 1) {
       this.fileIndex = (this.fileIndex || 0) + 1;
       this.refreshMessage();

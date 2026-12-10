@@ -7,7 +7,8 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=20261208-placas2';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial1';
+import { EXPLORER_GUIDE } from '../content/coop-guide-content.js?v=tutorial1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -109,6 +110,10 @@ function showQuantum(message) {
 
 // ---------- lobby do explorador e sala do operador ----------
 // O lobby do explorador tem as mesas do Q-LINK e do Visor Zeta.
+const DUO_PANEL_FOR = [
+  [/^FASE 0/, 'mission'],
+  [/^ENTIDADE/, 'partygoers'],
+];
 function tidyLobby() {
   const coop = window.quantumCoop;
   if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
@@ -118,10 +123,33 @@ function tidyLobby() {
     return;
   }
   document.querySelectorAll('[terminal-panel]').forEach((el) => {
+    if (el.closest('#operator-lobby, #operator-corridor')) return;
     const title = el.getAttribute('terminal-panel')?.title || '';
+    // Os arquivos que o notebook abria viram placas: a da missão no lugar da
+    // placa de boas-vindas e a dos partygoers no lugar da placa da ENTIDADE.
+    const key = el.dataset.duoSign || DUO_PANEL_FOR.find(([pattern]) => pattern.test(title))?.[1];
+    if (key) {
+      el.object3D.visible = !arrival;
+      if (arrival || el.dataset.duoSign) return;
+      el.dataset.duoSign = key;
+      const sign = EXPLORER_GUIDE[key];
+      el.setAttribute('terminal-panel', {
+        title: sign.title,
+        subtitle: sign.subtitle,
+        body: sign.body.replace(/\n/g, '\\n'),
+        image: sign.image || '',
+        width: sign.width,
+        height: sign.height,
+        fontSize: sign.fontSize,
+      });
+      return;
+    }
     const keep = !arrival && /ESTAÇÃO 1|ESTAÇÃO 2/.test(title);
     if (/FASE 0|ESTAÇÃO|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title) && !keep) el.object3D.visible = false;
   });
+  // Sem pop-ups no lobby dele: as instruções estão nas placas (o notebook só
+  // fica na sala do operador, com o arquivo da chegada).
+  if (!arrival) document.querySelectorAll('[lobby-computer]').forEach((el) => { el.object3D.visible = false; });
   // No duo não há salto de fase: a parede de treino dele sai do lobby.
   document.querySelectorAll('[training-wall]').forEach((el) => {
     // Na sala do operador (chegada) somem as duas, como no lobby dele.
