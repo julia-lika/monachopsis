@@ -47,6 +47,8 @@ const DOOR_SECONDS = 0.9;
 // Painel da porta piscando: período do pulso calmo e meio período do pisca de perigo.
 const BLINK_CALM_MS = 1400;
 const BLINK_DANGER_MS = 220;
+// Cor do halo do painel (amarelo quente, como as luzes das Backrooms).
+const GLOW_COLOR = '#ffd56a';
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
 // Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar Waldosia
 // (o anjo) até Opia (a flor), Opia vem enorme pelo corredor até a porta do
@@ -329,8 +331,33 @@ AFRAME.registerComponent('operator-corridor', {
       this.drawPanel();
     });
     this.panel.appendChild(board);
+    this.makeGlow();
     this.makeUnit();
     root.appendChild(this.panel);
+  },
+
+  // Brilho em volta do painel (halo amarelado, suave nas bordas), atrás do
+  // quadro: chama o operador para ir mexer. blinkPanel faz ele respirar.
+  makeGlow() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(128, 128, 60, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.55)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.MeshBasicMaterial({
+      map: texture, color: GLOW_COLOR, transparent: true, opacity: 0.45,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(PANEL_SIZE.width * 1.55, PANEL_SIZE.height * 1.6), material);
+    glow.position.set(0, 0, -0.004);
+    this.panel.object3D.add(glow);
+    this.glow = glow;
   },
 
   // A botoeira e duas áreas de toque invisíveis (uma em cada botão).
@@ -1203,14 +1230,20 @@ AFRAME.registerComponent('operator-corridor', {
   blinkPanel(now) {
     const material = this.boardMaterial;
     if (!material) return;
+    const glow = this.glow?.material;
     if (this.data.guest || this.data.frozen) {
       material.color.setRGB(1, 1, 1);
+      if (this.glow) this.glow.visible = false;
       return;
     }
     const danger = !this.repelled && !this.doorClosed && (this.monsterState === 'coming' || this.monsterState === 'door');
     if (danger) {
       const on = Math.floor(now / BLINK_DANGER_MS) % 2 === 0;
       material.color.setRGB(1, on ? 0.45 : 1, on ? 0.4 : 1);
+      if (glow) {
+        glow.color.set(on ? '#ff3b2e' : '#ff8a5a');
+        glow.opacity = on ? 0.9 : 0.5;
+      }
       if (this.redLamp && now - (this.doorButton.pressedAt || -1e9) > 260) {
         this.redLamp.emissive?.set(on ? '#ff3b2e' : '#200404');
         this.redLamp.emissiveIntensity = on ? 1.6 : 1;
@@ -1222,9 +1255,14 @@ AFRAME.registerComponent('operator-corridor', {
       this.blinking = false;
       this.updateLamps();
     }
+    // Calmo: o quadro fica sempre aceso (75 a 100%) e o halo respira.
     const pulse = 0.5 + 0.5 * Math.sin((now / BLINK_CALM_MS) * Math.PI * 2);
-    const level = 0.55 + 0.45 * pulse;
+    const level = 0.75 + 0.25 * pulse;
     material.color.setRGB(level, level, level);
+    if (glow) {
+      glow.color.set(GLOW_COLOR);
+      glow.opacity = 0.35 + 0.3 * pulse;
+    }
   },
 
   updateLamps() {
