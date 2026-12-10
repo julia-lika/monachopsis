@@ -137,7 +137,11 @@ conexão.
   está esperando. `?tutorial=pular` no link do operador libera direto (testes). No começo: andar no lugar (VR) e, para o operador, andar pela
   sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
   olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
-  de varredura e o microfone; o explorador recebe a dica do rádio. As
+  de varredura e o microfone; o explorador recebe dicas do Q-LINK, do visor e
+  da saída ao chegar perto, e a do rádio. No lobby do explorador, painéis
+  ARQUIVO // Q-LINK e ARQUIVO // VISOR ZETA explicam o relógio e os óculos
+  (acima das mesas no duo completo; nas paredes livres no slice) e uma placa
+  marca a SAÍDA. As
   instruções que ficavam no notebook agora são painéis na parede, com imagem
   (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.

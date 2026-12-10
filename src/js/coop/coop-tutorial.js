@@ -9,7 +9,8 @@
 // de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
 //
 // Operador: QPS (duo completo), mesa/telão, porta do corredor, painel da
-// porta, botão de varredura e microfone. Explorador: o rádio.
+// porta, botão de varredura e microfone. Explorador: Q-LINK, visor, a saída do
+// lobby e o rádio.
 //
 // Cada dica emite `interaction-hint` com `tutorial: true`: phase-zero.js segura
 // a legenda por alguns segundos (os avisos comuns esperam a vez). Entre uma
@@ -21,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial4';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial5';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -123,7 +124,25 @@ const OPERATOR_STEPS = [
   },
 ];
 
+// Painel do lobby do explorador (duo completo ou slice) com esta chave.
+function lobbySign(key) {
+  return document.querySelector(`[data-duo-sign="${key}"], [data-slice-sign="${key}"]`)?.object3D;
+}
+const inExplorerLobby = () => window.quantumPlayer?.floor === 0 && window.quantumCoop?.kind === 'lobby';
+
 const EXPLORER_STEPS = [
+  {
+    id: 'qlink',
+    when: () => inExplorerLobby() && (near(lobbySign('qlink'), 1.8) || near(document.querySelector('[data-item="qlink"]')?.object3D, 1.5)),
+  },
+  {
+    id: 'visor',
+    when: () => inExplorerLobby() && (near(lobbySign('visor'), 1.8) || near(document.querySelector('[data-item="visor"]')?.object3D, 1.5)),
+  },
+  {
+    id: 'exit',
+    when: () => inExplorerLobby() && near(document.getElementById('stairs')?.object3D, 2.6),
+  },
   {
     id: 'voice',
     skip: () => window.quantumCoop?.kind === 'arrival',
@@ -274,7 +293,9 @@ AFRAME.registerComponent('coop-tutorial', {
     this.lastShown = now;
     // Operador: a dica diz quanto da sala falta examinar para liberar o explorador.
     const tail = progress && !progress.ok ? ` (${progress.done}/${progress.total} examinados)` : '';
-    this.el.sceneEl.emit('interaction-hint', { text: `${pick(TUTORIAL_TEXT[chosen.id])}${tail}`, tutorial: true });
+    const entry = TUTORIAL_TEXT[chosen.id];
+    const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
+    this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
   },
 
   // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.

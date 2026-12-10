@@ -81,6 +81,43 @@ export const EXPLORER_GUIDE = {
   },
 };
 
+// Tutorial do relógio e do visor, em painéis no estilo ARQUIVO // (sem imagem:
+// o texto ocupa o painel todo), e a placa da saída. No duo completo ficam no
+// lugar das placas das estações (acima das mesas); no slice, onde não há
+// mesas, nas paredes livres (coop-explorer.js).
+const qlinkBody = (pick) => [
+  'Seu relógio: sanidade e energia.',
+  '',
+  pick,
+  '• VR: vire o pulso esquerdo para o rosto.',
+  '• PC: aperte H.',
+  '• Botão MIC no relógio: pinça (V no PC).',
+  '• Sanidade cai perto das criaturas.',
+].filter((line) => line !== null).join('\n');
+const visorBody = (pick) => [
+  'Óculos que mostram as paredes roxas.',
+  '',
+  pick,
+  '• VR: pinça na testa. PC: Z.',
+  '• Roxa oscilando: passe quando abrir.',
+  '• Gasta energia (a porta do operador também).',
+  '• Sem energia? Água de Amêndoa.',
+].filter((line) => line !== null).join('\n');
+const gearPanel = (title, subtitle, body) => ({ title, subtitle, body, width: 1.4, height: 0.95, fontSize: 29 });
+const EXIT_PANEL = {
+  title: 'SAÍDA // FASE 1', subtitle: 'PORTA',
+  body: 'Siga por aqui.\nAbre quando o operador\nexaminar a sala dele.',
+  width: 1.35, height: 0.7, fontSize: 30,
+};
+EXPLORER_GUIDE.qlink = gearPanel('ARQUIVO // Q-LINK', 'O RELÓGIO', qlinkBody('• Pegue na mesa: pinça (E no PC).'));
+EXPLORER_GUIDE.visor = gearPanel('ARQUIVO // VISOR ZETA', 'OS ÓCULOS', visorBody('• Pegue na mesa: pinça (E no PC).'));
+EXPLORER_GUIDE.exit = EXIT_PANEL;
+export const EXPLORER_GUIDE_SLICE = {
+  qlink: gearPanel('ARQUIVO // Q-LINK', 'O RELÓGIO', qlinkBody(null)),
+  visor: gearPanel('ARQUIVO // VISOR ZETA', 'OS ÓCULOS', visorBody(null)),
+  exit: EXIT_PANEL,
+};
+
 // Legendas do tutorial. `vr`/`pc` trocam um pedaço conforme o modo.
 export const TUTORIAL_TEXT = {
   qps: 'O QPS — Pegue o chip na mesa da parede e encoste no notebook do balcão. Isso liga o mapa do explorador no telão.',
@@ -98,6 +135,17 @@ export const TUTORIAL_TEXT = {
   examined: 'SALA EXAMINADA — Você já conhece tudo aqui. O explorador pode sair do lobby: guie ele pela voz.',
   waitOperator: ({ done, total }) => `ESPERE O OPERADOR — Ele ainda está examinando a sala dele (${done}/${total}). A porta abre quando ele terminar.`,
   roomReady: 'PORTA LIBERADA — O operador examinou a sala dele. Pode seguir.',
+  qlink: {
+    vr: 'Q-LINK — Seu relógio mostra sanidade e energia. Vire o pulso esquerdo para o rosto para ver. O botão MIC liga e desliga sua voz.',
+    pc: 'Q-LINK — Seu relógio mostra sanidade e energia. Aperte H para ver e V para ligar ou desligar sua voz.',
+  },
+  visor: {
+    vr: 'VISOR ZETA — Faça a pinça na testa para ligar. Ele mostra as paredes roxas: passe quando estiverem abertas. Gasta energia.',
+    pc: 'VISOR ZETA — Aperte Z para ligar. Ele mostra as paredes roxas: passe quando estiverem abertas. Gasta energia.',
+  },
+  exit: (ready) => (ready
+    ? 'SAÍDA — Essa porta leva à primeira fase. Daqui em diante, o operador guia você pela voz.'
+    : 'SAÍDA — Essa porta leva à primeira fase. Ela abre quando o operador terminar de examinar a sala dele.'),
   voice: 'RÁDIO — O operador ouve você e só ele vê o mapa. Conte o que está vendo e peça o caminho.',
 };
 
