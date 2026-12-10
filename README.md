@@ -194,10 +194,15 @@ conexão.
   direta: no plano B (pelo servidor) o espectador não recebe as telas. A tela
   do operador mostra quantos estão assistindo.
 
-## Vertical slice do duo (4 minutos)
+## Vertical slice do duo (3 minutos e meio)
+
+As fases 1, 2 e 3 somam uns 3 min 30 s. `node tools/slice-time.mjs [NAV]` simula
+o explorador indo até a porta (com as paredes, a jaula e a varredura do roteiro):
+no caminho perfeito dá ~2 min 40 s; hesitando como quem é guiado pela voz
+(NAV 2 a 2,2), entre 3 min 10 s e 3 min 40 s.
 
 Para quem joga o cooperativo pela primeira vez (apresentações, testes com
-público). Na tela inicial, **VERTICAL SLICE · 4 MIN** abre o mesmo painel de
+público). Na tela inicial, **VERTICAL SLICE · 3 MIN 30** abre o mesmo painel de
 papéis: o operador clica em SER O OPERADOR e o explorador digita o código, como
 no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abre
 o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).

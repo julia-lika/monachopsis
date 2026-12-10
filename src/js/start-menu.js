@@ -21,7 +21,7 @@ const exploreDesc = $('mode-explore-desc');
 const sliceCard = $('mode-slice');
 
 // Vertical slice do duo: o mesmo painel de papéis, mas o operador abre a sala
-// no modo de ~4 min (window.quantumSlice, lido em operator-lobby.js). O
+// no modo de ~3 min 30 s (window.quantumSlice, lido em operator-lobby.js). O
 // explorador só digita o código: quem decide o modo é a sala do operador.
 // ?slice na URL já abre o painel nesse modo.
 const COOP_LABEL = 'Cooperativo. Escolha seu papel';

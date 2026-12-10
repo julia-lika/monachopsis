@@ -78,9 +78,11 @@ test('slice fase 1: primeiro corte sempre vira parede, o segundo ensina a varred
 test('slice fase 3: a jaula espera o repelente e então prende o explorador', () => {
   const world = sliceWorld(3);
   enter(world);
-  assert.equal(run(world, 0, 10000).filter((e) => e.type === 'warn').length, 0);
+  // Antes da lata só vem o corte da entrada; a jaula espera.
+  const before = run(world, 0, 14000).filter((e) => e.type === 'warn');
+  assert.ok(before.every((e) => e.kind === 'block'), JSON.stringify(before));
   world.flag('repellent');
-  const events = run(world, 10200, 16000);
+  const events = run(world, 14200, 22000);
   assert.ok(events.some((e) => e.type === 'warn' && e.kind === 'cage'));
   assert.ok(events.some((e) => e.type === 'trapped'));
   assert.ok(world.state.cage);
@@ -89,7 +91,7 @@ test('slice fase 3: a jaula espera o repelente e então prende o explorador', ()
 test('slice fase 3: sem o repelente, a jaula vem depois do tempo de reserva', () => {
   const world = sliceWorld(3);
   enter(world);
-  const fallback = SLICE.script[3][0].fallbackS * 1000;
+  const fallback = SLICE.script[3].find((step) => step.kind === 'cage').fallbackS * 1000;
   const events = run(world, 0, fallback + 6000);
   assert.ok(events.some((e) => e.type === 'warn' && e.kind === 'cage'));
 });

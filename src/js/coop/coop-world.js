@@ -195,7 +195,7 @@ export function phaseKind(floor, phases = COOP.phases) {
   return 'phase';
 }
 
-// VERTICAL SLICE (~4 min, para quem joga o duo pela primeira vez): 3 fases e o
+// VERTICAL SLICE (~3 min 30 s nas 3 fases, ver tools/slice-time.mjs; para quem joga o duo pela primeira vez): 3 fases e o
 // final, com a IA ROTEIRIZADA (sem aprender) para cada momento cair na hora:
 //   fase 1 (Poolrooms): um corte que sempre colapsa em parede (o labirinto fecha) e, logo
 //           depois, um corte com aviso longo para o operador aprender a VARREDURA;
@@ -223,8 +223,14 @@ export const SLICE = {
       { kind: 'block', band: [4, 8], p: 0.85, warnMs: 5000, delayMs: 6000 },
     ],
     3: [
-      { kind: 'cage', p: 1, warnMs: 5000, delayMs: 3000, after: 'repellent', fallbackS: 28 },
-      { kind: 'block', band: [4, 8], p: 0.7, warnMs: 6000, delayMs: 9000 },
+      // Logo na entrada, antes da lata: um corte que sempre fecha (desvio).
+      { kind: 'block', band: [6, 10], p: 1, warnMs: 5000, delayMs: 2500 },
+      { kind: 'cage', p: 1, warnMs: 5000, delayMs: 2000, after: 'repellent', fallbackS: 28 },
+      { kind: 'block', band: [7, 11], p: 0.85, warnMs: 5000, delayMs: 2500 },
+      // Nas Backrooms ele anda rápido (células de 1,05 m): os cortes miram mais à
+      // frente para cair antes de ele passar. Mais um corte na reta final, para a
+      // fase 3 (a mais curta a pé) render e o slice somar ~3 min 30 s.
+      { kind: 'block', band: [6, 10], p: 0.85, warnMs: 5000, delayMs: 2500 },
     ],
   },
 };
