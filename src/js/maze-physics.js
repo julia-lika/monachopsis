@@ -132,9 +132,9 @@ export function observeSuperposedWalls(world, x, z, radius = PLAYER_RADIUS, time
     for (let cx = min.x; cx <= max.x; cx += 1) {
       const key = cellKey(cx, cz);
       if (!world.superposed.has(key)) continue;
-      const center = cellToWorld(world, cx, cz);
-      const nearestX = Math.max(center.x - half, Math.min(x, center.x + half));
-      const nearestZ = Math.max(center.z - half, Math.min(z, center.z + half));
+      const box = cellBounds(world, cx, cz);
+      const nearestX = Math.max(box.minX, Math.min(x, box.maxX));
+      const nearestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
       if ((x - nearestX) ** 2 + (z - nearestZ) ** 2 < reach ** 2) touching.add(key);
     }
   }
@@ -192,8 +192,29 @@ function inPassage(world, cx, cz, x, radius) {
   return passages.some((p) => p.z === cz && x - radius * 0.4 >= p.from && x + radius * 0.4 <= p.to);
 }
 
-function overlappingSolidCells(world, x, z, radius, timeSeconds) {
+// Duo, lobby do operador: a fileira wallZ fica 'F' para a IA e os mapas, mas
+// no mundo ela é o chão do corredor (a fachada com a porta e a janela fica só
+// na borda do lobby, operator-corridor.js). Para quem anda, cada célula dessa
+// fileira é só uma lâmina fina junto ao lobby: world.facade = { z, fromX, toX,
+// depth }. Antes a célula inteira bloqueava, e o explorador batia num quadrado
+// invisível a 1 m da porta.
+function cellBounds(world, cx, cz) {
   const half = world.cellSize / 2;
+  const center = cellToWorld(world, cx, cz);
+  const bounds = { minX: center.x - half, maxX: center.x + half, minZ: center.z - half, maxZ: center.z + half };
+  const facade = world.facade;
+  if (facade && cz === facade.z && cx >= facade.fromX && cx <= facade.toX) {
+    bounds.maxZ = bounds.minZ + facade.depth;
+  }
+  return bounds;
+}
+
+// O ponto (x, z) está dentro de algo sólido (célula ou lâmina da fachada)?
+export function isPointSolid(world, x, z, timeSeconds = 0) {
+  return overlappingSolidCells(world, x, z, 1e-3, timeSeconds).length > 0;
+}
+
+function overlappingSolidCells(world, x, z, radius, timeSeconds) {
   const min = worldToCell(world, x - radius, z - radius);
   const max = worldToCell(world, x + radius, z + radius);
   const cells = [];
@@ -203,9 +224,9 @@ function overlappingSolidCells(world, x, z, radius, timeSeconds) {
       if (!isCellSolid(world, cx, cz, timeSeconds)) continue;
       if (inPassage(world, cx, cz, x, radius)) continue;
 
-      const center = cellToWorld(world, cx, cz);
-      const nearestX = Math.max(center.x - half, Math.min(x, center.x + half));
-      const nearestZ = Math.max(center.z - half, Math.min(z, center.z + half));
+      const box = cellBounds(world, cx, cz);
+      const nearestX = Math.max(box.minX, Math.min(x, box.maxX));
+      const nearestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
       if ((x - nearestX) ** 2 + (z - nearestZ) ** 2 < radius ** 2) cells.push(cellKey(cx, cz));
     }
   }
@@ -383,6 +404,7 @@ if (typeof window !== 'undefined') {
     worldToCell,
     cellToWorld,
     isCellSolid,
+    isPointSolid,
     isWaterCell,
     superposedOpenProbability,
     observeSuperposedWalls,

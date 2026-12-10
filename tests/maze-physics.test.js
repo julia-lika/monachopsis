@@ -10,8 +10,9 @@ import {
   pickFloorCells,
   resolveMove,
   worldToCell,
+  isPointSolid,
 } from '../src/js/maze-physics.js';
-import { generateQuantumMap } from '../src/js/map-generator.js';
+import { generateLobbyMap, generateQuantumMap } from '../src/js/map-generator.js';
 
 const corridor = [
   '#####',
@@ -125,4 +126,40 @@ test('salto de fase não atravessa parede em superposição fechada', async () =
     .find((time) => phaseBlocker(quantum, from, { x: 1, z: 0 }, time) === 'superposed');
   assert.notEqual(closedAt, undefined);
   assert.equal(findPhaseTarget(quantum, from, { x: 1, z: 0 }, closedAt), null);
+});
+
+// Duo, corredor do operador: a fileira da fachada é 'F' (IA e mapas), mas para
+// quem anda é chão do corredor; só a lâmina junto ao lobby é sólida.
+test('o explorador chega rente à fachada do corredor e entra pela porta aberta', () => {
+  const map = generateLobbyMap(undefined, { corridor: true });
+  const world = createMazeWorld(map.maze);
+  world.facade = { ...map.facade };
+  const { wallZ, hallZ } = map.corridor;
+  const doorCell = Math.round(map.corridor.doorCell);
+  const facadeZ = cellToWorld(world, 0, wallZ).z - world.cellSize / 2;
+
+  // Andando do meio do corredor em direção à porta (ainda fechada): para só na
+  // lâmina da fachada, não mais a 1 m dela.
+  let at = cellToWorld(world, 4, hallZ);
+  for (let i = 0; i < 40; i += 1) at = resolveMove(world, at, { x: 0, z: -0.05 });
+  assert.ok(at.z - facadeZ < map.facade.depth + 0.3, `parou a ${(at.z - facadeZ).toFixed(2)} m da fachada`);
+  assert.equal(isPointSolid(world, cellToWorld(world, 4, wallZ).x, cellToWorld(world, 4, wallZ).z), false);
+  assert.equal(isPointSolid(world, cellToWorld(world, 4, wallZ).x, facadeZ + 0.05), true);
+
+  // Porta aberta (operator-corridor.js openDoorway): chega de lado, encosta na
+  // fachada, desliza até o vão e entra no lobby.
+  map.maze[wallZ][doorCell] = '.';
+  const doorX = cellToWorld(world, map.corridor.doorCell, wallZ).x;
+  world.passages = [{ door: true, z: wallZ, from: doorX - 0.45, to: doorX + 0.45 }];
+  at = { x: doorX + 1.2, z: cellToWorld(world, 0, hallZ).z };
+  for (let i = 0; i < 80; i += 1) {
+    const toward = Math.sign(doorX - at.x) * Math.min(0.05, Math.abs(doorX - at.x));
+    at = resolveMove(world, at, { x: toward, z: -0.05 });
+  }
+  assert.ok(at.z < facadeZ - 0.3, 'entrou na sala do operador');
+
+  // Fora do vão a fachada continua fechada (sem buraco no lobby).
+  at = cellToWorld(world, 3, wallZ);
+  for (let i = 0; i < 40; i += 1) at = resolveMove(world, at, { x: 0, z: -0.05 });
+  assert.ok(at.z > facadeZ, 'a parede ao lado da porta continua sólida');
 });

@@ -1,4 +1,4 @@
-import { MAZE_SIZE } from './maze-physics.js?v=porta1';
+import { MAZE_SIZE } from './maze-physics.js?v=porta2';
 import { buildRegionMaze } from './qubit-regions.js?v=20261124-13';
 
 // Cada andar é decidido por uma medição de 12 qubits (um bitstring de 12 bits).
@@ -193,6 +193,10 @@ export const LOBBY_CORRIDOR = {
   turn: [[18, OPERATOR_LOBBY_MAX_Z + 3], [18, OPERATOR_LOBBY_MAX_Z + 4], [17, OPERATOR_LOBBY_MAX_Z + 4]],
 };
 
+// Espessura (m) da parede da fachada do corredor para a colisão: a fachada
+// (0,1 m) mais a porta fechada logo atrás dela.
+export const LOBBY_FACADE_DEPTH = 0.2;
+
 export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
   const maxZ = corridor ? OPERATOR_LOBBY_MAX_Z : LOBBY.maxZ;
   const maze = Array.from({ length: size }, (_, z) => Array.from({ length: size }, (__, x) => (
@@ -231,6 +235,9 @@ export function generateLobbyMap(size = MAZE_SIZE, { corridor = false } = {}) {
     entangledRooms: [],
     // Sem sala de treino, não há parede em superposição para testar o visor.
     ...(corridor ? { superposed: [], corridor: { ...LOBBY_CORRIDOR } } : {}),
+    // A fileira wallZ sob o lobby é chão do corredor: para quem anda, só a
+    // lâmina da fachada (porta e janela) junto ao lobby bloqueia (maze-physics.js).
+    ...(corridor ? { facade: { z: LOBBY_CORRIDOR.wallZ, fromX: LOBBY_CORRIDOR.fromX, toX: LOBBY.maxX, depth: LOBBY_FACADE_DEPTH } } : {}),
   };
 }
 

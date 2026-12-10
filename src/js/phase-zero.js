@@ -22,7 +22,7 @@ import {
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
 import { SeamlessLoop } from './seamless-loop.js?v=20261210-umi1';
-import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=porta1';
+import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=porta2';
 import {
   AGENT_MESSAGE,
   CAMPAIGN,

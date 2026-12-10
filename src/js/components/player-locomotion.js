@@ -424,7 +424,8 @@ AFRAME.registerComponent('player-locomotion', {
     if (!world || !physics || !head || window.quantumLimbo?.active) return;
 
     const current = physics.worldToCell(world, head.x, head.z);
-    if (!physics.isCellSolid(world, current.x, current.z)) return;
+    // No corredor do operador a fileira da fachada é 'F', mas é chão (só a lâmina junto ao lobby é sólida).
+    if (physics.isPointSolid ? !physics.isPointSolid(world, head.x, head.z) : !physics.isCellSolid(world, current.x, current.z)) return;
 
     let nearest = null;
     world.maze.forEach((row, z) => {
