@@ -127,8 +127,10 @@ conexão.
   `index.html?transporte=local&operador&sala=TEST` e `index.html?transporte=local&sala=TEST`
   (`operador.html` também leva ao jogo como operador)
   (sem voz).
-- **Tutorial**: legendas curtas na parte de baixo da tela, uma vez cada, no
-  momento certo. No começo: andar no lugar (VR) e, para o operador, andar pela
+- **Tutorial**: legendas curtas na parte de baixo da tela, no momento certo:
+  cada uma reaparece sempre que o jogador volta a chegar perto da peça (no
+  máximo uma vez a cada 20 s) e todas param quando a partida começa (o
+  explorador entra na primeira fase). No começo: andar no lugar (VR) e, para o operador, andar pela
   sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
   olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
   de varredura e o microfone; o explorador recebe a dica do rádio. As

@@ -1,8 +1,10 @@
 // Tutorial do duo: legendas curtas na parte de baixo da tela (a mesma legenda
-// das dicas, canvas-text style: subtitle), que aparecem uma vez cada, no
-// momento certo: quando o jogador chega perto (ou olha) para a peça que a dica
-// explica. A primeira dica de cada papel (andar no lugar no VR, andar pela
-// sala) sai de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
+// das dicas, canvas-text style: subtitle), no momento certo: quando o jogador
+// chega perto (ou olha) para a peça que a dica explica. Elas reaparecem toda
+// vez que ele volta a chegar perto (com um intervalo mínimo por peça) e param
+// de vez quando a partida começa (o explorador entra na primeira fase).
+// A primeira dica de cada papel (andar no lugar no VR, andar pela sala) sai
+// de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
 //
 // Operador: QPS (duo completo), mesa/telão, porta do corredor, painel da
 // porta, botão de varredura e microfone. Explorador: o rádio.
@@ -22,6 +24,10 @@ import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
 const GAP_MS = 8000;
+// Dica que reaparece (o jogador voltou para perto da peça): intervalo menor
+// entre dicas e um mínimo por peça, para não repetir ao ficar na borda.
+const REPEAT_GAP_MS = 3000;
+const STEP_COOLDOWN_MS = 20000;
 // Duo completo: se o operador não for até o QPS, a dica aparece mesmo assim.
 const QPS_FALLBACK_MS = 16000;
 // Explorador: a dica do rádio vem depois da dica de andar.
@@ -87,7 +93,9 @@ const OPERATOR_STEPS = [
   {
     id: 'qps',
     skip: () => window.quantumCoop?.slice || window.quantumPlayer?.qpsLinked,
-    when: (ctx) => near(document.querySelector('[data-item="qps"]')?.object3D, 1.8) || ctx.elapsed > QPS_FALLBACK_MS,
+    when: (ctx) => near(document.querySelector('[data-item="qps"]')?.object3D, 1.8),
+    // Se ele não for até o QPS, a dica aparece uma vez mesmo assim.
+    fallback: (ctx) => ctx.elapsed > QPS_FALLBACK_MS,
   },
   {
     id: 'desk',
@@ -117,7 +125,8 @@ const EXPLORER_STEPS = [
   {
     id: 'voice',
     skip: () => window.quantumCoop?.kind === 'arrival',
-    when: (ctx) => ctx.elapsed > VOICE_AFTER_MS,
+    when: () => false,
+    fallback: (ctx) => ctx.elapsed > VOICE_AFTER_MS,
   },
 ];
 
@@ -169,7 +178,10 @@ AFRAME.registerComponent('coop-tutorial', {
     this.objectiveKey = null;
     this.objectiveAt = 0;
     this.objectivesSeen = new Set();
-    this.done = new Set();
+    // Por dica: `armed` = pode aparecer (o jogador saiu de perto desde a
+    // última vez), `at` = quando apareceu, `fallback` = a versão por tempo já saiu.
+    this.steps = {};
+    this.stopped = false;
     this.startedAt = null;
     this.lastShown = 0;
     this.lastCheck = 0;
@@ -212,7 +224,9 @@ AFRAME.registerComponent('coop-tutorial', {
     const operator = coop.role === 'operator';
     // Objetivos do operador: valem antes das dicas do tutorial.
     if (operator && this.showObjective(now)) return;
-    if (now - this.lastShown < GAP_MS || !headPose()) return;
+    // A partida começou (o explorador entrou na primeira fase): fim do tutorial.
+    if (!this.stopped && (operator ? window.coopOperator?.world?.state?.kind === 'phase' : coop.kind === 'phase')) this.stopped = true;
+    if (this.stopped || !headPose()) return;
     let ctx;
     if (operator) {
       if (player.floor !== 0) return;
@@ -223,11 +237,33 @@ AFRAME.registerComponent('coop-tutorial', {
     }
     ctx.elapsed = now - this.startedAt;
     const steps = operator ? OPERATOR_STEPS : EXPLORER_STEPS;
-    const step = steps.find((item) => !this.done.has(item.id) && !item.skip?.() && item.when(ctx));
-    if (!step) return;
-    this.done.add(step.id);
+    let chosen = null;
+    let byTime = false;
+    steps.forEach((item) => {
+      const state = this.steps[item.id] || (this.steps[item.id] = { armed: true, at: -Infinity, fallback: false });
+      if (item.skip?.()) return;
+      const inside = item.when(ctx);
+      // Saiu de perto: a dica pode voltar na próxima vez que ele chegar.
+      if (!inside) {
+        state.armed = true;
+        if (!chosen && !state.fallback && state.at === -Infinity && item.fallback?.(ctx)) {
+          chosen = item;
+          byTime = true;
+        }
+        return;
+      }
+      if (!chosen && state.armed && now - state.at >= STEP_COOLDOWN_MS) chosen = item;
+    });
+    if (!chosen) return;
+    const state = this.steps[chosen.id];
+    // A primeira vez de cada dica respeita o intervalo longo; as que voltam, o curto.
+    const gap = state.at === -Infinity ? GAP_MS : REPEAT_GAP_MS;
+    if (now - this.lastShown < gap) return;
+    state.armed = false;
+    state.at = now;
+    if (byTime) state.fallback = true;
     this.lastShown = now;
-    this.el.sceneEl.emit('interaction-hint', { text: pick(TUTORIAL_TEXT[step.id]), tutorial: true });
+    this.el.sceneEl.emit('interaction-hint', { text: pick(TUTORIAL_TEXT[chosen.id]), tutorial: true });
   },
 
   // Mostra (ou repete) o objetivo do momento. Devolve true enquanto houver um
