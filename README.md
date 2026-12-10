@@ -138,12 +138,9 @@ conexão.
   sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
   olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
   de varredura e o microfone; o explorador recebe dicas do Q-LINK, do visor e
-  da saída ao chegar perto, e a do rádio. No lobby do explorador, painéis
-  ARQUIVO // Q-LINK e ARQUIVO // VISOR ZETA explicam o relógio e os óculos
-  (acima das mesas no duo completo; nas paredes livres no slice) e uma placa
-  marca a SAÍDA. As
-  instruções que ficavam no notebook agora são painéis na parede, com imagem
-  (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
+  da saída ao chegar perto, e a do rádio. No duo não há placas de texto nas
+  paredes dos lobbies (nem no notebook): quem explica é a fita de treinamento.
+  Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.
 - **Perseguição no duo**: a Bactéria vai atrás do explorador a ~1,5 m/s de
   longe e ~2,0 m/s caçando (a até 7 células; no solo normal, ~1,2 e ~1,6 m/s a
@@ -209,10 +206,8 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
 
 - **Lobby**: o operador já começa com o QPS conectado e o mapa no telão (sem
   o passo do QPS no tutorial). O explorador já vem com o relógio e o visor. Sem mesas, itens e
-  paredes de treino nem telão de slides: uma placa de comandos por papel (cada
-  ação com o comando do PC e o do VR lado a lado) e, no lobby do explorador,
-  duas TVs (o umibozu e a Bactéria) e os arquivos dos partygoers e do repelente
-  como placas fixas, sem o computador. Textos em `src/js/content/slice-content.js`.
+  paredes de treino, placas de texto nem computador: a fita de treinamento
+  explica e, no lobby do explorador, duas TVs mostram o umibozu e a Bactéria.
 - **Fase 1, a regra, nas Poolrooms**: alagado com nado e umibozu (o operador vê
   o mapa em verde-água e o umibozu quando ele chega perto). Um corte que sempre
   colapsa em parede e, logo depois, um corte com aviso longo, e o telão manda o

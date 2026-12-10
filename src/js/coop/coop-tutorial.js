@@ -22,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT, missingText } from '../content/coop-guide-content.js?v=falta1';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT, missingText } from '../content/coop-guide-content.js?v=semplacas1';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -137,20 +137,16 @@ const OPERATOR_STEPS = [
   },
 ];
 
-// Painel do lobby do explorador (duo completo ou slice) com esta chave.
-function lobbySign(key) {
-  return document.querySelector(`[data-duo-sign="${key}"], [data-slice-sign="${key}"]`)?.object3D;
-}
 const inExplorerLobby = () => window.quantumPlayer?.floor === 0 && window.quantumCoop?.kind === 'lobby';
 
 const EXPLORER_STEPS = [
   {
     id: 'qlink',
-    when: () => inExplorerLobby() && (near(lobbySign('qlink'), 1.8) || near(document.querySelector('[data-item="qlink"]')?.object3D, 1.5)),
+    when: () => inExplorerLobby() && near(document.querySelector('[data-item="qlink"]')?.object3D, 1.5),
   },
   {
     id: 'visor',
-    when: () => inExplorerLobby() && (near(lobbySign('visor'), 1.8) || near(document.querySelector('[data-item="visor"]')?.object3D, 1.5)),
+    when: () => inExplorerLobby() && near(document.querySelector('[data-item="visor"]')?.object3D, 1.5),
   },
   {
     id: 'exit',

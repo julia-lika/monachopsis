@@ -7,8 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=teclar1';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=mrg2';
-import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=falta1';
+import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=semplacas1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -109,15 +108,14 @@ function showQuantum(message) {
 }
 
 // ---------- lobby do explorador e sala do operador ----------
-// O lobby do explorador tem as mesas do Q-LINK e do Visor Zeta.
-const DUO_PANEL_FOR = [
-  [/^FASE 0/, 'mission'],
-  [/^ENTIDADE/, 'partygoers'],
-  // Tutorial do relógio e do visor, acima das mesas deles, e a placa da saída.
-  [/^ESTAÇÃO 1/, 'qlink'],
-  [/^ESTAÇÃO 2/, 'visor'],
-  [/^SAÍDA/, 'exit'],
-];
+// O lobby do explorador tem as mesas do Q-LINK e do Visor Zeta. No duo não há
+// placas de texto nas paredes: quem explica é a fita de treinamento.
+function hideLobbySigns() {
+  document.querySelectorAll('[terminal-panel]').forEach((el) => {
+    if (el.closest('#operator-lobby, #operator-corridor, [lobby-computer]')) return;
+    el.object3D.visible = false;
+  });
+}
 function tidyLobby() {
   const coop = window.quantumCoop;
   if (!coop?.active || coop.role !== 'explorer' || window.quantumPlayer?.floor !== 0) return;
@@ -128,33 +126,9 @@ function tidyLobby() {
     tidySliceLobby();
     return;
   }
-  document.querySelectorAll('[terminal-panel]').forEach((el) => {
-    if (el.closest('#operator-lobby, #operator-corridor')) return;
-    const title = el.getAttribute('terminal-panel')?.title || '';
-    // Os arquivos que o notebook abria viram placas: a da missão no lugar da
-    // placa de boas-vindas e a dos partygoers no lugar da placa da ENTIDADE.
-    const key = el.dataset.duoSign || DUO_PANEL_FOR.find(([pattern]) => pattern.test(title))?.[1];
-    if (key) {
-      el.object3D.visible = !arrival;
-      if (arrival || el.dataset.duoSign) return;
-      el.dataset.duoSign = key;
-      const sign = EXPLORER_GUIDE[key];
-      el.setAttribute('terminal-panel', {
-        title: sign.title,
-        subtitle: sign.subtitle,
-        body: sign.body.replace(/\n/g, '\\n'),
-        image: sign.image || '',
-        width: sign.width,
-        height: sign.height,
-        fontSize: sign.fontSize,
-      });
-      return;
-    }
-    const keep = !arrival && /ESTAÇÃO 1|ESTAÇÃO 2/.test(title);
-    if (/FASE 0|ESTAÇÃO|PAREDE DE TREINO|ENTIDADE|SAÍDA/.test(title) && !keep) el.object3D.visible = false;
-  });
-  // Sem pop-ups no lobby dele: as instruções estão nas placas (o notebook só
-  // fica na sala do operador, com o arquivo da chegada).
+  hideLobbySigns();
+  // Sem pop-ups no lobby dele: quem explica é a fita (o notebook só fica na
+  // sala do operador, com o arquivo da chegada).
   if (!arrival) document.querySelectorAll('[lobby-computer]').forEach((el) => { el.object3D.visible = false; });
   // No duo não há salto de fase: a parede de treino dele sai do lobby.
   document.querySelectorAll('[training-wall]').forEach((el) => {
@@ -171,43 +145,10 @@ function tidyLobby() {
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
 
-// Vertical slice: a placa de comandos (PC e VR juntos), os arquivos dos
-// partygoers e do repelente como placas fixas e a placa das TVs. Sem mesas,
-// itens e paredes de treino, telão de slides nem o computador (sem pop-ups).
-const SLICE_PANEL_FOR = [
-  [/^FASE 0/, 'explorer'],
-  [/^ESTAÇÃO 1/, 'repellent'],
-  [/^ESTAÇÃO 2/, 'partygoers'],
-  [/^ENTIDADE/, 'tv'],
-  // Sem mesas no slice: o relógio e o visor ganham painéis nas paredes livres
-  // (onde ficavam a placa da Água de Amêndoa e a da estação do QPS).
-  [/^ÁGUA DE AMÊNDOA/, 'qlink'],
-  [/^ESTAÇÃO 3/, 'visor'],
-  [/^SAÍDA/, 'exit'],
-];
+// Vertical slice: sem mesas, itens, paredes de treino, telão de slides,
+// computador nem placas de texto (quem explica é a fita de treinamento).
 function tidySliceLobby() {
-  document.querySelectorAll('[terminal-panel]').forEach((el) => {
-    if (el.closest('#operator-lobby, #operator-corridor')) return;
-    const title = el.getAttribute('terminal-panel')?.title || '';
-    const key = el.dataset.sliceSign || SLICE_PANEL_FOR.find(([pattern]) => pattern.test(title))?.[1];
-    if (!key) {
-      el.object3D.visible = false;
-      return;
-    }
-    el.object3D.visible = true;
-    if (el.dataset.sliceSign) return;
-    el.dataset.sliceSign = key;
-    const sign = SLICE_SIGNS[key] || EXPLORER_GUIDE_SLICE[key];
-    el.setAttribute('terminal-panel', {
-      title: sign.title,
-      subtitle: sign.subtitle,
-      body: sign.body.replace(/\n/g, '\\n'),
-      image: sign.image || '',
-      width: sign.width ?? 1.35,
-      height: sign.height ?? 0.9,
-      ...(sign.fontSize ? { fontSize: sign.fontSize } : {}),
-    });
-  });
+  hideLobbySigns();
   document.querySelectorAll('[lobby-computer]').forEach((el) => { el.object3D.visible = false; });
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
@@ -217,9 +158,8 @@ function tidySliceLobby() {
 }
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
-// (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A placa
-// das criaturas ("Essas são as criaturas que você irá enfrentar") fica acima
-// das duas. A nova vai junto com o lobby (mesmo pai), então some quando o mapa troca.
+// (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A nova vai
+// junto com o lobby (mesmo pai), então some quando o mapa troca.
 const SLICE_TV_GAP = 1.4;
 function addSliceTvs() {
   const tv = document.querySelector('[entity-tv]:not([data-slice-tv])');
@@ -234,24 +174,6 @@ function addSliceTvs() {
   pool.setAttribute('rotation', tv.getAttribute('rotation'));
   pool.setAttribute('entity-tv', 'feed: pool');
   tv.parentNode.appendChild(pool);
-  // Um painel acima de cada TV: o do umibozu (a placa "tv") sobre a TV nova e
-  // o da Bactéria, criado aqui, sobre a de sempre. Os dois com o mesmo pai das
-  // TVs (somem quando o mapa troca).
-  const sign = document.querySelector('[data-slice-sign="tv"]');
-  const signAt = sign?.getAttribute('position');
-  if (!signAt) return;
-  const y = Math.max(signAt.y, position.y + 0.95);
-  sign.setAttribute('position', { x: signAt.x, y, z: position.z - SLICE_TV_GAP });
-  const info = SLICE_SIGNS.bacteria;
-  const bacteria = document.createElement('a-entity');
-  bacteria.dataset.sliceSign = 'bacteria';
-  bacteria.setAttribute('position', { x: signAt.x, y, z: position.z });
-  bacteria.setAttribute('rotation', sign.getAttribute('rotation'));
-  bacteria.setAttribute('terminal-panel', {
-    title: info.title, subtitle: info.subtitle, body: info.body.replace(/\n/g, '\\n'),
-    width: info.width, height: info.height, fontSize: info.fontSize,
-  });
-  sign.parentNode.appendChild(bacteria);
 }
 
 // Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,

@@ -11,8 +11,6 @@ import { COOP } from './coop-world.js?v=slice35';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=icones2';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=mrg2';
-import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=falta1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -33,17 +31,6 @@ const SLIDES_CELL_Z = 4.4;
 // nasce olhando para o telão, para ver o partygoer chegando sem sair do lugar.
 const TV = { cellX: 1.85, y: 1.42 };
 const SLIDES_Y = 1.6;
-// Painéis de instruções do operador (o que antes ficava no notebook). Dois na
-// parede da frente (a do spawn, atrás do telão), entre o balcão e a mesa de
-// metal; um na esquerda, entre a mesa do QPS e o totem da varredura; um na
-// direita, antes do painel da porta. Em células; y = altura do centro.
-const GUIDE_Y = 1.55;
-const GUIDE_SLOTS = {
-  nearA: { wall: 'near', cell: 4.6 },
-  nearB: { wall: 'near', cell: 5.95 },
-  left: { wall: 'left', cell: 5.75 },
-  right: { wall: 'right', cell: 6.15 },
-};
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -383,7 +370,6 @@ AFRAME.registerComponent('operator-lobby', {
     this.monitor.object3D.rotation.set(0, THREE.MathUtils.degToRad(MONITOR.rotation), 0);
     this.station.object3D.position.set(at(STATION.x), 0, at(STATION.z));
     this.mic.object3D.position.set(at(MIC.cellX), 0, at(MIC.cellZ));
-    if (!this.data.guest) this.placeGuide(at, world.cellSize);
     const tv = document.querySelector('[entity-tv]');
     if (tv && !this.data.guest) {
       // Pelo atributo: a TV pode ainda não ter iniciado (o atributo de origem venceria).
@@ -397,48 +383,11 @@ AFRAME.registerComponent('operator-lobby', {
     this.hideWelcomeSign();
   },
 
-  // Painéis com as instruções do operador, presos às paredes e virados para a sala.
-  placeGuide(at, cellSize) {
-    const panels = host?.slice ? OPERATOR_PANELS.slice : OPERATOR_PANELS.full;
-    if (!this.guides) {
-      this.guides = panels.map(() => {
-        const el = document.createElement('a-entity');
-        el.classList.add('operator-guide');
-        this.el.appendChild(el);
-        return el;
-      });
-    }
-    const half = cellSize / 2;
-    panels.forEach((panel, index) => {
-      const el = this.guides[index];
-      const slot = GUIDE_SLOTS[panel.slot];
-      el.setAttribute('terminal-panel', {
-        title: panel.title,
-        subtitle: panel.subtitle,
-        body: panel.body.replace(/\n/g, '\\n'),
-        image: panel.image,
-        width: panel.width,
-        height: panel.height,
-        fontSize: panel.fontSize,
-      });
-      // Pelo atributo: o painel pode ainda não ter iniciado (o padrão 0 0 0 venceria).
-      const spots = {
-        near: [{ x: at(slot.cell), y: GUIDE_Y, z: at(0) + half + 0.02 }, 0],
-        left: [{ x: at(0) + half + 0.02, y: GUIDE_Y, z: at(slot.cell) }, 90],
-        right: [{ x: at(7) + half - 0.02, y: GUIDE_Y, z: at(slot.cell) }, -90],
-      };
-      const [position, yaw] = spots[slot.wall];
-      el.setAttribute('position', position);
-      el.setAttribute('rotation', { x: 0, y: yaw, z: 0 });
-    });
-  },
-
-  // A placa de boas-vindas (FASE 0 // LOBBY) dá lugar ao telão. O Q-LINK e o
-  // Visor Zeta não servem para o operador: somem as mesas desses dois e as placas.
+  // Sem placas de texto na sala (quem explica é a fita de treinamento). O
+  // Q-LINK e o Visor Zeta não servem para o operador: somem as mesas desses dois.
   hideWelcomeSign() {
     document.querySelectorAll('[terminal-panel]').forEach((el) => {
-      const title = el.getAttribute('terminal-panel')?.title || '';
-      if (/FASE 0|ESTAÇÃO 1|ESTAÇÃO 2|PAREDE DE TREINO|ENTIDADE|SAÍDA|ÁGUA DE AMÊNDOA/.test(title)) el.object3D.visible = false;
+      if (!el.closest('[lobby-computer]')) el.object3D.visible = false;
     });
     // As paredes de treino (salto de fase e visor) também não servem no duo.
     document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
@@ -466,26 +415,6 @@ AFRAME.registerComponent('operator-lobby', {
       qps.dataset.operatorDesk = 'true';
       qps.setAttribute('position', { x: at(QPS_DESK.x), y: QPS_DESK.y, z: at(QPS_DESK.z) });
     }
-    document.querySelectorAll('[terminal-panel]').forEach((el) => {
-      const panel = el.getAttribute('terminal-panel');
-      if (!/ESTAÇÃO 1/.test(panel?.title || '') || el.dataset.operatorDesk === 'true') return;
-      el.dataset.operatorDesk = 'true';
-      el.object3D.visible = true;
-      const position = el.getAttribute('position');
-      el.setAttribute('position', { x: position.x, y: position.y, z: at(QPS_DESK.z) });
-      if (host?.slice && !this.data.guest) {
-        const sign = SLICE_SIGNS.operator;
-        el.setAttribute('terminal-panel', {
-          title: sign.title, subtitle: sign.subtitle, body: sign.body.replace(/\n/g, '\\n'), width: sign.width, height: sign.height, fontSize: sign.fontSize,
-        });
-        return;
-      }
-      el.setAttribute('terminal-panel', {
-        title: 'QPS // O CHIP',
-        subtitle: 'MAPA DO EXPLORADOR',
-        body: 'Pegue o chip.\\nEncoste no notebook.\\nO mapa vai pro telão.',
-      });
-    });
     const slides = document.querySelector('[quantum-slides]');
     if (slides && slides.dataset.operatorWall !== 'true') {
       slides.dataset.operatorWall = 'true';

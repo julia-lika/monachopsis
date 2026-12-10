@@ -1,10 +1,10 @@
 // Notebook do briefing sobre a mesa: clicar, apertar E por perto ou encostar a
 // mão (VR) abre o arquivo da agente desaparecida. No duo as instruções não
-// ficam mais no notebook, e sim numa placa na parede (coop-explorer.js e
+// ficam mais no notebook: quem explica é a fita de treinamento (coop-explorer.js e
 // operator-lobby.js): o do operador só conecta o QPS e mostra o estado dele.
 // Tempo de sincronização do QPS do operador (tutorial do duo).
 const LINK_MS = 2500;
-// Histórias em que o notebook não abre arquivos (as instruções estão na parede).
+// Histórias em que o notebook não abre arquivos (quem explica é a fita de treinamento).
 const WALL_STORIES = new Set(['duo', 'operator', 'slice-operator']);
 // Imagens dos arquivos: renders dos modelos usados no jogo.
 const IMAGES = {
@@ -144,17 +144,16 @@ AFRAME.registerComponent('lobby-computer', {
   // aqui (clique, E ou toque) é o que liga o mapa do explorador no telão.
   story() {
     const coop = window.quantumCoop;
-    // Vertical slice (content/slice-content.js): arquivos curtos de como jogar.
-    if (coop?.active && coop.role === 'operator') return coop.slice && window.QB_SLICE_CONTENT ? 'slice-operator' : 'operator';
+    if (coop?.active && coop.role === 'operator') return coop.slice ? 'slice-operator' : 'operator';
     if (!coop?.active || coop.role !== 'explorer') return 'solo';
     if (coop.kind === 'arrival') return 'arrival';
-    return coop.floor?.slice && window.QB_SLICE_CONTENT ? 'slice-explorer' : 'duo';
+    return 'duo';
   },
 
   // Rodapé da tela do notebook: com vários arquivos, diz como passar de um para o outro.
   screenFooter(story) {
     if (WALL_STORIES.has(story)) {
-      return story === 'operator' && this.operatorStep() === 'connect' ? '> TOQUE PARA CONECTAR' : '> INSTRUÇÕES NOS PAINÉIS DA PAREDE';
+      return story === 'operator' && this.operatorStep() === 'connect' ? '> TOQUE PARA CONECTAR' : '> VEJA A FITA DE TREINAMENTO';
     }
     const count = this.filesFor(story).length;
     if (!this.open) return count > 1 ? `> ${count} ARQUIVOS — CLIQUE OU APERTE E` : '> CLIQUE OU APERTE E';
@@ -178,11 +177,6 @@ AFRAME.registerComponent('lobby-computer', {
         body: 'MISSÃO: RESGATE\nOPERADOR 5 NÍVEIS ABAIXO',
       },
       operator: this.operatorScreen(),
-      'slice-explorer': {
-        title: 'DIVISÃO Q',
-        subtitle: 'EXPLORADOR',
-        body: this.open ? 'ARQUIVOS ABERTOS\nLendo...' : 'COMO SOBREVIVER\nNADAR E AS CRIATURAS\n\n3 ARQUIVOS',
-      },
       'slice-operator': {
         title: 'TERMINAL DO OPERADOR',
         subtitle: 'VERTICAL SLICE',
@@ -244,9 +238,9 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Toque no notebook do duo: ele não abre arquivos, só lembra onde estão as instruções.
   wallHint(story) {
-    if (story === 'duo') return 'As instruções estão nas placas da parede.';
-    if (story === 'operator' && this.operatorStep() === 'pick') return 'Primeiro pegue o QPS na mesa da parede esquerda. As instruções estão nos painéis das paredes.';
-    return 'O mapa do explorador está no telão. As instruções estão nos painéis das paredes.';
+    if (story === 'duo') return 'Quem explica tudo é a fita de treinamento.';
+    if (story === 'operator' && this.operatorStep() === 'pick') return 'Primeiro pegue o QPS na mesa da parede esquerda e encoste aqui.';
+    return 'O mapa do explorador já está no telão. Quem explica o resto é a fita de treinamento.';
   },
 
   // Aviso na tela: qual arquivo está aberto e como ir para o próximo.
@@ -301,15 +295,11 @@ AFRAME.registerComponent('lobby-computer', {
 
   // Arquivos do computador, conforme a história. Clicar passa para o próximo
   // arquivo; depois do último, fecha. Solo: o arquivo da agente. No duo os
-  // arquivos viraram placas na parede (WALL_STORIES): aqui não há nenhum.
+  // arquivos saíram do notebook (WALL_STORIES): aqui não há nenhum.
   filesFor(story) {
     const panel = (title, subtitle, body, image, size = {}) => ({
       title, subtitle, body, image: image || '', footer: '', width: 1.4, height: 0.95, fontSize: 29, blink: false, ...size,
     });
-    if (story === 'slice-explorer') {
-      const files = window.QB_SLICE_CONTENT.SLICE_FILES.explorer;
-      return files.map((file) => panel(file.title, file.subtitle, file.body.join('\\n'), IMAGES[file.image] || ''));
-    }
     if (story === 'arrival') {
       return [panel('ARQUIVO // OPERADOR', 'LOCALIZADO', 'Missão cumprida.\\n\\nO operador está nesta sala. Olhe em volta.', '', { width: 1.3, height: 0.8, fontSize: 30 })];
     }
@@ -354,7 +344,7 @@ AFRAME.registerComponent('lobby-computer', {
       this.el.sceneEl.emit('interaction-hint', { text: 'Conectando o QPS...' });
       this.open = false;
     }
-    // Duo: o notebook não abre painel (as instruções estão na parede).
+    // Duo: o notebook não abre painel (quem explica é a fita de treinamento).
     const story = this.story();
     if (WALL_STORIES.has(story)) {
       if (!silent && !this.linking) this.el.sceneEl.emit('interaction-hint', { text: this.wallHint(story) });

@@ -246,12 +246,12 @@ function checkDoorMeasurement() {
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'Leia o computador. Pegue os 3 itens.';
 const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.';
-const DUO_LOBBY_HINT = 'Dê uma olhada nas placas, pegue o relógio e o visor e siga para a porta.';
+const DUO_LOBBY_HINT = 'Assista à fita de treinamento, pegue o relógio e o visor e siga para a porta.';
 // Começo do operador (o resto do tutorial vem do coop-tutorial.js, conforme ele
 // chega perto da mesa, da porta, do botão de varredura...).
 const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para conhecer tudo.${vr
   ? ' No VR, ande no lugar para se mover.'
-  : ' WASD anda e o mouse olha.'} Os painéis nas paredes explicam cada coisa.`;
+  : ' WASD anda e o mouse olha.'} A fita de treinamento explica cada coisa.`;
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Tem partygoers na porta! Mire a lata e borrife (R, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
