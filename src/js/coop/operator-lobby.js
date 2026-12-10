@@ -9,9 +9,9 @@ import { normalizeRoomCode } from './coop-net.js?v=espectador1';
 import { COOP } from './coop-world.js?v=pool2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=fim1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=humano1';
-import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=humano1';
+import './operator-corridor.js?v=humano2';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=humano2';
+import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=humano2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -122,7 +122,7 @@ function toggleMute() {
   const muted = host.toggleMute();
   window.quantumCoop.muted = muted;
   scene()?.emit('coop-mute-changed', { muted });
-  hint(muted ? 'Mic mudo. V para falar.' : 'Mic aberto. Ele te ouve.');
+  hint(muted ? 'Seu mic está mudo. Aperte V para falar.' : 'Mic aberto: ele está te ouvindo.');
 }
 
 // ---------- monitor e botão (um componente na cena) ----------
@@ -518,11 +518,11 @@ AFRAME.registerComponent('operator-lobby', {
     if (result.ok) {
       this.flashUntil = now + 900;
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 400, peak: 0.25 });
-      hint('Varredura feita. Ele está livre.');
+      hint('Pronto, varredura feita. Ele está livre.');
     } else if (result.reason === 'recarregando') {
       hint(`A varredura volta em ${Math.ceil(host.scanCooldown() / 1000)} s.`);
     } else {
-      hint('O explorador ainda não entrou.');
+      hint('O explorador ainda não entrou no labirinto.');
     }
   },
 

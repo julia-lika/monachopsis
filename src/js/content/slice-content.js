@@ -36,13 +36,13 @@ export const SLICE_SIGNS = {
   // Os arquivos do explorador ficam fixos nas paredes do lobby (sem o computador).
   partygoers: {
     title: 'ARQUIVO // PARTYGOERS', subtitle: 'ENTIDADE',
-    body: 'Altos, amarelos, sorriso pintado.\n\n• Cercam a sala do operador.\n• Porta e luz seguram por pouco.\n• Só o REPELENTE afasta de vez.',
+    body: 'Altos, amarelos, com um sorriso pintado. Eles cercam a sala do operador.\n\nPorta e luz seguram eles por pouco tempo. Só o repelente afasta de vez.',
     image: 'assets/img/pc/partygoer.png',
     width: 1.4, height: 0.95, fontSize: 29,
   },
   repellent: {
     title: 'ARQUIVO // REPELENTE', subtitle: 'O FINAL',
-    body: 'A lata está no caminho da fase 3.\n\n• Pegue e leve até o operador.\n• Partygoers na porta dele? Borrife.\n• Paredes roxas? Fale com ele.',
+    body: 'A lata está no caminho da fase 3. Pegue e leve até o operador.\n\nSe tiver partygoer na porta dele, borrife. Paredes roxas no caminho? Fale com ele.',
     image: 'assets/img/pc/repelente.png',
     width: 1.4, height: 0.95, fontSize: 29,
   },

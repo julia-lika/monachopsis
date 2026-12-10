@@ -246,16 +246,16 @@ function checkDoorMeasurement() {
 // e, no lobby, este texto volta no lugar delas.
 const SOLO_LOBBY_HINT = 'Leia o computador. Pegue os 3 itens.';
 const OPERATOR_HINT = 'Você é o operador. Pegue o QPS e encoste no computador.';
-const DUO_LOBBY_HINT = 'Leia as placas. Pegue o relógio e o visor. Siga a porta.';
+const DUO_LOBBY_HINT = 'Dê uma olhada nas placas, pegue o relógio e o visor e siga para a porta.';
 // Começo do operador (o resto do tutorial vem do coop-tutorial.js, conforme ele
 // chega perto da mesa, da porta, do botão de varredura...).
-const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para entender melhor suas mecânicas.${vr
-  ? ' No VR, ande no lugar para se movimentar.'
-  : ' WASD anda, o mouse olha.'} As instruções ficam nos painéis das paredes.`;
+const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para conhecer tudo.${vr
+  ? ' No VR, ande no lugar para se mover.'
+  : ' WASD anda e o mouse olha.'} Os painéis nas paredes explicam cada coisa.`;
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
-const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
+const DUO_FINALE_HINT = 'Tem partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.
-const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Siga pela porta.';
+const SLICE_LOBBY_HINT = 'O relógio e o visor já estão com você. Quando puder, siga pela porta.';
 const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
   if (operatorMode()) return operatorStartHint(elements['backrooms-scene'].is('vr-mode'));
@@ -707,7 +707,7 @@ function toggleVisor() {
   coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
 
-const NO_PHASE_IN_DUO = 'SEM SALTO DE FASE NO DUO — Peça uma varredura ao operador.';
+const NO_PHASE_IN_DUO = 'AQUI NÃO DÁ PARA ATRAVESSAR — Peça uma varredura ao operador.';
 
 function requestPhaseShift() {
   if (!isActive() || operatorMode()) return;
@@ -1305,7 +1305,7 @@ function bindGameEvents() {
   scene.addEventListener('repellent-collected', () => {
     window.quantumPlayer.repellent = true;
     scene.emit('screen-effect', { type: 'flash', color: '#ff4fd8', duration: 600, peak: 0.3 });
-    setHint('REPELENTE NA MÃO — Agora ache a porta e leve até o operador.');
+    setHint('ACHOU O REPELENTE — Agora é achar a porta e levar até o operador.');
     coop()?.send({ t: 'repellent' });
   });
   scene.addEventListener('operator-qps-linked', () => {
@@ -1512,11 +1512,11 @@ function beginCoopGame() {
   }
   // No VR anda-se marchando no lugar (player-locomotion.js): é a primeira dica.
   const vr = elements['backrooms-scene'].is('vr-mode');
-  const walk = 'EXPLORADOR — Ande no lugar para se movimentar no VR.';
+  const walk = 'VOCÊ É O EXPLORADOR — Ande no lugar para se mover.';
   if (slice()) setHint(vr ? `${walk} ${SLICE_LOBBY_HINT}` : `${SLICE_LOBBY_HINT} WASD anda, Z liga o visor.`);
   else setHint(vr
-    ? `${walk} Pegue o relógio e o visor e siga a porta.`
-    : 'Pegue o relógio e o visor. Siga a porta. WASD anda.');
+    ? `${walk} Pegue o relógio e o visor e siga para a porta.`
+    : 'Pegue o relógio e o visor e siga para a porta. WASD anda e o mouse olha.');
   syncAtmosphere();
   renderTelemetry();
 }
@@ -1629,11 +1629,11 @@ function coopEnterHint(message) {
   if (message.kind === 'arrival') return DUO_FINALE_HINT;
   if (message.slice && message.theme === 'poolrooms') {
     const swim = elements['backrooms-scene'].is('vr-mode') ? 'Nade com braçadas' : 'Na água, aperte ESPAÇO sem parar';
-    return `POOLROOMS — ${swim}. Fique longe do que está na água.`;
+    return `POOLROOMS — ${swim}. E fique longe do que tem na água.`;
   }
-  if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — Ache o repelente e leve até o operador.`;
-  if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — Paredes roxas podem virar parede ou passagem. Ouça o operador.`;
-  return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês.`;
+  if (message.slice && message.floor >= (message.phases || 2)) return `${coopPhaseName(message)} — O repelente está por aqui. Ache e leve até o operador.`;
+  if (message.floor === 1) return `FASE 1 DE ${message.phases || 5} — As paredes roxas podem fechar ou abrir. Ouça o operador.`;
+  return `${coopPhaseName(message)} — O labirinto está aprendendo com vocês. Fiquem atentos.`;
 }
 
 function coopDoorMeasured({ index, bits }) {
@@ -1641,7 +1641,7 @@ function coopDoorMeasured({ index, bits }) {
   coopDoorState(index, bits);
   elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.35 });
   syncMap();
-  setHint('A PORTA APARECEU — O operador sabe onde. Pergunte a ele.');
+  setHint('A PORTA APARECEU — O operador sabe onde ela está. Pergunte a ele.');
   renderTelemetry();
 }
 
@@ -1652,25 +1652,25 @@ function coopEffect(kind) {
   if (kind === 'blocked') {
     window.quantumDecoherence?.signal?.();
     coopBlocks += 1;
-    if (coopBlocks <= 2 && !inLimbo) setHint('UMA PAREDE SE FECHOU — Pergunte ao operador por onde ir.');
+    if (coopBlocks <= 2 && !inLimbo) setHint('UMA PAREDE FECHOU — Pergunte ao operador por onde ir.');
   }
   if (kind === 'trapped') {
     window.quantumDecoherence?.signal?.();
     flash('ghost-strike', 700);
     scene.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.6 });
-    setHint('VOCÊ ESTÁ PRESO — Peça uma varredura ao operador. A jaula some sozinha em alguns segundos.');
+    setHint('VOCÊ FICOU PRESO — Peça uma varredura ao operador. Se ele demorar, a jaula some sozinha.');
   }
   if (kind === 'released') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
-    setHint('VARREDURA — O operador te soltou.');
+    setHint('LIVRE — O operador te soltou.');
   }
-  if (kind === 'escaped') setHint('LIVRE — A jaula se desfez. Siga em frente.');
+  if (kind === 'escaped') setHint('LIVRE — A jaula sumiu. Pode seguir.');
   if (kind === 'collapse-wall') {
     window.quantumDecoherence?.signal?.();
     scene.emit('screen-effect', { type: 'flash', color: '#c45cff', duration: 380, peak: 0.18 });
   }
   if (kind === 'collapse-passage' && coopBlocks < 3) setHint('PASSAGEM ABERTA — Dessa vez o labirinto errou.');
-  if (kind === 'lost') setHint('O OPERADOR CAIU — O labirinto congelou até ele voltar.');
+  if (kind === 'lost') setHint('O OPERADOR CAIU — O labirinto parou até ele voltar.');
   if (kind === 'measure') {
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 400, peak: 0.18 });
   }

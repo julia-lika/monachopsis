@@ -109,33 +109,33 @@ export const EXPLORER_GUIDE_SLICE = {
 
 // Legendas do tutorial. `vr`/`pc` trocam um pedaço conforme o modo.
 export const TUTORIAL_TEXT = {
-  qps: 'O QPS — Pegue o chip na mesa da parede e encoste no notebook do balcão. Isso liga o mapa do explorador no telão.',
-  desk: 'MESA DO OPERADOR — O mapa mostra onde o explorador está. Ele precisa chegar até você com o repelente de sorrisos para afastar os monstros do corredor.',
-  door: 'ESSA É A PORTA — Criaturas virão daqui. Quando uma chegar, as luzes piscam e o mapa fica estático.',
+  qps: 'O QPS — Pegue o chip na mesa e encoste no notebook. É ele que acende o mapa no telão.',
+  desk: 'SUA MESA — No telão você vê onde o explorador está. Ele precisa chegar até você com o repelente para espantar os monstros do corredor.',
+  door: 'A PORTA — É por aqui que as criaturas chegam. Quando uma vier, as luzes piscam e o mapa fica estático.',
   panel: {
-    vr: 'PAINEL DA PORTA — Encoste no VERMELHO para fechar (segure 10 s e a criatura vai embora). O BRANCO acende o corredor. Gastam energia.',
-    pc: 'PAINEL DA PORTA — Olhe e aperte E. VERMELHO fecha (segure 10 s e a criatura vai embora). BRANCO acende o corredor. Gastam energia.',
+    vr: 'O PAINEL DA PORTA — Encoste no vermelho para fechar e segure 10 s: a criatura desiste. O branco acende a luz. Os dois gastam energia.',
+    pc: 'O PAINEL DA PORTA — Olhe para um botão e aperte E. O vermelho fecha a porta (segure 10 s). O branco acende a luz. Os dois gastam energia.',
   },
   scan: {
-    vr: 'BOTÃO DE VARREDURA — A IA vai tentar prender o explorador. Encoste a mão aqui para liberá-lo.',
-    pc: 'BOTÃO DE VARREDURA — A IA vai tentar prender o explorador. Aperte E (ou clique) aqui para liberá-lo.',
+    vr: 'A VARREDURA — Quando a IA prender o explorador, encoste a mão aqui para soltar ele.',
+    pc: 'A VARREDURA — Quando a IA prender o explorador, aperte E (ou clique) aqui para soltar ele.',
   },
-  mic: 'MICROFONE — Verde: o explorador ouve você. Vermelho: mudo. Encoste, clique ou aperte V para trocar.',
-  examined: 'SALA EXAMINADA — Você já conhece tudo aqui. O explorador pode sair do lobby: guie ele pela voz.',
-  waitOperator: ({ done, total }) => `ESPERE O OPERADOR — Ele ainda está examinando a sala dele (${done}/${total}). A porta abre quando ele terminar.`,
-  roomReady: 'PORTA LIBERADA — O operador examinou a sala dele. Pode seguir.',
+  mic: 'O MICROFONE — Verde, ele te ouve. Vermelho, você está mudo. Encoste, clique ou aperte V para trocar.',
+  examined: 'TUDO CERTO — Você já conhece a sala. O explorador pode sair: agora é guiar ele pela voz.',
+  waitOperator: ({ done, total }) => `CALMA — O operador ainda está conhecendo a sala dele (${done}/${total}). A porta abre assim que ele terminar.`,
+  roomReady: 'PODE IR — O operador terminou. A porta está aberta.',
   qlink: {
-    vr: 'Q-LINK — Seu relógio mostra sanidade e energia. Vire o pulso esquerdo para o rosto para ver. O botão MIC liga e desliga sua voz.',
-    pc: 'Q-LINK — Seu relógio mostra sanidade e energia. Aperte H para ver e V para ligar ou desligar sua voz.',
+    vr: 'SEU RELÓGIO — Vire o pulso esquerdo para o rosto para ver sua sanidade e energia. O botão MIC liga e desliga sua voz.',
+    pc: 'SEU RELÓGIO — Aperte H para ver sua sanidade e energia, e V para ligar ou desligar sua voz.',
   },
   visor: {
-    vr: 'VISOR ZETA — Faça a pinça na testa para ligar. Ele mostra as paredes roxas: passe quando estiverem abertas. Gasta energia.',
-    pc: 'VISOR ZETA — Aperte Z para ligar. Ele mostra as paredes roxas: passe quando estiverem abertas. Gasta energia.',
+    vr: 'O VISOR — Faça uma pinça na testa para ligar. Ele mostra as paredes roxas: espere abrir e passe. Gasta energia.',
+    pc: 'O VISOR — Aperte Z para ligar. Ele mostra as paredes roxas: espere abrir e passe. Gasta energia.',
   },
   exit: (ready) => (ready
-    ? 'SAÍDA — Essa porta leva à primeira fase. Daqui em diante, o operador guia você pela voz.'
-    : 'SAÍDA — Essa porta leva à primeira fase. Ela abre quando o operador terminar de examinar a sala dele.'),
-  voice: 'RÁDIO — O operador ouve você e só ele vê o mapa. Conte o que está vendo e peça o caminho.',
+    ? 'A SAÍDA — Daqui você desce para a primeira fase. De agora em diante, o operador te guia pela voz.'
+    : 'A SAÍDA — Daqui você desce. A porta abre quando o operador terminar de conhecer a sala dele.'),
+  voice: 'FALE COM ELE — O operador te ouve e só ele vê o mapa. Conte o que você está vendo e peça o caminho.',
 };
 
 // Objetivos do operador durante a partida (coop-tutorial.js): a mesma legenda
@@ -149,24 +149,24 @@ function clock(seconds) {
 }
 const PRESS = { vr: 'encoste a mão no botão verde', pc: 'aperte E no botão verde' };
 export const OBJECTIVE_TEXT = {
-  phase: ({ floor, phases }) => `FASE ${floor} DE ${phases} — Guie o explorador até a saída pelo rádio. A IA vai tentar prendê-lo: fique perto da VARREDURA.`,
-  limbo: ({ left }) => `O EXPLORADOR CAIU NO LIMBO — Opia vem pelo corredor e a porta não fecha. Olhe o telão e guie-o pelo rádio até levar Waldosia à flor: restam ${left} s.`,
+  phase: ({ floor, phases }) => `FASE ${floor} DE ${phases} — Leve o explorador até a saída pela voz. A IA vai tentar prender ele: fique perto da varredura.`,
+  limbo: ({ left }) => `ELE CAIU NO LIMBO — A Opia está vindo e a porta não fecha. Olhe o telão e ajude ele a levar a Waldosia até a flor. Faltam ${left} s.`,
   monsterOpen: ({ energy }) => (energy
-    ? 'PARTYGOER NO CORREDOR — Corra até o painel da porta e feche no VERMELHO, já!'
-    : 'PARTYGOER NO CORREDOR — Sem energia para a porta: espere a reserva e feche no VERMELHO assim que puder.'),
-  monsterHold: ({ left }) => `SEGURE A PORTA FECHADA — O partygoer vai embora em ${left} s. Não abra ainda.`,
+    ? 'TEM UM PARTYGOER VINDO — Corra até o painel e feche a porta no vermelho!'
+    : 'TEM UM PARTYGOER VINDO — Acabou a energia. Feche a porta no vermelho assim que ela voltar.'),
+  monsterHold: ({ left }) => `SEGURA A PORTA — Mais ${left} s e ele vai embora.`,
   caged: ({ label, cooldown, vr }) => (cooldown > 0
-    ? `A IA PRENDEU O EXPLORADOR EM ${label} — A varredura volta em ${cooldown} s. Espere no botão e ${PRESS[vr ? 'vr' : 'pc']} assim que puder.`
-    : `A IA PRENDEU O EXPLORADOR EM ${label} — Corra até a VARREDURA no fundo da sala e ${PRESS[vr ? 'vr' : 'pc']}!`),
+    ? `ELE FICOU PRESO EM ${label} — A varredura volta em ${cooldown} s. Espere no botão e ${PRESS[vr ? 'vr' : 'pc']}.`
+    : `ELE FICOU PRESO EM ${label} — Corra até a varredura e ${PRESS[vr ? 'vr' : 'pc']}!`),
   cageSoon: ({ label, seconds, cooldown }) => (cooldown > 0
-    ? `A IA VAI CERCAR O EXPLORADOR EM ${label} (${seconds} s) — Sem varredura agora (${cooldown} s): mande ele correr pelo rádio!`
-    : `A IA VAI CERCAR O EXPLORADOR EM ${label} (${seconds} s) — Aperte a VARREDURA antes que feche!`),
+    ? `A IA VAI CERCAR ELE EM ${label} (${seconds} s) — A varredura ainda não voltou: mande ele correr!`
+    : `A IA VAI CERCAR ELE EM ${label} (${seconds} s) — Aperte a varredura antes que feche!`),
   blockSoon: ({ label, seconds, cooldown }) => (cooldown > 0
-    ? `A IA VAI FECHAR ${label} EM ${seconds} s — Varredura recarregando: avise o explorador pelo rádio para desviar.`
-    : `A IA VAI FECHAR ${label} EM ${seconds} s — Aperte a VARREDURA ou avise o explorador pelo rádio para desviar.`),
+    ? `UMA PAREDE VAI FECHAR EM ${label} (${seconds} s) — Avise ele para desviar.`
+    : `UMA PAREDE VAI FECHAR EM ${label} (${seconds} s) — Aperte a varredura ou avise ele para desviar.`),
   // A cada 20 s: quanto de sanidade ele ainda tem (e quanto tempo isso dá).
-  sanityNotice: ({ sanity, left }) => `O EXPLORADOR SÓ TEM ${sanity}% DE SANIDADE — Cerca de ${clock(left)} para escapar. Guie ele até a saída.`,
-  explorerSanityNotice: ({ sanity, left }) => `VOCÊ SÓ TEM ${sanity}% DE SANIDADE — Cerca de ${clock(left)} para achar a porta.`,
-  lowTime: ({ left }) => `O EXPLORADOR TEM ~${left} s DE SANIDADE — Guie ele direto para a saída pelo rádio (ou até uma Água de Amêndoa).`,
-  walled: ({ label }) => `A IA FECHOU ${label} — Ache outro caminho no telão e guie o explorador pelo rádio.`,
+  sanityNotice: ({ sanity, left }) => `ELE ESTÁ COM ${sanity}% DE SANIDADE — Dá uns ${clock(left)}. Leve ele até a saída.`,
+  explorerSanityNotice: ({ sanity, left }) => `VOCÊ ESTÁ COM ${sanity}% DE SANIDADE — Dá uns ${clock(left)} para achar a porta.`,
+  lowTime: ({ left }) => `ELE ESTÁ NO LIMITE (~${left} s) — Mande ele direto para a saída ou para uma Água de Amêndoa.`,
+  walled: ({ label }) => `A IA FECHOU ${label} — Ache outro caminho no telão e avise ele.`,
 };

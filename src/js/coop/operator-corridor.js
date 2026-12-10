@@ -827,7 +827,7 @@ AFRAME.registerComponent('operator-corridor', {
   scare() {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#000000', duration: 900, peak: 0.7 });
     this.setThreat(true);
-    hint('ELE ESTÁ NA PORTA — Feche a porta no botão vermelho e segure 10 segundos.');
+    hint('ELE ESTÁ NA PORTA — Feche no botão vermelho e segure 10 segundos.');
   },
 
   setThreat(on) {
@@ -1239,7 +1239,7 @@ AFRAME.registerComponent('operator-corridor', {
     const turningOn = kind === 'door' ? !this.doorClosed : !this.lightsOn;
     const energy = this.energy();
     if (turningOn && energy !== null && energy < 1) {
-      hint('SEM ENERGIA — Espere a reserva recarregar.');
+      hint('SEM ENERGIA — Espere a reserva encher um pouco.');
       this.drawPanel();
       return;
     }
@@ -1250,11 +1250,11 @@ AFRAME.registerComponent('operator-corridor', {
     if (kind === 'door') {
       this.doorClosed = !this.doorClosed;
       if (this.doorClosed) window.setTimeout(() => this.doorClosed && this.playSound('slam', SLAM_SOUND, 0.8), DOOR_SECONDS * 900);
-      hint(this.doorClosed ? 'PORTA FECHADA — Gasta energia enquanto ficar fechada.' : 'PORTA ABERTA — Fique de olho no corredor.');
+      hint(this.doorClosed ? 'PORTA FECHADA — Enquanto ela ficar fechada, gasta energia.' : 'PORTA ABERTA — Fique de olho no corredor.');
     } else {
       this.lightsOn = !this.lightsOn;
       this.applyLights();
-      hint(this.lightsOn ? 'LUZ ACESA — Gasta energia enquanto ficar acesa.' : 'LUZ APAGADA — Economizando energia.');
+      hint(this.lightsOn ? 'LUZ ACESA — Enquanto ela ficar acesa, gasta energia.' : 'LUZ APAGADA — Economizando energia.');
     }
     window.coopCorridor = { door: this.doorClosed ? 'fechada' : 'aberta', light: this.lightsOn, source };
     this.el.sceneEl.emit('operator-corridor', { ...window.coopCorridor });
