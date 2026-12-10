@@ -113,7 +113,7 @@ export const TUTORIAL_TEXT = {
   desk: 'SUA MESA — No telão você vê onde o explorador está. Ele precisa chegar até você com o repelente para espantar os monstros do corredor.',
   door: 'A PORTA — É por aqui que as criaturas chegam. Quando uma vier, as luzes piscam e o mapa fica estático.',
   panel: {
-    vr: 'O PAINEL DA PORTA — Encoste no vermelho para fechar e segure 10 s: a criatura desiste. O branco acende a luz. Os dois gastam energia.',
+    vr: 'O PAINEL DA PORTA — Encoste a mão no vermelho (ou faça a pinça/gatilho mirando nele) para fechar e segure 10 s: a criatura desiste. O branco acende a luz. Os dois gastam energia.',
     pc: 'O PAINEL DA PORTA — Olhe para um botão e aperte E. O vermelho fecha a porta (segure 10 s). O branco acende a luz. Os dois gastam energia.',
   },
   scan: {

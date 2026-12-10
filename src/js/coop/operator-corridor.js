@@ -32,7 +32,16 @@ const PANEL_SIZE = { width: 0.56, height: 0.52 };
 // Botoeira: ~30 cm de altura, um pouco à esquerda no painel (as etiquetas à direita).
 const UNIT_HEIGHT = 0.3;
 const UNIT_OFFSET = { x: -0.1, y: -0.04 };
-const TOUCH_RADIUS = 0.06;
+// VR: encostar a palma ou a ponta dos dedos a menos disto (m) do botão aperta
+// (o mais perto dos dois). Antes era 6 cm medidos da palma: quase impossível.
+const TOUCH_RADIUS = 0.13;
+// Pinça (mão) ou gatilho (controle): perto do botão, ou mirando o laser nele.
+const PINCH_RADIUS = 0.35;
+const AIM_MISS = 0.12;
+const AIM_RANGE = 4;
+// O painel inteiro (quadro, botoeira e áreas de toque) fica maior que o
+// desenho original, para o operador achar e apertar no VR.
+const PANEL_SCALE = 1.7;
 const PRESS_DISTANCE = 1.7;
 const DOOR_SECONDS = 0.9;
 // Painel da porta piscando: período do pulso calmo e meio período do pisca de perigo.
@@ -186,6 +195,8 @@ AFRAME.registerComponent('operator-corridor', {
     };
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
     this.el.sceneEl.addEventListener('coop-ending', this.onRemoteEnding);
+    this.onPinch = ({ detail }) => this.pinchPanel(detail?.hand);
+    document.getElementById('player')?.addEventListener('hand-pinchstart', this.onPinch);
     window.addEventListener('keydown', this.onKey);
     this.ensureCorridor();
   },
@@ -197,6 +208,7 @@ AFRAME.registerComponent('operator-corridor', {
     }
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     this.el.sceneEl.removeEventListener('coop-ending', this.onRemoteEnding);
+    document.getElementById('player')?.removeEventListener('hand-pinchstart', this.onPinch);
     window.removeEventListener('keydown', this.onKey);
     this.stopApproach();
     this.ambience?.pause();
@@ -333,9 +345,9 @@ AFRAME.registerComponent('operator-corridor', {
       const box = document.createElement('a-box');
       box.classList.add('clickable');
       box.dataset.corridorButton = kind;
-      box.setAttribute('width', 0.075);
-      box.setAttribute('height', 0.075);
-      box.setAttribute('depth', 0.05);
+      box.setAttribute('width', 0.11);
+      box.setAttribute('height', 0.11);
+      box.setAttribute('depth', 0.08);
       box.setAttribute('material', 'shader: flat; transparent: true; opacity: 0; depthWrite: false');
       box.addEventListener('click', () => {
         if (this.distanceTo(box) < PRESS_DISTANCE + 0.6) this.press(kind, 'clique');
@@ -1037,7 +1049,8 @@ AFRAME.registerComponent('operator-corridor', {
 
     // Painel na parede direita, perto do canto da porta, virado para a sala.
     const rightWall = at(7) + size / 2;
-    this.panel.object3D.position.set(rightWall - 0.012, 1.3, at(corridor.wallZ - PANEL_BEFORE_WALL));
+    this.panel.object3D.position.set(rightWall - 0.012, 1.25, at(corridor.wallZ - PANEL_BEFORE_WALL));
+    this.panel.object3D.scale.setScalar(PANEL_SCALE);
     this.panel.object3D.rotation.set(0, -Math.PI / 2, 0);
 
     // Caminho da criatura: vem da curva no fim do corredor até o vão da porta.
@@ -1774,18 +1787,70 @@ AFRAME.registerComponent('operator-corridor', {
     ending.texture.needsUpdate = true;
   },
 
+  // Botão mais perto de um ponto (mundo) e a distância até ele.
+  nearestButton(point) {
+    let best = null;
+    [['door', this.doorButton], ['light', this.lightButton]].forEach(([kind, button]) => {
+      if (!button) return;
+      button.object3D.getWorldPosition(this.world);
+      const distance = point.distanceTo(this.world);
+      if (!best || distance < best.distance) best = { kind, distance };
+    });
+    return best;
+  },
+
+  // Ponta dos dedos (meio da pinça) no mundo; sem ela, a palma.
+  handPoint(hand, out) {
+    const player = document.getElementById('player')?.object3D;
+    if (hand.pinchLocal && player) return out.copy(hand.pinchLocal).applyMatrix4(player.matrixWorld);
+    return out.copy(hand.world);
+  },
+
+  // VR: encostar a mão no botão. Vale a palma ou a ponta dos dedos, e só o
+  // botão mais perto (os dois ficam perto um do outro).
   updateHands() {
     const tracker = document.getElementById('player')?.components['xr-hands'];
-    if (!tracker?.inVr) return;
+    if (!tracker?.inVr || !this.placed) return;
+    this.tip = this.tip || new THREE.Vector3();
+    ['left', 'right'].forEach((side) => {
+      const hand = tracker.hands?.[side];
+      let touch = null;
+      if (hand?.tracked && hand.world) {
+        const palm = this.nearestButton(hand.world);
+        const tip = this.nearestButton(this.handPoint(hand, this.tip));
+        const best = [palm, tip].filter(Boolean).sort((a, b) => a.distance - b.distance)[0];
+        if (best && best.distance < TOUCH_RADIUS) touch = best.kind;
+      }
+      if (touch && this.touching[side] !== touch) this.press(touch, 'mão');
+      this.touching[side] = touch;
+    });
+  },
+
+  // VR: pinça (mão) ou gatilho (controle) perto do painel ou com o laser
+  // mirando um dos botões.
+  pinchPanel(side) {
+    const tracker = document.getElementById('player')?.components['xr-hands'];
+    const hand = tracker?.hands?.[side];
+    if (!tracker?.inVr || !hand?.tracked || !this.placed || !this.el.object3D.visible) return;
+    this.tip = this.tip || new THREE.Vector3();
+    const near = this.nearestButton(this.handPoint(hand, this.tip));
+    if (near && near.distance < PINCH_RADIUS) {
+      this.press(near.kind, 'pinça');
+      return;
+    }
+    if (!hand.rayValid) return;
+    const matrix = document.getElementById('player').object3D.matrixWorld;
+    const origin = hand.rayOrigin.clone().applyMatrix4(matrix);
+    const direction = hand.rayDirection.clone().transformDirection(matrix);
+    let best = null;
     [['door', this.doorButton], ['light', this.lightButton]].forEach(([kind, button]) => {
       button.object3D.getWorldPosition(this.world);
-      ['left', 'right'].forEach((side) => {
-        const hand = tracker.hands?.[side];
-        const key = `${kind}-${side}`;
-        const touching = Boolean(hand?.tracked && hand.world && hand.world.distanceTo(this.world) < TOUCH_RADIUS);
-        if (touching && !this.touching[key]) this.press(kind, 'mão');
-        this.touching[key] = touching;
-      });
+      const toButton = this.world.clone().sub(origin);
+      const along = toButton.dot(direction);
+      if (along <= 0 || along > AIM_RANGE) return;
+      const miss = toButton.sub(direction.clone().multiplyScalar(along)).length();
+      if (miss < AIM_MISS && (!best || miss < best.miss)) best = { kind, miss };
     });
+    if (best) this.press(best.kind, 'laser');
   },
 });
