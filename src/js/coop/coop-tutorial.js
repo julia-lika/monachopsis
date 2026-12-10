@@ -22,7 +22,7 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tempo1';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=aviso1';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
@@ -39,6 +39,8 @@ const VOICE_AFTER_MS = 12000;
 const OBJECTIVE_REPEAT_MS = 4000;
 // Abaixo disto (s até a sanidade zerar), o objetivo vira guiar direto para a saída.
 const LOW_TIME_S = 30;
+// Aviso de sanidade (operador e explorador): a cada tanto durante a fase.
+const SANITY_NOTICE_MS = 20000;
 // Parede nova da IA: vale como objetivo por estes segundos depois de fechar.
 const WALLED_FOR_MS = 7000;
 // Começo de fase: o objetivo aparece nos primeiros segundos.
@@ -205,6 +207,7 @@ AFRAME.registerComponent('coop-tutorial', {
   init() {
     this.objectiveKey = null;
     this.objectiveAt = 0;
+    this.sanityNoticeAt = null;
     this.objectivesSeen = new Set();
     // Por dica: `armed` = pode aparecer (o jogador saiu de perto desde a
     // última vez), `at` = quando apareceu, `fallback` = a versão por tempo já saiu.
@@ -255,6 +258,7 @@ AFRAME.registerComponent('coop-tutorial', {
     const operator = coop.role === 'operator';
     // Objetivos do operador: valem antes das dicas do tutorial.
     if (operator && this.showObjective(now)) return;
+    this.showSanityNotice(now, operator);
     // A partida começou (o explorador entrou na primeira fase): fim do tutorial.
     if (!this.stopped && (operator ? window.coopOperator?.world?.state?.kind === 'phase' : coop.kind === 'phase')) this.stopped = true;
     if (this.stopped || !headPose()) return;
@@ -320,6 +324,34 @@ AFRAME.registerComponent('coop-tutorial', {
       }
     }
     return { done, total, ok: done >= total };
+  },
+
+  // A cada 20 s de fase: quanta sanidade o explorador tem e quanto tempo isso
+  // dá no ritmo de agora (phase-zero.js estima; o operador recebe pela rede).
+  // Para o operador, na terceira pessoa; para o explorador, na segunda.
+  showSanityNotice(now, operator) {
+    const host = window.coopOperator;
+    const inPhase = operator
+      ? host?.world?.state?.kind === 'phase' && host.playing()
+      : window.quantumCoop?.kind === 'phase' && (window.quantumPlayer?.floor ?? 0) > 0;
+    const sanity = operator ? host?.explorerSanity : window.quantumPlayer?.sanityNow;
+    const left = operator ? host?.explorerTimeLeft : window.quantumPlayer?.timeLeft;
+    if (!inPhase || window.quantumCoop?.over) {
+      this.sanityNoticeAt = null;
+      return;
+    }
+    // A primeira vem 20 s depois de a fase começar (fase nova recomeça a conta).
+    const floor = operator ? host.world.state.floor : window.quantumPlayer?.floor;
+    if (this.sanityNoticeAt === null || this.sanityNoticeFloor !== floor) {
+      this.sanityNoticeAt = now;
+      this.sanityNoticeFloor = floor;
+    }
+    if (now - this.sanityNoticeAt < SANITY_NOTICE_MS || !Number.isFinite(left)) return;
+    const percent = Math.round(Number.isFinite(sanity) ? sanity : 0);
+    this.sanityNoticeAt = now;
+    this.lastShown = now;
+    const text = (operator ? OBJECTIVE_TEXT.sanityNotice : OBJECTIVE_TEXT.explorerSanityNotice)({ sanity: percent, left });
+    this.el.sceneEl.emit('interaction-hint', { text, urgent: true });
   },
 
   // Mostra (ou repete) o objetivo do momento. Devolve true enquanto houver um

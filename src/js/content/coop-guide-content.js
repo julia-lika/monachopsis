@@ -152,6 +152,12 @@ export const TUTORIAL_TEXT = {
 // Objetivos do operador durante a partida (coop-tutorial.js): a mesma legenda
 // verde, mas dizendo o que fazer AGORA. Cada função recebe os números do
 // momento (segundos, região do mapa) e devolve o texto.
+// 75 -> "1 min 15 s"; 40 -> "40 s".
+function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
+}
 const PRESS = { vr: 'encoste a mão no botão verde', pc: 'aperte E no botão verde' };
 export const OBJECTIVE_TEXT = {
   phase: ({ floor, phases }) => `FASE ${floor} DE ${phases} — Guie o explorador até a saída pelo rádio. A IA vai tentar prendê-lo: fique perto da VARREDURA.`,
@@ -169,6 +175,9 @@ export const OBJECTIVE_TEXT = {
   blockSoon: ({ label, seconds, cooldown }) => (cooldown > 0
     ? `A IA VAI FECHAR ${label} EM ${seconds} s — Varredura recarregando: avise o explorador pelo rádio para desviar.`
     : `A IA VAI FECHAR ${label} EM ${seconds} s — Aperte a VARREDURA ou avise o explorador pelo rádio para desviar.`),
+  // A cada 20 s: quanto de sanidade ele ainda tem (e quanto tempo isso dá).
+  sanityNotice: ({ sanity, left }) => `O EXPLORADOR SÓ TEM ${sanity}% DE SANIDADE — Cerca de ${clock(left)} para escapar. Guie ele até a saída.`,
+  explorerSanityNotice: ({ sanity, left }) => `VOCÊ SÓ TEM ${sanity}% DE SANIDADE — Cerca de ${clock(left)} para achar a porta.`,
   lowTime: ({ left }) => `O EXPLORADOR TEM ~${left} s DE SANIDADE — Guie ele direto para a saída pelo rádio (ou até uma Água de Amêndoa).`,
   walled: ({ label }) => `A IA FECHOU ${label} — Ache outro caminho no telão e guie o explorador pelo rádio.`,
 };

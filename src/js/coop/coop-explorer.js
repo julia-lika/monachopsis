@@ -8,7 +8,7 @@ import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial6';
-import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tempo1';
+import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=aviso1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;

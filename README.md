@@ -163,6 +163,11 @@ conexão.
   contando entidade, jaula e umibozu). No duo o mesmo tempo aparece no telão do
   operador ("Tempo dele", piscando abaixo de 30 s) e, abaixo de 30 s, vira o
   objetivo dele: guiar o explorador direto para a saída.
+- **Aviso de sanidade a cada 20 s** (duo, durante a fase): na legenda do
+  operador, "O EXPLORADOR SÓ TEM 62% DE SANIDADE — Cerca de 1 min 35 s para
+  escapar"; na do explorador, "VOCÊ SÓ TEM 62% DE SANIDADE — Cerca de 1 min 35 s
+  para achar a porta". Com um objetivo urgente na tela do operador, o aviso
+  espera a vez.
 - **Objetivos do operador**: na mesma legenda verde, durante a partida, o que
   fazer agora, por ordem de urgência: partygoer no corredor com a porta aberta
   (feche no vermelho), explorador preso (corra até a varredura, com a recarga

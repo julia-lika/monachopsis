@@ -1098,6 +1098,7 @@ function updateTimeLeft(sanityBefore) {
   }
   const lost = Math.max(0, sanityBefore - game.current.sanity) / dt;
   sanityRate += (lost - sanityRate) * Math.min(1, dt / SANITY_RATE_SECONDS);
+  window.quantumPlayer.sanityNow = game.current.sanity;
   window.quantumPlayer.timeLeft = floor > 0 && sanityRate > 0.01
     ? Math.max(0, Math.round(game.current.sanity / sanityRate))
     : null;
