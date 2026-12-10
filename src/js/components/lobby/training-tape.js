@@ -17,8 +17,8 @@
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
 const TRAINING_TAPES = {
-  operator: 'assets/video/tutorial-operador.mp4?v=visor1',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=visor1',
+  operator: 'assets/video/tutorial-operador.mp4?v=parede1',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=parede1',
 };
 // Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
@@ -43,15 +43,16 @@ const TAPE_CHAPTERS = {
     { start: 11.53, end: 17.4, check: 'look', wait: 'OLHE PARA OS LADOS' },
     { start: 17.4, end: 23.56 },
     { start: 23.56, end: 30.59 },
-    { start: 30.59, end: 38.25, check: 'qlink', wait: 'OLHE O SEU RELÓGIO (PULSO NO ROSTO OU H)', reveal: 'qlink' },
-    { start: 38.25, end: 45.87, check: 'visor', wait: 'PEGUE OS ÓCULOS NA MESA E LIGUE O VISOR (PINÇA NA TESTA OU Z)', reveal: 'visor' },
-    { start: 45.87, end: 55.73 },
-    { start: 55.73, end: 63.1 },
-    { start: 63.1, end: 72.51, reveal: 'tv-pool' },
-    { start: 72.51, end: 79.25, reveal: 'tv-bacteria' },
-    { start: 79.25, end: 85.33, reveal: 'repellent' },
-    { start: 85.33, end: 93.15, reveal: 'repellent' },
-    { start: 93.15, end: 98.6 },
+    { start: 30.59, end: 38.25, check: 'qlink', wait: 'PEGUE O RELÓGIO NA MESA E OLHE PARA ELE (PULSO NO ROSTO OU H)', reveal: 'qlink' },
+    { start: 38.25, end: 47.08, check: 'qmic', wait: 'MUTE E ABRA DE NOVO O MICROFONE (BOTÃO MIC DO RELÓGIO OU V)' },
+    { start: 47.08, end: 54.57, check: 'visor', wait: 'LIGUE O VISOR (PINÇA NA TESTA OU Z)' },
+    { start: 54.57, end: 64.93, check: 'purple', wait: 'ATRAVESSE A PAREDE ROXA DO LOBBY QUANDO ELA ABRIR', reveal: 'purple' },
+    { start: 64.93, end: 72.3 },
+    { start: 72.3, end: 81.71, reveal: 'tv-pool' },
+    { start: 81.71, end: 88.45, reveal: 'tv-bacteria' },
+    { start: 88.45, end: 94.53, reveal: 'repellent' },
+    { start: 94.53, end: 102.35, reveal: 'repellent' },
+    { start: 102.35, end: 107.8 },
   ],
 };
 const TAPE_TICK_MS = 100;
@@ -138,12 +139,6 @@ function tutorialExamined(id) {
   return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
 }
 
-function nearTo(object3D, radius) {
-  if (!object3D) return false;
-  object3D.getWorldPosition(tapeTarget);
-  return Math.hypot(tapeTarget.x - tapeHead.x, tapeTarget.z - tapeHead.z) < radius;
-}
-
 // Verificações de cada comando. `s` guarda o que a fita mediu desde o começo do trecho.
 const TAPE_CHECKS = {
   walk: (s) => s.walked >= WALK_METERS || s.bobs >= 8,
@@ -162,15 +157,26 @@ const TAPE_CHECKS = {
   },
   // Qualquer botão do painel da porta (operator-corridor.js grava window.coopCorridor).
   press: (s) => window.coopCorridor !== undefined && window.coopCorridor !== s.pressRef,
-  // O relógio aberto (pulso no rosto no VR, H no desktop; vale a tentativa
-  // mesmo antes de pegar o relógio) ou chegar perto da placa/mesa do Q-LINK.
   // Visor Zeta ligado (pinça na testa no VR, Z no desktop; phase-zero.js).
   visor: () => Boolean(window.quantumPlayer?.visor),
-  qlink: (s) => (window.qlinkLookedAt ?? -Infinity) > s.startedAt
+  // Microfone do Q-LINK: mutou e abriu de novo (botão MIC do relógio ou V).
+  qmic: (s) => (window.quantumCoop?.muteToggles || 0) > s.muteRef && !window.quantumCoop?.muted,
+  // Atravessou a parede roxa do lobby: entrou na sala de treino atrás dela
+  // (no duo não há salto de fase, então só se entra por ela).
+  purple: () => {
+    const world = window.quantumWorld;
+    const rig = document.getElementById('player')?.object3D;
+    if (!world || !rig) return false;
+    const x = Math.round((rig.position.x - world.origin) / world.cellSize);
+    const z = Math.round((rig.position.z - world.origin) / world.cellSize);
+    return x >= 9 && x <= 11 && z >= 6 && z <= 10;
+  },
+  // Pegou o relógio na mesa e olhou para ele (pulso no rosto no VR, H no
+  // desktop). Sem o relógio, o botão MIC do passo seguinte não aparece no VR.
+  qlink: (s) => Boolean(window.quantumPlayer?.gear?.qlink) && (
+    (window.qlinkLookedAt ?? -Infinity) > s.startedAt
     || (document.querySelector('[wrist-hud]')?.components['wrist-hud']?.opacity ?? 0) > 0.3
-    || document.querySelector('.hud-screen-left')?.classList.contains('open')
-    || nearTo(document.querySelector('[data-duo-sign="qlink"], [data-slice-sign="qlink"]')?.object3D, 1.8)
-    || nearTo(document.querySelector('[data-item="qlink"]')?.object3D, 1.5),
+    || Boolean(document.querySelector('.hud-screen-left')?.classList.contains('open'))),
 };
 
 // Texto de espera que muda com o estado (duo completo: o mapa só liga com o QPS).
@@ -198,7 +204,8 @@ const REVEAL_TARGETS = {
   mic: () => [operatorLobby()?.mic],
   // Explorador: a mesa do relógio e a dos óculos (no escuro até o passo delas).
   qlink: () => [$one('[data-item="qlink"]'), $one('[data-duo-sign="qlink"], [data-slice-sign="qlink"]')],
-  visor: () => [$one('[data-item="visor"]')],
+  // A parede em superposição do lobby (e a placa dela), para treinar o visor.
+  purple: () => [...document.querySelectorAll('[superposed-wall], [training-wall]')],
   'tv-pool': () => [poolTv()],
   'tv-bacteria': () => [bacteriaTv()],
 };
@@ -215,7 +222,7 @@ const CONCEALED = {
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
 // Recurso em destaque enquanto a fita espera cada comando.
-const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', visor: 'visor' };
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
 
@@ -618,7 +625,7 @@ AFRAME.registerComponent('training-tape', {
   },
 
   startMeasure() {
-    this.measure = { startedAt: performance.now(), walked: 0, bobs: 0, yawMin: Infinity, yawMax: -Infinity, yawLast: null, yaw: 0, headY: null, bobDir: 0, pressRef: window.coopCorridor };
+    this.measure = { startedAt: performance.now(), muteRef: window.quantumCoop?.muteToggles || 0, walked: 0, bobs: 0, yawMin: Infinity, yawMax: -Infinity, yawLast: null, yaw: 0, headY: null, bobDir: 0, pressRef: window.coopCorridor };
     this.rigLast = null;
   },
 

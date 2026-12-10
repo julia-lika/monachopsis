@@ -135,13 +135,16 @@ function tidyLobby() {
     // Na sala do operador (chegada) somem as duas, como no lobby dele.
     if (arrival || /salto de fase/i.test(el.getAttribute('training-wall')?.floorText || '')) el.parentNode?.removeChild(el);
   });
-  // Sem mesas vazias: no lobby do explorador fica só a do visor; na sala do
-  // operador, só a do QPS (como no lobby dele).
+  // Sem mesas vazias: no lobby do explorador fica só a do relógio (o Visor
+  // Zeta já vem equipado); na sala do operador, só a do QPS (como no lobby dele).
   // Na sala do operador fica a mesma mesa que no lobby dele (a do Q-LINK, com o QPS).
   // Vertical slice: o relógio e o visor já vêm com ele, então não sobra mesa.
   const slice = Boolean(coop.floor?.slice);
-  keepStations(arrival || slice ? (arrival ? [STATION_Z.qlink] : []) : [STATION_Z.qlink, STATION_Z.visor]);
-  const gone = arrival || slice ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"]';
+  keepStations(arrival || slice ? (arrival ? [STATION_Z.qlink] : []) : [STATION_Z.qlink]);
+  const gone = arrival || slice ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"], [data-item="visor"]';
+  // No duo o Visor Zeta já vem com o explorador (pinça na testa ou Z liga).
+  const player = window.quantumPlayer;
+  if (player?.gear && !player.gear.visor) player.gear = { ...player.gear, visor: true };
   document.querySelectorAll(gone).forEach((el) => el.remove());
 }
 
@@ -419,6 +422,8 @@ function toggleMute() {
   const coop = window.quantumCoop;
   if (!coop?.active || !link) return;
   coop.muted = !coop.muted;
+  // A fita de treinamento (training-tape.js) conta as trocas.
+  coop.muteToggles = (coop.muteToggles || 0) + 1;
   link.setMuted(coop.muted);
   link.send({ t: 'mute', muted: coop.muted });
   const scene = document.querySelector('a-scene');
