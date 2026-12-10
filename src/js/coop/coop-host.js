@@ -251,6 +251,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         host.lastPosAt = now;
         host.explorerPos = { x: message.x, z: message.z, dirX: message.dirX, dirZ: message.dirZ, phase };
         if (Number.isFinite(message.energy)) host.explorerEnergy = message.energy;
+        if (Number.isFinite(message.sanity)) host.explorerSanity = message.sanity;
+        host.explorerTimeLeft = Number.isFinite(message.left) ? Math.max(0, Math.round(message.left)) : null;
         if (typeof message.vr === 'boolean' && message.vr !== host.explorerVr) {
           host.explorerVr = message.vr;
           record('explorer-device', { vr: message.vr });

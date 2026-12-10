@@ -169,5 +169,6 @@ export const OBJECTIVE_TEXT = {
   blockSoon: ({ label, seconds, cooldown }) => (cooldown > 0
     ? `A IA VAI FECHAR ${label} EM ${seconds} s — Varredura recarregando: avise o explorador pelo rádio para desviar.`
     : `A IA VAI FECHAR ${label} EM ${seconds} s — Aperte a VARREDURA ou avise o explorador pelo rádio para desviar.`),
+  lowTime: ({ left }) => `O EXPLORADOR TEM ~${left} s DE SANIDADE — Guie ele direto para a saída pelo rádio (ou até uma Água de Amêndoa).`,
   walled: ({ label }) => `A IA FECHOU ${label} — Ache outro caminho no telão e guie o explorador pelo rádio.`,
 };
