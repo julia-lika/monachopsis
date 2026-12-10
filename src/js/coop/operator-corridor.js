@@ -35,6 +35,9 @@ const UNIT_OFFSET = { x: -0.1, y: -0.04 };
 const TOUCH_RADIUS = 0.06;
 const PRESS_DISTANCE = 1.7;
 const DOOR_SECONDS = 0.9;
+// Painel da porta piscando: período do pulso calmo e meio período do pisca de perigo.
+const BLINK_CALM_MS = 1400;
+const BLINK_DANGER_MS = 220;
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
 // Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar Waldosia
 // (o anjo) até Opia (a flor), Opia vem enorme pelo corredor até a porta do
@@ -302,6 +305,7 @@ AFRAME.registerComponent('operator-corridor', {
       const mesh = board.getObject3D('mesh');
       mesh.material.map = this.panelTexture;
       mesh.material.needsUpdate = true;
+      this.boardMaterial = mesh.material;
       this.drawPanel();
     });
     this.panel.appendChild(board);
@@ -1171,6 +1175,37 @@ AFRAME.registerComponent('operator-corridor', {
     this.panelTexture.needsUpdate = true;
   },
 
+  // O painel da porta pisca para o operador não esquecer dele: um pulso calmo
+  // o tempo todo e, com partygoer no corredor e a porta aberta, um pisca rápido
+  // em vermelho (a lâmpada da porta junto). No painel do explorador (guest) e
+  // na exploração livre (frozen) fica parado.
+  blinkPanel(now) {
+    const material = this.boardMaterial;
+    if (!material) return;
+    if (this.data.guest || this.data.frozen) {
+      material.color.setRGB(1, 1, 1);
+      return;
+    }
+    const danger = !this.repelled && !this.doorClosed && (this.monsterState === 'coming' || this.monsterState === 'door');
+    if (danger) {
+      const on = Math.floor(now / BLINK_DANGER_MS) % 2 === 0;
+      material.color.setRGB(1, on ? 0.45 : 1, on ? 0.4 : 1);
+      if (this.redLamp && now - (this.doorButton.pressedAt || -1e9) > 260) {
+        this.redLamp.emissive?.set(on ? '#ff3b2e' : '#200404');
+        this.redLamp.emissiveIntensity = on ? 1.6 : 1;
+      }
+      this.blinking = true;
+      return;
+    }
+    if (this.blinking) {
+      this.blinking = false;
+      this.updateLamps();
+    }
+    const pulse = 0.5 + 0.5 * Math.sin((now / BLINK_CALM_MS) * Math.PI * 2);
+    const level = 0.55 + 0.45 * pulse;
+    material.color.setRGB(level, level, level);
+  },
+
   updateLamps() {
     const set = (material, on, color, idle) => {
       if (!material) return;
@@ -1376,6 +1411,8 @@ AFRAME.registerComponent('operator-corridor', {
     }
     if (this.redLamp && now - (this.doorButton.pressedAt || -1e9) < 180) this.redLamp.emissive?.set('#ff8a7e');
     else if (this.redLamp && now - (this.doorButton.pressedAt || -1e9) < 260) this.updateLamps();
+
+    this.blinkPanel(now);
 
     // Energia: a reserva zerou com a porta fechada ou a luz acesa.
     if (time - (this.lastEnergy || 0) > 250) {
