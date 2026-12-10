@@ -6,6 +6,8 @@
 // quando encosta no jogador (phase-zero lê window.quantumPlayer.waterMonster).
 // Ele nunca sai da água.
 const MONSTER_N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Volta do limbo: a quantos metros do jogador ele reaparece.
+const LIMBO_RETURN_METERS = 18;
 
 AFRAME.registerComponent('water-monster', {
   schema: {
@@ -109,6 +111,13 @@ AFRAME.registerComponent('water-monster', {
     this.el.sceneEl.addEventListener('phase-shift-resolved', this.onPhase);
     this.el.sceneEl.addEventListener('pool-water-updated', this.onWater);
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorld);
+    // Voltou do limbo (duo): o umibozu recua para uns 10 m do jogador.
+    this.onLimboReturn = () => {
+      if (!this.active()) return;
+      const player = this.playerCell();
+      this.spawnAround(player, LIMBO_RETURN_METERS / (window.quantumWorld?.cellSize || 1.8));
+    };
+    this.el.sceneEl.addEventListener('limbo-returned', this.onLimboReturn);
   },
 
   eyeMaterial() {
@@ -149,6 +158,7 @@ AFRAME.registerComponent('water-monster', {
     this.el.sceneEl.removeEventListener('phase-shift-resolved', this.onPhase);
     this.el.sceneEl.removeEventListener('pool-water-updated', this.onWater);
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
+    this.el.sceneEl.removeEventListener('limbo-returned', this.onLimboReturn);
     if (window.quantumPlayer) window.quantumPlayer.waterMonster = null;
   },
 
@@ -249,6 +259,21 @@ AFRAME.registerComponent('water-monster', {
       const [x, z] = k.split(',').map(Number);
       const score = Math.min(...refs.map((r) => (x - r.x) ** 2 + (z - r.z) ** 2));
       if (score > bestScore) { bestScore = score; best = { x, z }; }
+    }));
+    if (best) this.moveTo(best);
+  },
+
+  // Célula de piscina aberta a mais ou menos `cells` células do ponto (a mais
+  // perto dessa distância, nunca mais perto que ela).
+  spawnAround(ref, cells) {
+    let best = null;
+    let bestGap = Infinity;
+    this.pools.forEach((pool) => pool.forEach((k) => {
+      if (this.bridges.has(k)) return;
+      const [x, z] = k.split(',').map(Number);
+      const distance = Math.hypot(x - ref.x, z - ref.z);
+      const gap = distance >= cells ? distance - cells : (cells - distance) * 4;
+      if (gap < bestGap) { bestGap = gap; best = { x, z }; }
     }));
     if (best) this.moveTo(best);
   },

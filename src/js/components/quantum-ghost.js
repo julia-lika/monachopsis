@@ -7,6 +7,9 @@ const CHASE_INTERVAL_MS = 900;
 const HUNT_INTERVAL_MS = 650;
 const HUNT_RADIUS_CELLS = 5;
 const ENRAGED_HOLD_MS = 3500;
+// Volta do limbo: a quantos passos (pelo labirinto) ela reaparece e quanto espera.
+const LIMBO_RETURN_CELLS = 10;
+const LIMBO_RETURN_HOLD_MS = 3000;
 const MAX_GHOST_MESH_EXTENT = 30;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
@@ -81,6 +84,13 @@ AFRAME.registerComponent('quantum-ghost', {
       this.holdUntil = this.el.sceneEl.time + ENRAGED_HOLD_MS;
     };
     this.el.sceneEl.addEventListener('entity-enraged', this.onEnraged);
+    // Voltou do limbo (duo): ela recua para uns passos de distância e espera
+    // um pouco antes de voltar a caçar, para dar tempo de fugir.
+    this.onLimboReturn = () => {
+      this.spawnNearPlayer(LIMBO_RETURN_CELLS);
+      this.holdUntil = this.el.sceneEl.time + LIMBO_RETURN_HOLD_MS;
+    };
+    this.el.sceneEl.addEventListener('limbo-returned', this.onLimboReturn);
     this.el.sceneEl.addEventListener('maze-world-updated', this.onWorldUpdated);
     this.el.sceneEl.addEventListener('ghost-strike', this.onStrike);
     // Se um trecho se reorganizou e a entidade ficou dentro de parede, ela reaparece longe.
@@ -98,6 +108,7 @@ AFRAME.registerComponent('quantum-ghost', {
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorldUpdated);
     this.el.sceneEl.removeEventListener('ghost-strike', this.onStrike);
     this.el.sceneEl.removeEventListener('entity-enraged', this.onEnraged);
+    this.el.sceneEl.removeEventListener('limbo-returned', this.onLimboReturn);
     this.el.sceneEl.removeEventListener('maze-region-shifted', this.onShift);
   },
 

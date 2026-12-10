@@ -908,8 +908,10 @@ function loseSanity() {
         window.quantumPlayer.active = isActive();
         syncAtmosphere();
         renderTelemetry();
-        // Voltou para onde caiu, e o monstro ainda está por perto.
-        setHint('SAIA DE PERTO DO MONSTRO IMEDIATAMENTE — Ele continua onde você caiu. Corra!');
+        // Voltou para onde caiu; o monstro recua um pouco (quantum-ghost.js e
+        // water-monster.js ouvem 'limbo-returned') e ainda vem atrás.
+        elements['backrooms-scene'].emit('limbo-returned');
+        setHint('SAIA DE PERTO DO MONSTRO IMEDIATAMENTE — Ele recuou um pouco, mas continua vindo. Corra!');
         window.quantumLimbo?.showSecondChance?.();
         elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#b0001a', duration: 900, peak: 0.55 });
       },
