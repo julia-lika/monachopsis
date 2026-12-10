@@ -5,11 +5,12 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=falta1';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=porta1';
+import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador1';
 import { COOP } from './coop-world.js?v=slice35';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import './operator-corridor.js?v=brilho1';
+import './operator-corridor.js?v=icones2';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=mrg2';
 import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=falta1';
 
@@ -270,11 +271,8 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.strokeRect(3, 3, 378, 154);
     ctx.textAlign = 'center';
     ctx.fillStyle = color;
-    ctx.font = 'bold 40px "Courier New", monospace';
-    ctx.fillText(muted ? 'MIC MUDO' : 'MIC ABERTO', 192, 58);
-    ctx.font = '22px "Courier New", monospace';
-    ctx.fillStyle = '#d8bc75';
-    ctx.fillText('ENCOSTE, PINÇA, CLIQUE OU V', 192, 96);
+    // Só o ícone: microfone aberto ou riscado, na cor do estado.
+    drawMicIcon(ctx, 192, 62, 100, color, muted);
     // Nível do microfone: confirma no headset se a voz está saindo.
     const info = window.quantumCoop?.micInfo?.();
     const status = !info ? 'AGUARDANDO CONEXÃO' : !info.has ? 'SEM MICROFONE' : !info.live ? 'MIC DESLIGADO' : !info.sending ? 'CONECTANDO MIC' : '';
@@ -593,12 +591,8 @@ AFRAME.registerComponent('operator-lobby', {
     label.strokeStyle = '#d8bc75';
     label.lineWidth = 6;
     label.strokeRect(3, 3, 506, 250);
-    label.textAlign = 'center';
-    label.fillStyle = '#d8bc75';
-    label.font = 'bold 64px "Courier New", monospace';
-    label.fillText('VARREDURA', 256, 110);
-    label.font = '28px "Courier New", monospace';
-    label.fillText('BOTÃO DO OPERADOR', 256, 180);
+    // Só o ícone (sem texto).
+    drawBroomIcon(label, 256, 128, 200, '#d8bc75');
     this.labelTexture.needsUpdate = true;
     this.button.setAttribute('material', 'color: #d8bc75; emissive: #d8bc75; emissiveIntensity: 0.25');
     this.stationLight.setAttribute('light', 'color', '#d8bc75');
@@ -680,19 +674,19 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.strokeStyle = color;
     ctx.lineWidth = 6;
     ctx.strokeRect(3, 3, 506, 250);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = color;
-    ctx.font = 'bold 64px "Courier New", monospace';
-    ctx.fillText('VARREDURA', 256, 92);
-    ctx.font = 'bold 34px "Courier New", monospace';
-    let line = 'PRONTA — APERTE';
-    if (flash) line = 'FEITA!';
-    else if (cooldown > 0) line = `RECARREGANDO ${Math.ceil(cooldown / 1000)} s`;
-    else if (!playing) line = 'SEM EXPLORADOR';
-    ctx.fillText(line, 256, 158);
-    ctx.font = '24px "Courier New", monospace';
-    ctx.fillStyle = '#d8bc75';
-    ctx.fillText('E, CLIQUE OU ENCOSTE A MÃO', 256, 214);
+    // Só o ícone, na cor do estado (verde pronta, vermelha recarregando,
+    // branca ao varrer). Recarregando, a vassoura fica de lado e a barra
+    // embaixo enche até a varredura voltar (sem texto).
+    if (cooldown > 0 && !flash) {
+      drawBroomIcon(ctx, 256, 112, 170, color);
+      const left = Math.min(1, cooldown / COOP.scanCooldownMs);
+      ctx.fillStyle = 'rgba(255, 77, 94, 0.25)';
+      ctx.fillRect(60, 214, 392, 18);
+      ctx.fillStyle = color;
+      ctx.fillRect(60, 214, 392 * (1 - left), 18);
+    } else {
+      drawBroomIcon(ctx, 256, 128, 200, color);
+    }
     this.labelTexture.needsUpdate = true;
   },
 
