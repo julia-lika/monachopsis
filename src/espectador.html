@@ -18,6 +18,7 @@
     .screen video { width: 100%; height: 100%; object-fit: contain; background: #000; }
     .screen .tag { position: absolute; top: 8px; left: 10px; padding: 2px 10px; background: rgba(0, 0, 0, 0.6); color: var(--accent); letter-spacing: 0.1em; font-size: 22px; }
     .screen .talk { position: absolute; top: 10px; right: 10px; width: 14px; height: 14px; border-radius: 50%; background: #234; box-shadow: 0 0 0 2px #000; }
+    .screen.hearing .tag::after { content: ' · OUVINDO VOCÊ'; color: var(--accent); }
     .screen .talk.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
     .screen .empty { position: absolute; color: var(--mute); font-size: 22px; text-align: center; padding: 20px; }
     footer { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
@@ -57,6 +58,9 @@
   <footer>
     <button id="mic" class="danger">MICROFONE DESLIGADO</button>
     <span id="meter" title="Nível do seu microfone"><i></i></span>
+    <label>Falar com
+      <select id="talk-to"><option value="ambos" selected>os dois</option><option value="explorador">só o explorador</option><option value="operador">só o operador</option></select>
+    </label>
     <label>Jogo <input id="vol-game" type="range" min="0" max="1.5" step="0.05" value="1"></label>
     <label>Vozes <input id="vol-voice" type="range" min="0" max="2" step="0.05" value="1.2"></label>
     <label><input id="pan" type="checkbox" checked> Explorador à esquerda, operador à direita</label>
@@ -94,6 +98,26 @@
     let mic = null;
     let micOn = false;
     let silent = null;
+    // Uma cópia da faixa do microfone para cada jogador: assim dá para falar só
+    // com o explorador, só com o operador ou com os dois (a cópia de quem não
+    // deve ouvir fica desligada e manda silêncio).
+    const micTracks = {};
+    const roleOf = (call) => (call.metadata?.role === 'operador' ? 'operador' : 'explorador');
+    const hears = (role) => $('talk-to').value === 'ambos' || $('talk-to').value === role;
+    function micTrack(role) {
+      if (!mic) return null;
+      if (!micTracks[role]) micTracks[role] = mic.getAudioTracks()[0].clone();
+      return micTracks[role];
+    }
+    function applyMic() {
+      mic?.getAudioTracks().forEach((track) => { track.enabled = micOn; });
+      Object.entries(micTracks).forEach(([role, track]) => { track.enabled = micOn && hears(role); });
+      const who = { ambos: 'OS DOIS', explorador: 'SÓ O EXPLORADOR', operador: 'SÓ O OPERADOR' }[$('talk-to').value];
+      $('mic').textContent = micOn ? `MICROFONE ABERTO: ${who} (CLIQUE PARA MUTAR)` : 'MICROFONE DESLIGADO';
+      $('mic').classList.toggle('on', micOn);
+      $('mic').classList.toggle('danger', !micOn);
+      document.querySelectorAll('.screen').forEach((box) => box.classList.toggle('hearing', micOn && hears(box.dataset.role)));
+    }
 
     if (params.get('sala')) $('code').value = normalizeRoomCode(params.get('sala'));
     $('height').value = params.get('res') || $('height').value;
@@ -200,8 +224,10 @@
           box.querySelector('video').srcObject = null;
         });
       } else if (meta.cast === 'voz') {
-        call.answer(mic || silentStream());
+        const track = micTrack(role);
+        call.answer(track ? new MediaStream([track]) : silentStream());
         voiceCalls.add(call);
+        applyMic();
         call.on('stream', (stream) => watchTalk(role, route(stream, voicePan(role))));
         call.on('close', () => voiceCalls.delete(call));
       }
@@ -248,22 +274,19 @@
         micAnalyser = audio.createAnalyser();
         micAnalyser.fftSize = 512;
         audio.createMediaStreamSource(mic).connect(micAnalyser);
-        const track = mic.getAudioTracks()[0];
         voiceCalls.forEach((call) => {
-          call.peerConnection?.getSenders().find((sender) => sender.track?.kind === 'audio')?.replaceTrack(track).catch(() => {});
+          call.peerConnection?.getSenders().find((sender) => sender.track?.kind === 'audio' || sender.track === null)?.replaceTrack(micTrack(roleOf(call))).catch(() => {});
         });
         micOn = false;
       }
       micOn = !micOn;
-      mic.getAudioTracks().forEach((track) => { track.enabled = micOn; });
-      $('mic').textContent = micOn ? 'MICROFONE ABERTO (CLIQUE PARA MUTAR)' : 'MICROFONE DESLIGADO';
-      $('mic').classList.toggle('on', micOn);
-      $('mic').classList.toggle('danger', !micOn);
+      applyMic();
     }
 
     $('join').addEventListener('click', join);
     $('code').addEventListener('keydown', (event) => { if (event.key === 'Enter') join(); });
     $('mic').addEventListener('click', toggleMic);
+    $('talk-to').addEventListener('change', applyMic);
     $('vol-game').addEventListener('input', () => { gameBus.gain.value = Number($('vol-game').value); });
     $('vol-voice').addEventListener('input', () => { voiceBus.gain.value = Number($('vol-voice').value); });
     voiceBus.gain.value = Number($('vol-voice').value);
