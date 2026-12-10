@@ -210,6 +210,28 @@
       }
     }, 120);
 
+    // Avisa o jogador quando a imagem dele chega de verdade (alguns quadros
+    // desenhados): a fita de treinamento dele espera por isso para começar.
+    function confirmFrames(video, id) {
+      let frames = 0;
+      const sent = () => {
+        const conn = control(id);
+        const send = () => conn.send({ t: 'cast-ok' });
+        if (conn.open) send();
+        else conn.on('open', send);
+      };
+      if ('requestVideoFrameCallback' in video) {
+        const count = () => {
+          frames += 1;
+          if (frames >= 3) sent();
+          else video.requestVideoFrameCallback(count);
+        };
+        video.requestVideoFrameCallback(count);
+      } else {
+        video.addEventListener('playing', sent, { once: true });
+      }
+    }
+
     function onCall(call) {
       const meta = call.metadata || {};
       const role = meta.role === 'operador' ? 'operador' : 'explorador';
@@ -220,6 +242,7 @@
           const box = document.querySelector(`.screen[data-role="${role}"]`);
           const video = box.querySelector('video');
           video.srcObject = stream;
+          confirmFrames(video, call.peer);
           video.play().catch(() => {});
           box.querySelector('.empty').hidden = true;
           route(stream, panFor(role));

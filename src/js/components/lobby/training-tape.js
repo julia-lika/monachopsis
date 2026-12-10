@@ -119,6 +119,20 @@ function partnerReady(role) {
   return Number.isFinite(seen) && performance.now() - seen < PARTNER_FRESH_MS;
 }
 
+// O espectador (espectador.html) também precisa estar recebendo a imagem deste
+// jogador (spectator-cast.js). Para testar sem espectador: ?espectador=nao.
+const SKIP_SPECTATOR = ['nao', 'não', '0', 'off'].includes((new URLSearchParams(location.search).get('espectador') || '').toLowerCase());
+function spectatorReady() {
+  return SKIP_SPECTATOR || Boolean(window.quantumSpectatorCast?.watching?.());
+}
+
+// Quem falta na sala: 'EXPLORADOR', 'OPERADOR', 'ESPECTADOR' ou null (todos).
+function waitingFor(role) {
+  if (!partnerReady(role)) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
+  if (!spectatorReady()) return 'ESPECTADOR';
+  return null;
+}
+
 function tutorialExamined(id) {
   if (window.coopOperator?.examined?.ok) return true;
   return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
@@ -678,7 +692,7 @@ AFRAME.registerComponent('training-tape', {
     const nowMs = performance.now();
     this.applyBlackout(nowMs);
     if (this.state === 'partner') {
-      if (partnerReady(this.data.role)) {
+      if (!waitingFor(this.data.role)) {
         this.state = 'playing';
         this.bed.pause();
         window.tutorialSfx('step');
@@ -735,7 +749,8 @@ AFRAME.registerComponent('training-tape', {
     const blinkOn = Math.floor(time / 450) % 2 === 0;
     const partner = this.state === 'partner';
     const code = window.quantumCoop?.code || '';
-    const key = `${partner}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
+    const missing = partner ? waitingFor(this.data.role) : null;
+    const key = `${partner}:${missing}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -756,13 +771,15 @@ AFRAME.registerComponent('training-tape', {
       const operator = this.data.role === 'operator';
       ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
       ctx.font = 'bold 40px monospace';
-      ctx.fillText(operator ? 'AGUARDANDO O EXPLORADOR' : 'AGUARDANDO O OPERADOR', width / 2, 54, width - 40);
+      ctx.fillText(`AGUARDANDO O ${missing || (operator ? 'EXPLORADOR' : 'OPERADOR')}`, width / 2, 54, width - 40);
       ctx.fillStyle = '#e8e2c4';
       ctx.font = 'bold 30px monospace';
-      ctx.fillText(operator && code ? `CÓDIGO DA SALA: ${code}` : 'CONECTANDO À SALA...', width / 2, 116, width - 40);
+      let line = operator && code ? `CÓDIGO DA SALA: ${code}` : 'CONECTANDO À SALA...';
+      if (missing === 'ESPECTADOR') line = code ? `ABRA espectador.html?sala=${code}` : 'ABRA O espectador.html COM O CÓDIGO';
+      ctx.fillText(line, width / 2, 116, width - 40);
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
-      ctx.fillText('A FITA COMEÇA QUANDO OS DOIS ESTIVEREM NA SALA', width / 2, 166, width - 40);
+      ctx.fillText('A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
     } else if (checking) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 72px monospace';

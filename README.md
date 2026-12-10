@@ -184,12 +184,15 @@ conexão.
   a lado, explorador à esquerda e operador à direita. Cada jogador transmite a
   própria tela com o som do jogo (incluindo no Quest) e a voz em separado, então
   cada voz toca uma vez e o som de cada um fica do seu lado. O espectador pode
-  abrir o microfone para falar com os dois (botão de mute; a voz dele chega
-  limpa, sem o efeito de rádio) e muda a resolução (240p a 720p) e o fps (10 a
+  abrir o microfone com três botões embaixo das telas (só o explorador, os dois
+  ou só o operador; a voz dele chega limpa, sem o efeito de rádio) e muda a resolução (240p a 720p) e o fps (10 a
   30) ao vivo; `&res=240&fps=10` já entra mais leve. A trilha toca nos dois
   jogos, então aparece duas vezes, uma de cada lado. O vídeo precisa da conexão
   direta: no plano B (pelo servidor) o espectador não recebe as telas. A tela
-  do operador mostra quantos estão assistindo.
+  do operador mostra quantos estão assistindo. A fita de treinamento de cada
+  jogador espera, além do parceiro, a imagem dele chegar no espectador
+  (faixa AGUARDANDO O ESPECTADOR); para testar sem espectador, abra o jogo com
+  `?espectador=nao`.
 
 ## Vertical slice do duo (3 minutos e meio)
 

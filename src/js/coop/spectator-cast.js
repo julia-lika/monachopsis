@@ -121,6 +121,11 @@ function createScreen() {
 export function spectatorCast({ peer, role, micStream }) {
   const label = role === 'host' ? 'operador' : 'explorador';
   const spectators = new Map();
+  // Espectadores que já estão recebendo a imagem deste jogador (o espectador
+  // avisa com 'cast-ok' quando os quadros chegam). A fita de treinamento
+  // (training-tape.js) só começa quando há pelo menos um.
+  const watching = new Set();
+  window.quantumSpectatorCast = { watching: () => watching.size > 0 };
   let screen = null;
   const voiceOut = new Audio();
   voiceOut.autoplay = true;
@@ -201,6 +206,7 @@ export function spectatorCast({ peer, role, micStream }) {
     const entry = spectators.get(id);
     if (!entry) return;
     spectators.delete(id);
+    watching.delete(id);
     entry.calls.forEach((call) => { try { call.close(); } catch { /* ok */ } });
     if (!spectators.size) voiceOut.srcObject = null;
   }
@@ -220,6 +226,7 @@ export function spectatorCast({ peer, role, micStream }) {
   function control(conn) {
     conn.on('data', (message) => {
       if (message?.t === 'cast-config') ensureScreen().setConfig(message);
+      if (message?.t === 'cast-ok' && spectators.has(conn.peer)) watching.add(conn.peer);
     });
   }
 
