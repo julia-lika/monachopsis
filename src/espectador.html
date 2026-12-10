@@ -192,7 +192,7 @@
           video.play().catch(() => {});
           box.querySelector('.empty').hidden = true;
           route(stream, panFor(role));
-          status(`Assistindo a sala ${$('code').value}.`);
+          status(audio.state === 'running' ? `Assistindo a sala ${$('code').value}.` : `Assistindo a sala ${$('code').value} (clique na página para ligar o som)`);
         });
         call.on('close', () => {
           const box = document.querySelector(`.screen[data-role="${role}"]`);
@@ -271,6 +271,17 @@
     $('height').addEventListener('change', sendConfig);
     $('fps').addEventListener('change', sendConfig);
     $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
+    // Ao recarregar com ?sala= a página entra sozinha e o vídeo volta, mas o
+    // navegador só libera o som depois de um clique ou tecla na página.
+    const unlockAudio = () => {
+      if (audio.state === 'running') return;
+      audio.resume().then(() => {
+        if (audio.state === 'running' && $('status').textContent.endsWith('(clique na página para ligar o som)')) {
+          status(`Assistindo a sala ${$('code').value}.`);
+        }
+      }).catch(() => {});
+    };
+    ['pointerdown', 'keydown', 'touchend'].forEach((type) => document.addEventListener(type, unlockAudio));
     if (params.get('sala')) join();
   </script>
 </body>
