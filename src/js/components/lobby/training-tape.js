@@ -16,8 +16,8 @@
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
 const TRAINING_TAPES = {
-  operator: 'assets/video/tutorial-operador.mp4?v=fita2',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=fita2',
+  operator: 'assets/video/tutorial-operador.mp4?v=misto1',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=misto1',
 };
 // Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
