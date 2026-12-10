@@ -257,7 +257,8 @@ AFRAME.registerComponent('coop-tutorial', {
   // Seta amarela girando em cima de cada peça que o operador ainda não olhou.
   updateArrows(missing, ctx, now) {
     const scene = this.el.sceneEl.object3D;
-    const pending = new Set(missing || []);
+    // No treinamento imersivo (training-tape.js), as peças ainda no escuro ficam sem seta.
+    const pending = new Set((missing || []).filter((id) => !window.trainingBlackout?.hides?.(id)));
     this.arrows.forEach((arrow, id) => { arrow.visible = pending.has(id); });
     if (!ctx) return;
     pending.forEach((id) => {
@@ -365,7 +366,9 @@ AFRAME.registerComponent('coop-tutorial', {
     const progress = operator ? this.syncExamined(now) : null;
     if (operator) this.updateArrows(progress && !progress.ok ? progress.missing : null, ctx, now);
     // Lembrete do que falta, quando nenhuma dica nova sai.
-    if (progress && !progress.ok && !chosen && now - this.missingAt >= MISSING_REPEAT_MS && now - this.lastShown >= GAP_MS) {
+    // No escuro do treinamento imersivo quem guia é a fita: sem o lembrete das setas.
+    const dark = Boolean(window.trainingBlackout?.active?.());
+    if (!dark && progress && !progress.ok && !chosen && now - this.missingAt >= MISSING_REPEAT_MS && now - this.lastShown >= GAP_MS) {
       this.showMissing(progress, now);
       return;
     }
