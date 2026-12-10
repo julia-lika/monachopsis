@@ -21,6 +21,10 @@
     .screen.hearing .tag::after { content: ' · OUVINDO VOCÊ'; color: var(--accent); }
     .screen .talk.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
     .screen .empty { position: absolute; color: var(--mute); font-size: 22px; text-align: center; padding: 20px; }
+    #mics { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 0 8px 8px; }
+    #mics .mic { justify-self: center; min-width: 230px; min-height: 44px; font-size: 20px; border-color: var(--line); color: var(--mute); }
+    #mics .mic[data-target="ambos"] { min-width: 200px; }
+    #mics .mic.on { background: var(--accent); color: #031006; border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
     footer { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
     label { display: inline-flex; gap: 6px; align-items: center; color: var(--mute); }
     input, select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 10px; min-height: 36px; }
@@ -55,15 +59,16 @@
       <span class="empty">Esperando o operador transmitir…</span>
     </section>
   </main>
+  <!-- Microfone do espectador: cada botão fica embaixo da tela de quem ouve. -->
+  <nav id="mics">
+    <button class="mic" data-target="explorador">MIC → EXPLORADOR</button>
+    <button class="mic" data-target="ambos">MIC → OS DOIS</button>
+    <button class="mic" data-target="operador">MIC → OPERADOR</button>
+  </nav>
   <footer>
-    <button id="mic" class="danger">MICROFONE DESLIGADO</button>
     <span id="meter" title="Nível do seu microfone"><i></i></span>
-    <label>Falar com
-      <select id="talk-to"><option value="ambos" selected>os dois</option><option value="explorador">só o explorador</option><option value="operador">só o operador</option></select>
-    </label>
     <label>Jogo <input id="vol-game" type="range" min="0" max="1.5" step="0.05" value="1"></label>
     <label>Vozes <input id="vol-voice" type="range" min="0" max="2" step="0.05" value="1.2"></label>
-    <label><input id="pan" type="checkbox" checked> Explorador à esquerda, operador à direita</label>
     <label>Resolução
       <select id="height"><option value="240">240p</option><option value="360" selected>360p</option><option value="480">480p</option><option value="720">720p</option></select>
     </label>
@@ -97,13 +102,14 @@
     let peer = null;
     let mic = null;
     let micOn = false;
+    let target = null; // quem ouve o microfone: 'explorador', 'operador', 'ambos' ou null (mudo)
     let silent = null;
     // Uma cópia da faixa do microfone para cada jogador: assim dá para falar só
     // com o explorador, só com o operador ou com os dois (a cópia de quem não
     // deve ouvir fica desligada e manda silêncio).
     const micTracks = {};
     const roleOf = (call) => (call.metadata?.role === 'operador' ? 'operador' : 'explorador');
-    const hears = (role) => $('talk-to').value === 'ambos' || $('talk-to').value === role;
+    const hears = (role) => target === 'ambos' || target === role;
     function micTrack(role) {
       if (!mic) return null;
       if (!micTracks[role]) micTracks[role] = mic.getAudioTracks()[0].clone();
@@ -112,10 +118,11 @@
     function applyMic() {
       mic?.getAudioTracks().forEach((track) => { track.enabled = micOn; });
       Object.entries(micTracks).forEach(([role, track]) => { track.enabled = micOn && hears(role); });
-      const who = { ambos: 'OS DOIS', explorador: 'SÓ O EXPLORADOR', operador: 'SÓ O OPERADOR' }[$('talk-to').value];
-      $('mic').textContent = micOn ? `MICROFONE ABERTO: ${who} (CLIQUE PARA MUTAR)` : 'MICROFONE DESLIGADO';
-      $('mic').classList.toggle('on', micOn);
-      $('mic').classList.toggle('danger', !micOn);
+      document.querySelectorAll('#mics .mic').forEach((button) => {
+        const on = micOn && button.dataset.target === target;
+        button.classList.toggle('on', on);
+        button.title = on ? 'Microfone aberto: clique para mutar' : 'Clique para abrir o microfone';
+      });
       document.querySelectorAll('.screen').forEach((box) => box.classList.toggle('hearing', micOn && hears(box.dataset.role)));
     }
 
@@ -128,7 +135,7 @@
         pans[role] = audio.createStereoPanner();
         pans[role].connect(gameBus);
       }
-      pans[role].pan.value = $('pan').checked ? (role === 'explorador' ? -0.7 : 0.7) : 0;
+      pans[role].pan.value = role === 'explorador' ? -0.7 : 0.7;
       return pans[role];
     }
     const voicePans = {};
@@ -137,7 +144,7 @@
         voicePans[role] = audio.createStereoPanner();
         voicePans[role].connect(voiceBus);
       }
-      voicePans[role].pan.value = $('pan').checked ? (role === 'explorador' ? -0.35 : 0.35) : 0;
+      voicePans[role].pan.value = role === 'explorador' ? -0.35 : 0.35;
       return voicePans[role];
     }
 
@@ -262,7 +269,7 @@
     }
 
     let micAnalyser = null;
-    async function toggleMic() {
+    async function toggleMic(clicked) {
       audio.resume().catch(() => {});
       if (!mic) {
         try {
@@ -277,20 +284,19 @@
         voiceCalls.forEach((call) => {
           call.peerConnection?.getSenders().find((sender) => sender.track?.kind === 'audio' || sender.track === null)?.replaceTrack(micTrack(roleOf(call))).catch(() => {});
         });
-        micOn = false;
       }
-      micOn = !micOn;
+      // Mesmo botão de novo: muta. Outro botão: abre para quem ele indica.
+      target = target === clicked ? null : clicked;
+      micOn = target !== null;
       applyMic();
     }
 
     $('join').addEventListener('click', join);
     $('code').addEventListener('keydown', (event) => { if (event.key === 'Enter') join(); });
-    $('mic').addEventListener('click', toggleMic);
-    $('talk-to').addEventListener('change', applyMic);
+    document.querySelectorAll('#mics .mic').forEach((button) => button.addEventListener('click', () => toggleMic(button.dataset.target)));
     $('vol-game').addEventListener('input', () => { gameBus.gain.value = Number($('vol-game').value); });
     $('vol-voice').addEventListener('input', () => { voiceBus.gain.value = Number($('vol-voice').value); });
     voiceBus.gain.value = Number($('vol-voice').value);
-    $('pan').addEventListener('change', () => { Object.keys(pans).forEach(panFor); Object.keys(voicePans).forEach(voicePan); });
     $('height').addEventListener('change', sendConfig);
     $('fps').addEventListener('change', sendConfig);
     $('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
