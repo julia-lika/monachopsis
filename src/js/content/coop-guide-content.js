@@ -56,7 +56,7 @@ export const OPERATOR_PANELS = {
     panel('nearA', 'ARQUIVO // REPELENTE', 'O FINAL', [
       'O explorador vem até você.',
       '',
-      '• Ele traz a lata pela fase 2.',
+      '• Ele traz a lata pela fase 3.',
       '• Borrifa nos partygoers.',
       '• A porta abre e vocês se encontram.',
     ], IMG.repellent),

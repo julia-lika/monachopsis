@@ -135,6 +135,10 @@ conexão.
   instruções que ficavam no notebook agora são painéis na parede, com imagem
   (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.
+- **Perseguição no duo**: a Bactéria vai atrás do explorador a ~1,5 m/s de
+  longe e ~2,0 m/s caçando (a até 7 células; no solo normal, ~1,2 e ~1,6 m/s a
+  até 5), e o umibozu caça a 2,1 m/s (no solo, 1,35). O explorador anda a
+  ~2,2 m/s e nada a 3 m/s: dá para fugir, mas parar é perigoso.
 - **Objetivos do operador**: na mesma legenda verde, durante a partida, o que
   fazer agora, por ordem de urgência: partygoer no corredor com a porta aberta
   (feche no vermelho), explorador preso (corra até a varredura, com a recarga
@@ -156,10 +160,10 @@ conexão.
   direta: no plano B (pelo servidor) o espectador não recebe as telas. A tela
   do operador mostra quantos estão assistindo.
 
-## Vertical slice do duo (3 minutos)
+## Vertical slice do duo (4 minutos)
 
 Para quem joga o cooperativo pela primeira vez (apresentações, testes com
-público). Na tela inicial, **VERTICAL SLICE · 3 MIN** abre o mesmo painel de
+público). Na tela inicial, **VERTICAL SLICE · 4 MIN** abre o mesmo painel de
 papéis: o operador clica em SER O OPERADOR e o explorador digita o código, como
 no duo normal. Quem decide o modo é a sala do operador; `?slice` na URL já abre
 o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.js`).
@@ -174,7 +178,10 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
   o mapa em verde-água e o umibozu quando ele chega perto). Um corte que sempre
   colapsa em parede e, logo depois, um corte com aviso longo, e o telão manda o
   operador correr até a VARREDURA.
-- **Fase 2, o pico, nas Backrooms**: a lata do repelente e uma Água de Amêndoa
+- **Fase 2, mais funda, nas Poolrooms**: o umibozu caça de novo e a IA corta o
+  caminho duas vezes com aviso curto (sem jaula, porque na água funda o
+  explorador se afogaria preso).
+- **Fase 3, o pico, nas Backrooms**: a lata do repelente e uma Água de Amêndoa
   ficam no caminho até a porta. Pegou a lata (ou passaram 28 s), a IA prende o
   explorador numa jaula e, ao mesmo tempo, um partygoer vem pelo corredor do
   operador: correr até a varredura ou fechar a porta, que gasta a energia do
@@ -182,7 +189,7 @@ o painel nesse modo. A configuração fica em `SLICE` (`src/js/coop/coop-world.j
 - **Final**: o corredor com os partygoers, o repelente, a porta abre e os
   créditos mostram o tempo, quantas vezes o labirinto tentou prender a dupla,
   as paredes que fecharam e as varreduras (também no telão do operador).
-- Sem as fases 2 a 4 e sem visitas aleatórias do partygoer. O limbo do anjo
+- 3 fases em vez de 5 e sem visitas aleatórias do partygoer. O limbo do anjo
   continua: zerar a sanidade leva a Waldosia e Opia, como no duo normal.
 - A IA é roteirizada: não lê nem grava a tabela de Q-learning. A semente é
   fixa (`SLICE.seed`, ou `?semente=N`), então os labirintos são sempre os

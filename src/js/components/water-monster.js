@@ -15,6 +15,9 @@ AFRAME.registerComponent('water-monster', {
     // dá para fugir.
     speed: { type: 'number', default: 0.6 },
     huntSpeed: { type: 'number', default: 1.35 },
+    // No duo ele vai atrás mais rápido (ainda abaixo dos 3 m/s do nado).
+    duoSpeed: { type: 'number', default: 0.9 },
+    duoHuntSpeed: { type: 'number', default: 2.1 },
     // Encostou: a menos disto (m, do centro dele até a cabeça do jogador) ele
     // tira sanidade. Ele para um pouco antes de entrar na câmera.
     touchRadius: { type: 'number', default: 1.7 },
@@ -336,7 +339,9 @@ AFRAME.registerComponent('water-monster', {
       const dx = goal.x - position.x;
       const dz = goal.z - position.z;
       const distance = Math.hypot(dx, dz);
-      const step = (hunting ? this.data.huntSpeed : this.data.speed) * dt;
+      const duo = Boolean(window.quantumCoop?.active);
+      const speed = hunting ? (duo ? this.data.duoHuntSpeed : this.data.huntSpeed) : (duo ? this.data.duoSpeed : this.data.speed);
+      const step = speed * dt;
       if (distance <= step) {
         position.x = goal.x;
         position.z = goal.z;

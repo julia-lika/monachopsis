@@ -27,9 +27,10 @@ import {
   AGENT_MESSAGE,
   CAMPAIGN,
   difficulty,
+  DUO_PACE,
   isFinalFloor,
   isHardFloor,
-} from './campaign.js?v=20261127-2';
+} from './campaign.js?v=pool2';
 import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
 import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
@@ -324,7 +325,7 @@ function isEnraged() {
 function syncCampaign() {
   const solo = soloCampaign();
   const floor = game.current.floor;
-  const pace = difficulty(solo ? floor : 0, solo && game.current.agentFound);
+  const pace = coop() ? { ...DUO_PACE } : difficulty(solo ? floor : 0, solo && game.current.agentFound);
   window.quantumPlayer.difficulty = pace;
   const free = exploring();
   window.quantumPlayer.agent = {

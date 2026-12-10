@@ -3,7 +3,7 @@
 // explorador os arquivos (partygoers e repelente) são placas fixas e o
 // computador some; os do operador também viraram painéis na parede (OPERATOR_PANELS,
 // em coop-guide-content.js). A Bactéria e o
-// umibozu ficam só nas TVs. Textos curtos: o slice inteiro dura ~3 minutos.
+// umibozu ficam só nas TVs. Textos curtos: o slice inteiro dura ~4 minutos.
 // Publicado em window.QB_SLICE_CONTENT para os componentes sem import
 // (lobby-computer.js).
 
@@ -34,7 +34,7 @@ export const SLICE_SIGNS = {
   },
   repellent: {
     title: 'ARQUIVO // REPELENTE', subtitle: 'O FINAL',
-    body: 'A lata está no caminho da fase 2.\n\n• Pegue e leve até o operador.\n• Partygoers na porta dele? Borrife.\n• Paredes roxas? Fale com ele.',
+    body: 'A lata está no caminho da fase 3.\n\n• Pegue e leve até o operador.\n• Partygoers na porta dele? Borrife.\n• Paredes roxas? Fale com ele.',
     image: 'assets/img/pc/repelente.png',
     width: 1.4, height: 0.95, fontSize: 29,
   },
@@ -45,7 +45,7 @@ export const SLICE_SIGNS = {
 export const SLICE_FILES = {
   explorer: [
     {
-      title: 'FASE 1 // POOLROOMS', subtitle: 'NADAR',
+      title: 'FASES 1 E 2 // POOLROOMS', subtitle: 'NADAR',
       body: [
         'O chão some. É água funda.',
         '',
@@ -69,9 +69,9 @@ export const SLICE_FILES = {
       image: 'partygoer',
     },
     {
-      title: 'FASE 2 // REPELENTE', subtitle: 'O FINAL',
+      title: 'FASE 3 // REPELENTE', subtitle: 'O FINAL',
       body: [
-        'A lata está no caminho da fase 2.',
+        'A lata está no caminho da fase 3.',
         '',
         '• Pegue e leve até o operador.',
         '• Partygoers na porta dele? Borrife.',
