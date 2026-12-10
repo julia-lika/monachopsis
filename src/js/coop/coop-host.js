@@ -94,6 +94,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   window.coopSliceSummary = null;
 
   const host = {
+    examined: { done: 0, total: 1, ok: new URLSearchParams(location.search).get('tutorial') === 'pular' },
     world,
     link: null,
     code,
@@ -240,6 +241,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         host.explorerVr = Boolean(message.vr);
         record('explorer-hello', { vr: host.explorerVr });
         sendFloor('start');
+        send({ t: 'examined', ...host.examined });
         break;
       case 'pos': {
         if (![message.x, message.z, message.dirX, message.dirZ].every(Number.isFinite)) return;
@@ -274,6 +276,11 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         break;
       }
       case 'stairs': {
+        // Lobby: o explorador só sai depois que o operador examinar a sala dele.
+        if (world.state.kind === 'lobby' && !host.examined.ok) {
+          send({ t: 'examined', ...host.examined, blocked: true });
+          break;
+        }
         const from = world.state.floor;
         if (world.state.kind === 'phase') endPhase('door');
         if (world.nextFloor(now)) {
@@ -408,6 +415,20 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   // Posição do operador no lobby: o explorador o vê ao chegar na sala dele.
   host.setOperatorPose = (pose) => {
     host.operatorPose = pose;
+  };
+  // Tutorial do operador (coop-tutorial.js): quantas peças da sala ele já
+  // examinou. Libera a saída do lobby do explorador quando chega ao total.
+  // ?tutorial=pular libera direto (testes).
+  host.setExamined = (done, total) => {
+    const ok = done >= total || params.get('tutorial') === 'pular';
+    if (host.examined.done === done && host.examined.total === total && host.examined.ok === ok) return;
+    const unlocked = ok && !host.examined.ok;
+    host.examined = { done, total, ok };
+    if (unlocked) {
+      record('room-examined', { done, total });
+      log('Sala examinada: o explorador pode sair do lobby');
+    }
+    send({ t: 'examined', ...host.examined });
   };
   host.setOperatorVr = (vr) => {
     if (vr === host.operatorVr) return;

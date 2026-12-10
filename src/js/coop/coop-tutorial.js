@@ -1,11 +1,16 @@
 // Tutorial do duo: legendas curtas na parte de baixo da tela (a mesma legenda
-// das dicas, canvas-text style: subtitle), que aparecem uma vez cada, no
-// momento certo: quando o jogador chega perto (ou olha) para a peça que a dica
-// explica. A primeira dica de cada papel (andar no lugar no VR, andar pela
-// sala) sai de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
+// das dicas, canvas-text style: subtitle), no momento certo: quando o jogador
+// chega perto (ou olha) para a peça que a dica explica. Elas reaparecem toda
+// vez que ele volta a chegar perto (com um intervalo mínimo por peça) e param
+// de vez quando a partida começa (o explorador entra na primeira fase).
+// Cada peça em que o operador chega perto conta como EXAMINADA: o explorador
+// só sai do lobby quando o operador examina todas (coop-host.js setExamined).
+// A primeira dica de cada papel (andar no lugar no VR, andar pela sala) sai
+// de phase-zero.js quando o jogo começa; daqui vêm as seguintes.
 //
 // Operador: QPS (duo completo), mesa/telão, porta do corredor, painel da
-// porta, botão de varredura e microfone. Explorador: o rádio.
+// porta, botão de varredura e microfone. Explorador: Q-LINK, visor, a saída do
+// lobby e o rádio.
 //
 // Cada dica emite `interaction-hint` com `tutorial: true`: phase-zero.js segura
 // a legenda por alguns segundos (os avisos comuns esperam a vez). Entre uma
@@ -17,11 +22,15 @@
 // parede nova da IA, limbo e o começo de cada fase. Os urgentes repetem a cada
 // poucos segundos com a contagem atualizada; enquanto um objetivo urgente está
 // na tela, as dicas do tutorial esperam.
-import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=pool2';
+import { OBJECTIVE_TEXT, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial5';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).
 const GAP_MS = 8000;
+// Dica que reaparece (o jogador voltou para perto da peça): intervalo menor
+// entre dicas e um mínimo por peça, para não repetir ao ficar na borda.
+const REPEAT_GAP_MS = 3000;
+const STEP_COOLDOWN_MS = 20000;
 // Duo completo: se o operador não for até o QPS, a dica aparece mesmo assim.
 const QPS_FALLBACK_MS = 16000;
 // Explorador: a dica do rádio vem depois da dica de andar.
@@ -87,7 +96,9 @@ const OPERATOR_STEPS = [
   {
     id: 'qps',
     skip: () => window.quantumCoop?.slice || window.quantumPlayer?.qpsLinked,
-    when: (ctx) => near(document.querySelector('[data-item="qps"]')?.object3D, 1.8) || ctx.elapsed > QPS_FALLBACK_MS,
+    when: (ctx) => near(document.querySelector('[data-item="qps"]')?.object3D, 1.8),
+    // Se ele não for até o QPS, a dica aparece uma vez mesmo assim.
+    fallback: (ctx) => ctx.elapsed > QPS_FALLBACK_MS,
   },
   {
     id: 'desk',
@@ -113,11 +124,30 @@ const OPERATOR_STEPS = [
   },
 ];
 
+// Painel do lobby do explorador (duo completo ou slice) com esta chave.
+function lobbySign(key) {
+  return document.querySelector(`[data-duo-sign="${key}"], [data-slice-sign="${key}"]`)?.object3D;
+}
+const inExplorerLobby = () => window.quantumPlayer?.floor === 0 && window.quantumCoop?.kind === 'lobby';
+
 const EXPLORER_STEPS = [
+  {
+    id: 'qlink',
+    when: () => inExplorerLobby() && (near(lobbySign('qlink'), 1.8) || near(document.querySelector('[data-item="qlink"]')?.object3D, 1.5)),
+  },
+  {
+    id: 'visor',
+    when: () => inExplorerLobby() && (near(lobbySign('visor'), 1.8) || near(document.querySelector('[data-item="visor"]')?.object3D, 1.5)),
+  },
+  {
+    id: 'exit',
+    when: () => inExplorerLobby() && near(document.getElementById('stairs')?.object3D, 2.6),
+  },
   {
     id: 'voice',
     skip: () => window.quantumCoop?.kind === 'arrival',
-    when: (ctx) => ctx.elapsed > VOICE_AFTER_MS,
+    when: () => false,
+    fallback: (ctx) => ctx.elapsed > VOICE_AFTER_MS,
   },
 ];
 
@@ -169,7 +199,13 @@ AFRAME.registerComponent('coop-tutorial', {
     this.objectiveKey = null;
     this.objectiveAt = 0;
     this.objectivesSeen = new Set();
-    this.done = new Set();
+    // Por dica: `armed` = pode aparecer (o jogador saiu de perto desde a
+    // última vez), `at` = quando apareceu, `fallback` = a versão por tempo já saiu.
+    this.steps = {};
+    // Peças da sala que o operador já examinou (chegou perto ou olhou).
+    this.examined = new Set();
+    this.examinedSent = '';
+    this.stopped = false;
     this.startedAt = null;
     this.lastShown = 0;
     this.lastCheck = 0;
@@ -212,7 +248,9 @@ AFRAME.registerComponent('coop-tutorial', {
     const operator = coop.role === 'operator';
     // Objetivos do operador: valem antes das dicas do tutorial.
     if (operator && this.showObjective(now)) return;
-    if (now - this.lastShown < GAP_MS || !headPose()) return;
+    // A partida começou (o explorador entrou na primeira fase): fim do tutorial.
+    if (!this.stopped && (operator ? window.coopOperator?.world?.state?.kind === 'phase' : coop.kind === 'phase')) this.stopped = true;
+    if (this.stopped || !headPose()) return;
     let ctx;
     if (operator) {
       if (player.floor !== 0) return;
@@ -223,11 +261,58 @@ AFRAME.registerComponent('coop-tutorial', {
     }
     ctx.elapsed = now - this.startedAt;
     const steps = operator ? OPERATOR_STEPS : EXPLORER_STEPS;
-    const step = steps.find((item) => !this.done.has(item.id) && !item.skip?.() && item.when(ctx));
-    if (!step) return;
-    this.done.add(step.id);
+    let chosen = null;
+    let byTime = false;
+    steps.forEach((item) => {
+      const state = this.steps[item.id] || (this.steps[item.id] = { armed: true, at: -Infinity, fallback: false });
+      // QPS já conectado (ou o slice, que já vem com ele) vale como examinado.
+      if (operator && item.id === 'qps' && item.skip?.()) this.examined.add(item.id);
+      if (item.skip?.()) return;
+      const inside = item.when(ctx);
+      if (operator && inside) this.examined.add(item.id);
+      // Saiu de perto: a dica pode voltar na próxima vez que ele chegar.
+      if (!inside) {
+        state.armed = true;
+        if (!chosen && !state.fallback && state.at === -Infinity && item.fallback?.(ctx)) {
+          chosen = item;
+          byTime = true;
+        }
+        return;
+      }
+      if (!chosen && state.armed && now - state.at >= STEP_COOLDOWN_MS) chosen = item;
+    });
+    const progress = operator ? this.syncExamined() : null;
+    if (!chosen) return;
+    const state = this.steps[chosen.id];
+    // A primeira vez de cada dica respeita o intervalo longo; as que voltam, o curto.
+    const gap = state.at === -Infinity ? GAP_MS : REPEAT_GAP_MS;
+    if (now - this.lastShown < gap) return;
+    state.armed = false;
+    state.at = now;
+    if (byTime) state.fallback = true;
     this.lastShown = now;
-    this.el.sceneEl.emit('interaction-hint', { text: pick(TUTORIAL_TEXT[step.id]), tutorial: true });
+    // Operador: a dica diz quanto da sala falta examinar para liberar o explorador.
+    const tail = progress && !progress.ok ? ` (${progress.done}/${progress.total} examinados)` : '';
+    const entry = TUTORIAL_TEXT[chosen.id];
+    const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
+    this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
+  },
+
+  // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.
+  syncExamined() {
+    const host = window.coopOperator;
+    const total = OPERATOR_STEPS.length;
+    const done = OPERATOR_STEPS.filter((item) => this.examined.has(item.id)).length;
+    const key = `${done}/${total}`;
+    if (host?.setExamined && key !== this.examinedSent) {
+      this.examinedSent = key;
+      host.setExamined(done, total);
+      if (done >= total) {
+        this.lastShown = performance.now();
+        this.el.sceneEl.emit('interaction-hint', { text: TUTORIAL_TEXT.examined, tutorial: true });
+      }
+    }
+    return { done, total, ok: done >= total };
   },
 
   // Mostra (ou repete) o objetivo do momento. Devolve true enquanto houver um

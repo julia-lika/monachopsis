@@ -8,7 +8,7 @@ import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=pool2';
-import { EXPLORER_GUIDE } from '../content/coop-guide-content.js?v=pool2';
+import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial5';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -113,6 +113,10 @@ function showQuantum(message) {
 const DUO_PANEL_FOR = [
   [/^FASE 0/, 'mission'],
   [/^ENTIDADE/, 'partygoers'],
+  // Tutorial do relógio e do visor, acima das mesas deles, e a placa da saída.
+  [/^ESTAÇÃO 1/, 'qlink'],
+  [/^ESTAÇÃO 2/, 'visor'],
+  [/^SAÍDA/, 'exit'],
 ];
 function tidyLobby() {
   const coop = window.quantumCoop;
@@ -173,6 +177,11 @@ const SLICE_PANEL_FOR = [
   [/^ESTAÇÃO 1/, 'repellent'],
   [/^ESTAÇÃO 2/, 'partygoers'],
   [/^ENTIDADE/, 'tv'],
+  // Sem mesas no slice: o relógio e o visor ganham painéis nas paredes livres
+  // (onde ficavam a placa da Água de Amêndoa e a da estação do QPS).
+  [/^ÁGUA DE AMÊNDOA/, 'qlink'],
+  [/^ESTAÇÃO 3/, 'visor'],
+  [/^SAÍDA/, 'exit'],
 ];
 function tidySliceLobby() {
   document.querySelectorAll('[terminal-panel]').forEach((el) => {
@@ -186,7 +195,7 @@ function tidySliceLobby() {
     el.object3D.visible = true;
     if (el.dataset.sliceSign) return;
     el.dataset.sliceSign = key;
-    const sign = SLICE_SIGNS[key];
+    const sign = SLICE_SIGNS[key] || EXPLORER_GUIDE_SLICE[key];
     el.setAttribute('terminal-panel', {
       title: sign.title,
       subtitle: sign.subtitle,
@@ -318,6 +327,16 @@ function sendPosition() {
   });
 }
 
+// Porta do lobby trancada: o operador ainda está examinando a sala dele.
+let lockedAt = 0;
+function lobbyLocked() {
+  const now = performance.now();
+  if (now - lockedAt < 2000) return;
+  lockedAt = now;
+  const examined = window.quantumCoop?.examined || { done: 0, total: 6 };
+  document.querySelector('a-scene')?.emit('interaction-hint', { text: TUTORIAL_TEXT.waitOperator(examined), urgent: true });
+}
+
 function handleMessage(message) {
   if (!message || typeof message !== 'object') return;
   switch (message.t) {
@@ -359,6 +378,18 @@ function handleMessage(message) {
         time: typeof message.time === 'string' ? message.time.slice(0, 8) : '0:00',
       };
       break;
+    case 'examined': {
+      // Quanto da sala o operador já examinou: a porta do lobby só libera no fim.
+      const before = window.quantumCoop.examined;
+      const examined = { done: Number(message.done) || 0, total: Number(message.total) || 1, ok: Boolean(message.ok) };
+      window.quantumCoop.examined = examined;
+      const lobby = window.quantumCoop.kind === 'lobby' && window.quantumPlayer?.active;
+      if (message.blocked) lobbyLocked();
+      else if (lobby && examined.ok && before && !before.ok) {
+        document.querySelector('a-scene')?.emit('interaction-hint', { text: TUTORIAL_TEXT.roomReady, urgent: true });
+      }
+      break;
+    }
     case 'power': {
       // Porta/luz do corredor do operador: gastam a energia do seu visor.
       const before = window.quantumCoop.operatorPower;
@@ -484,6 +515,7 @@ function bind() {
     if (window.quantumCoop?.role === 'explorer') window.quantumCoop.energy = energy;
   });
   scene()?.addEventListener('maze-world-updated', () => window.setTimeout(() => { updateOperatorRoom(); tidyLobby(); }, 0));
+  scene()?.addEventListener('coop-lobby-locked', lobbyLocked);
   window.setInterval(() => { updateOperatorRoom(); tidyLobby(); }, 1000);
   window.setInterval(updateAmbience, 500);
   $('coop-enter').addEventListener('click', enterGame);

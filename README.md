@@ -127,11 +127,21 @@ conexão.
   `index.html?transporte=local&operador&sala=TEST` e `index.html?transporte=local&sala=TEST`
   (`operador.html` também leva ao jogo como operador)
   (sem voz).
-- **Tutorial**: legendas curtas na parte de baixo da tela, uma vez cada, no
-  momento certo. No começo: andar no lugar (VR) e, para o operador, andar pela
+- **Tutorial**: legendas curtas na parte de baixo da tela, no momento certo:
+  cada uma reaparece sempre que o jogador volta a chegar perto da peça (no
+  máximo uma vez a cada 20 s) e todas param quando a partida começa (o
+  explorador entra na primeira fase). O explorador só sai do lobby depois que o
+  operador examinar a sala inteira (chegar perto de cada peça: QPS, mesa e
+  telão, porta, painel da porta, varredura e microfone); as dicas do operador
+  mostram o progresso (ex.: 3/6 examinados) e a porta do explorador avisa que
+  está esperando. `?tutorial=pular` no link do operador libera direto (testes). No começo: andar no lugar (VR) e, para o operador, andar pela
   sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
   olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
-  de varredura e o microfone; o explorador recebe a dica do rádio. As
+  de varredura e o microfone; o explorador recebe dicas do Q-LINK, do visor e
+  da saída ao chegar perto, e a do rádio. No lobby do explorador, painéis
+  ARQUIVO // Q-LINK e ARQUIVO // VISOR ZETA explicam o relógio e os óculos
+  (acima das mesas no duo completo; nas paredes livres no slice) e uma placa
+  marca a SAÍDA. As
   instruções que ficavam no notebook agora são painéis na parede, com imagem
   (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.
