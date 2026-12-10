@@ -198,6 +198,18 @@ Provided by the project owner (original file names kept as reference):
   player picks up an Almond Water bottle (desktop and VR).
 - `audio/gear-pickup.mp3`: one pickup cut from "pickup plastic object"
   (freesound_community, 91036). Plays when picking up the QPS, Q-LINK or Zeta Visor.
+- `audio/menu-beep.mp3`: "menu_beep_short_snap" (liecio, 533778, Pixabay). Plays
+  on every button of the start menu (HTML and VR).
+- `audio/training-documentary.mp3`: "degraded old sound documentary style"
+  (liecio, 109764, Pixabay), mono 64 kbps. Background of the training tapes: it
+  is mixed into both tutorial videos and loops quietly while a tape waits for
+  the player's command.
+- `audio/tutorial-step.mp3`: "atari style vibration 4" (freesound_community,
+  103603, Pixabay). The next tutorial step: it is in the tapes at the start of
+  each step and plays when a new duo tutorial hint shows for the first time.
+- `audio/tutorial-done.mp3`: "collect points" (liecio, 190037, Pixabay). Plays
+  when the player completes a tutorial step (the tape's ✓ and each piece of the
+  operator's room examined).
 - `audio/computer-click.mp3`: "computer mouse click" (universfield, 352734).
   Plays when the lobby computer is clicked, opened with E or touched in VR.
 
@@ -266,3 +278,12 @@ The Poolrooms water colour and gloss (js/components/quantum-map.js) follow the
 material of "VR-Animation water cube" by hantaro1917
 (https://sketchfab.com/3d-models/vr-animation-water-cube-40b1b0aeea1e480a8857dea953e3b9dd),
 licensed CC BY 4.0. The model file itself is not shipped.
+
+## Training tapes
+
+`video/tutorial-operador.mp4` and `video/tutorial-explorador.mp4` are the duo
+training tapes (analog horror), generated with Python/PIL/ffmpeg. The icons come
+from the project's own asset sheet, and the room views and 3D models are renders
+of this game treated as a green pixel monitor. The audio is the documentary track
+and the atari step sound above, plus generated tape hiss, static and key clicks.
+

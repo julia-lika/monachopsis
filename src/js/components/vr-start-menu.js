@@ -148,6 +148,7 @@ AFRAME.registerComponent('vr-start-menu', {
   press(button) {
     if (button.disabled || !button.action) return;
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: ACCENT, duration: 160, peak: 0.12 });
+    window.menuBeep?.();
     button.action();
     this.signature = '';
   },

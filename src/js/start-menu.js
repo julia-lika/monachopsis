@@ -20,6 +20,21 @@ const exploreCard = $('mode-explore');
 const exploreDesc = $('mode-explore-desc');
 const sliceCard = $('mode-slice');
 
+// Beep curto em cada botão do menu (o menu do VR chama o mesmo window.menuBeep).
+const MENU_BEEP = new Audio('assets/audio/menu-beep.mp3');
+MENU_BEEP.volume = 0.7;
+let menuBeepAt = -Infinity;
+window.menuBeep = () => {
+  const now = performance.now();
+  if (now - menuBeepAt < 90) return;
+  menuBeepAt = now;
+  MENU_BEEP.currentTime = 0;
+  MENU_BEEP.play().catch(() => {});
+};
+screen?.addEventListener('click', (event) => {
+  if (event.target.closest?.('button, .mode-card, [data-menu-back]')) window.menuBeep();
+}, true);
+
 // Vertical slice do duo: o mesmo painel de papéis, mas o operador abre a sala
 // no modo de ~3 min 30 s (window.quantumSlice, lido em operator-lobby.js). O
 // explorador só digita o código: quem decide o modo é a sala do operador.

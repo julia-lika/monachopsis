@@ -378,6 +378,7 @@ AFRAME.registerComponent('coop-tutorial', {
     // A primeira vez de cada dica respeita o intervalo longo; as que voltam, o curto.
     const gap = state.at === -Infinity ? GAP_MS : REPEAT_GAP_MS;
     if (now - this.lastShown < gap) return;
+    const firstTime = state.at === -Infinity;
     state.armed = false;
     state.at = now;
     if (byTime) state.fallback = true;
@@ -387,6 +388,8 @@ AFRAME.registerComponent('coop-tutorial', {
     const entry = TUTORIAL_TEXT[chosen.id];
     const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
     this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
+    // Passo novo do tutorial: o som atari (training-tape.js), só na primeira vez.
+    if (firstTime) window.tutorialSfx?.('step');
   },
 
   // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.
@@ -402,6 +405,9 @@ AFRAME.registerComponent('coop-tutorial', {
     if (host?.setExamined && key !== this.examinedSent) {
       const first = this.examinedSent === '';
       this.examinedSent = key;
+      // Mais uma peça examinada: o som de passo cumprido.
+      if (!first && done > (this.doneCount ?? 0)) window.tutorialSfx?.('done');
+      this.doneCount = done;
       host.setExamined(done, total, missing);
       if (done >= total) {
         this.lastShown = now;
