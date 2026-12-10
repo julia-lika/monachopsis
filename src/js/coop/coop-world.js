@@ -161,6 +161,34 @@ function stillOpen(maze, cells, from, door) {
   return Boolean(shortestPath(test, from, door));
 }
 
+// Lado da saída em cada fase: 1 = leste (borda direita, abaixo do meio),
+// 2 = sul (borda de baixo, à direita do meio), 3 = canto oposto ao do
+// nascimento; da 4 em diante repete. O explorador nasce no canto (1, 1), então
+// só valem as posições do outro lado da diagonal (x + z >= tamanho); entre
+// elas vence a mais perto do ponto-alvo do lado da fase.
+export const DOOR_SIDES = ['leste', 'sul', 'canto'];
+
+export function doorSide(floor) {
+  return DOOR_SIDES[(Math.max(1, floor) - 1) % DOOR_SIDES.length];
+}
+
+function sideTarget(side, size) {
+  const edge = size - 2;
+  const past = Math.round(size * 0.65);
+  if (side === 'leste') return { x: edge, z: past };
+  if (side === 'sul') return { x: past, z: edge };
+  return { x: edge, z: edge };
+}
+
+export function sideDoor(candidates, floor, size = 23) {
+  if (!candidates?.length) return 0;
+  const target = sideTarget(doorSide(floor), size);
+  const far = candidates.map((cell, index) => ({ cell, index })).filter(({ cell }) => cell.x + cell.z >= size);
+  const pool = far.length ? far : candidates.map((cell, index) => ({ cell, index }));
+  const gap = ({ cell }) => Math.hypot(cell.x - target.x, cell.z - target.z);
+  return pool.reduce((best, item) => (gap(item) < gap(best) ? item : best)).index;
+}
+
 export function phaseKind(floor, phases = COOP.phases) {
   if (floor <= 0) return 'lobby';
   if (floor > phases) return 'arrival';
@@ -180,10 +208,8 @@ export function phaseKind(floor, phases = COOP.phases) {
 export const SLICE = {
   phases: 3,
   seed: 20261208,
-  // Saída cuja distância a pé desde a entrada (em células) fica mais perto
-  // destes valores: curta o bastante para 4 min, longa para os cortes caberem.
-  // As Poolrooms têm células de 1,8 m (contra 1,05 m): a fase 1 é mais curta.
-  doorTarget: { 1: 16, 2: 18, 3: 26 },
+  // A saída segue a mesma regra do duo normal (sideDoor): do outro lado do
+  // mapa, mudando de lado a cada fase.
   // Duas fases nas Poolrooms (nado e umibozu) e a 3, o pico, nas Backrooms (o
   // explorador desenha o tema; a IA e o labirinto são os mesmos).
   themes: { 1: 'poolrooms', 2: 'poolrooms', 3: 'backrooms' },
@@ -309,8 +335,9 @@ export function createCoopWorld({
     world.itemCells = kind === 'phase'
       ? pickFloorCells(map.maze, map.bitstring, 3, [{ x: 1, z: 1 }, { x: 2, z: 1 }, { x: 1, z: 2 }, map.stairs]).slice(1)
       : [];
-    world.door = kind === 'phase' ? Math.floor(random() * Math.max(1, world.doorCandidates.length)) : 0;
-    if (slice && kind === 'phase') world.door = sliceDoor(SLICE.doorTarget[nextFloor] ?? 24);
+    // A saída fica do outro lado do mapa (o explorador nasce no canto (1, 1)) e
+    // muda de lado a cada fase: leste, sul, canto oposto (e de novo).
+    world.door = kind === 'phase' ? sideDoor(world.doorCandidates, nextFloor, world.size) : 0;
     if (slice && kind === 'phase') {
       const onPath = slicePathCells(world.maze, world.doorCandidates[world.door]);
       if (onPath) world.itemCells.push(onPath.repellent, onPath.water);
@@ -339,14 +366,6 @@ export function createCoopWorld({
     return world.doorCandidates[world.door];
   }
 
-  // Slice: a saída cuja distância a pé desde a entrada fica mais perto do alvo.
-  function sliceDoor(target) {
-    const start = { x: 1, z: 1 };
-    const ranked = world.doorCandidates
-      .map((cell, index) => ({ index, length: shortestPath(world.maze, start, cell)?.length ?? Infinity }))
-      .sort((a, b) => Math.abs(a.length - target) - Math.abs(b.length - target));
-    return (ranked[0] || { index: 0 }).index;
-  }
 
   // Quando vem a próxima jogada: no slice, a do roteiro (ou nunca, se acabou).
   function scheduleNext(at, fallback) {

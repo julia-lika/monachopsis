@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLICE, createCoopWorld, phaseKind, shortestPath } from '../src/js/coop/coop-world.js';
+import { SLICE, createCoopWorld, doorSide, phaseKind, shortestPath, sideDoor } from '../src/js/coop/coop-world.js';
 import { seededRandom } from '../src/js/coop/coop-rl.js';
 import { sliceSummary } from '../src/js/coop/coop-host.js';
 import { slicePathCells } from '../src/js/coop/slice-path.js';
@@ -43,12 +43,17 @@ test('slice fase 2 (Poolrooms): dois cortes da IA e nenhuma jaula', () => {
   assert.ok(warns.every((e) => e.kind === 'block'));
 });
 
-test('slice: a porta de cada fase é a de distância mais perto do alvo', () => {
+test('a saída fica do outro lado do mapa e muda de lado a cada fase', () => {
+  assert.deepEqual([1, 2, 3, 4].map(doorSide), ['leste', 'sul', 'canto', 'leste']);
+  // Posições de teste num mapa 23 x 23: uma de cada lado e uma perto do nascimento.
+  const cells = [{ x: 3, z: 2 }, { x: 21, z: 14 }, { x: 14, z: 21 }, { x: 21, z: 21 }];
+  assert.deepEqual([1, 2, 3].map((floor) => sideDoor(cells, floor, 23)), [1, 2, 3]);
   [1, 2, 3].forEach((floor) => {
     const world = sliceWorld(floor);
-    const { maze, doorCandidates, door } = world.state;
-    const off = doorCandidates.map((cell) => Math.abs((shortestPath(maze, { x: 1, z: 1 }, cell)?.length ?? Infinity) - SLICE.doorTarget[floor]));
-    assert.equal(off[door], Math.min(...off));
+    const { doorCandidates, door, size } = world.state;
+    const cell = doorCandidates[door];
+    if (doorCandidates.some((c) => c.x + c.z >= size)) assert.ok(cell.x + cell.z >= size, `fase ${floor}: ${cell.x},${cell.z}`);
+    assert.ok(shortestPath(world.state.maze, { x: 1, z: 1 }, cell).length > 20, 'longe do nascimento');
   });
 });
 

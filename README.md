@@ -152,6 +152,11 @@ conexão.
 - **Sanidade no duo**: cai 2x mais rápido que no solo normal (o dreno de cada
   fase e o de ficar perto da Bactéria), 2,2 %/s dentro da jaula da IA (antes
   1,6) e 20 %/s com o umibozu encostando (no solo, 15).
+- **Saída do outro lado**: o explorador nasce no canto (1, 1) e a porta de
+  saída fica sempre do outro lado da diagonal do mapa, mudando de lado a cada
+  fase: fase 1 na borda leste, fase 2 na borda sul, fase 3 no canto oposto (e
+  repete nas fases 4 e 5). Vale no duo normal e no vertical slice
+  (`sideDoor` em `src/js/coop/coop-world.js`).
 - **Fim de jogo**: quando o explorador e o operador se encontram (a menos de
   1,6 m, depois do repelente), os créditos rolam para os dois (quem vê o
   encontro primeiro avisa o outro pela rede) e, no fim, o jogo acaba de vez:
