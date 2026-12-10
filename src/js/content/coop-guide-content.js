@@ -35,7 +35,7 @@ const SCREEN_PANEL = panel('nearB', 'ARQUIVO // TELÃO', 'VOCÊ GUIA', [
   '',
   'Se a IA prender ele, corra até a VARREDURA.',
   '',
-  'O ponto vermelho é a Bactéria. Mande ele por outro caminho.',
+  'O quadrado amarelo é a saída. O ponto vermelho é a Bactéria. Mande ele por outro caminho.',
 ], IMG.bacteria);
 
 export const OPERATOR_PANELS = {

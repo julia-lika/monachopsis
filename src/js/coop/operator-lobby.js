@@ -4,14 +4,14 @@
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
 import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=fim1';
-import { drawOperatorMap } from './operator-map.js?v=20261208-pool1';
+import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=porta1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador1';
 import { COOP } from './coop-world.js?v=pool2';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=humano2';
 import { SLICE_SIGNS } from '../content/slice-content.js?v=humano2';
-import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=humano2';
+import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=porta1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -755,7 +755,7 @@ AFRAME.registerComponent('operator-lobby', {
     y += 8;
     if (state.kind === 'phase') {
       line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
-      line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, '#7ff6ff');
+      line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, DOOR_YELLOW);
       // Quanto tempo a sanidade dele dura no ritmo de agora (o tempo para achar a porta).
       const left = playing ? host.explorerTimeLeft : null;
       if (Number.isFinite(left)) {
@@ -1017,7 +1017,7 @@ function menuPhase(floor, phases = COOP.phases) {
 
 const LEGEND = [
   ['arrow', '#39ff88', 'Ele'],
-  ['ring', '#44ffcc', 'Saída'],
+  ['square', DOOR_YELLOW, 'Saída'],
   ['dot', '#3fe8ff', 'Água'],
   ['dot', '#ff9628', 'Repelente'],
   ['dot', '#ff3c50', 'Entidade'],

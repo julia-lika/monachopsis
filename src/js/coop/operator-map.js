@@ -1,6 +1,10 @@
 // Desenho do mapa do operador (modo duo): o andar inteiro, a porta, o
 // explorador com o cone de visão, a entidade por perto e as jogadas da IA.
 // Usado pelo monitor do lobby (operator-lobby.js).
+
+// A porta de saída é um quadrado amarelo em todos os mapas.
+export const DOOR_YELLOW = '#ffd23c';
+
 export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx, items = [] }, now = performance.now()) {
   const size = state.size;
   const cell = sizePx / size;
@@ -89,20 +93,17 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
     ctx.fillText(region.label, region.minX * cell + 4, region.minZ * cell + 3);
   });
 
-  // Porta (ciano): no duo ela já começa definida.
-  state.doorCandidates.forEach((door, index) => {
-    const chosen = index === state.door;
-    if (!chosen) return;
-    ctx.strokeStyle = chosen ? '#44ffcc' : '#ffd23c';
-    ctx.fillStyle = chosen ? 'rgba(68, 255, 204, 0.35)' : 'rgba(255, 210, 60, 0.12)';
-    ctx.lineWidth = chosen ? 3 : 2;
-    ctx.setLineDash(chosen ? [] : [5, 4]);
-    ctx.beginPath();
-    ctx.arc(px(door.x), px(door.z), cell * 0.42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-  });
+  // Porta de saída: quadrado amarelo (a mesma cor da porta no mapa do QPS do
+  // explorador). No duo ela já começa definida.
+  const door = state.doorCandidates[state.door];
+  if (door) {
+    const half = cell * 0.42;
+    ctx.fillStyle = DOOR_YELLOW;
+    ctx.fillRect(px(door.x) - half, px(door.z) - half, half * 2, half * 2);
+    ctx.strokeStyle = '#fff4b0';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px(door.x) - half, px(door.z) - half, half * 2, half * 2);
+  }
 
   // Itens do andar: Água de Amêndoa em ciano e o
   // REPELENTE DE SORRISOS em laranja, maior e pulsando.
