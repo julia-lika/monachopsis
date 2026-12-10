@@ -7,7 +7,7 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=20261207-livre2';
 import './angel-limbo.js?v=grito2';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=pool2';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial6';
 import { EXPLORER_GUIDE, EXPLORER_GUIDE_SLICE, TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial5';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
@@ -232,9 +232,24 @@ function addSliceTvs() {
   pool.setAttribute('rotation', tv.getAttribute('rotation'));
   pool.setAttribute('entity-tv', 'feed: pool');
   tv.parentNode.appendChild(pool);
+  // Um painel acima de cada TV: o do umibozu (a placa "tv") sobre a TV nova e
+  // o da Bactéria, criado aqui, sobre a de sempre. Os dois com o mesmo pai das
+  // TVs (somem quando o mapa troca).
   const sign = document.querySelector('[data-slice-sign="tv"]');
   const signAt = sign?.getAttribute('position');
-  if (signAt) sign.setAttribute('position', { x: signAt.x, y: signAt.y, z: position.z - SLICE_TV_GAP / 2 });
+  if (!signAt) return;
+  const y = Math.max(signAt.y, position.y + 0.95);
+  sign.setAttribute('position', { x: signAt.x, y, z: position.z - SLICE_TV_GAP });
+  const info = SLICE_SIGNS.bacteria;
+  const bacteria = document.createElement('a-entity');
+  bacteria.dataset.sliceSign = 'bacteria';
+  bacteria.setAttribute('position', { x: signAt.x, y, z: position.z });
+  bacteria.setAttribute('rotation', sign.getAttribute('rotation'));
+  bacteria.setAttribute('terminal-panel', {
+    title: info.title, subtitle: info.subtitle, body: info.body.replace(/\n/g, '\\n'),
+    width: info.width, height: info.height, fontSize: info.fontSize,
+  });
+  sign.parentNode.appendChild(bacteria);
 }
 
 // Sala do operador: o explorador vê o mesmo lobby que ele (telão, totem,

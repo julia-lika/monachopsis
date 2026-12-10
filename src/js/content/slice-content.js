@@ -20,10 +20,18 @@ export const SLICE_SIGNS = {
     width: 1.9, height: 0.95, fontSize: 30,
   },
   // Placa larga acima das duas TVs (coop-explorer.js addSliceTvs).
+  // Um painel acima de cada TV (coop-explorer.js addSliceTvs): quem é a
+  // criatura, como age e como escapar. O do umibozu fica no lugar da antiga
+  // placa larga "AS CRIATURAS"; o da Bactéria é criado ao lado.
   tv: {
-    title: 'AS CRIATURAS', subtitle: 'OLHE BEM',
-    body: 'Essas são as criaturas\nque você irá enfrentar.',
-    width: 2.6, height: 0.6,
+    title: 'UMIBOZU // POOLROOMS', subtitle: 'AS CRIATURAS',
+    body: 'Busto gigante e escuro na água funda.\n\n• Segue você pelos canais, mas nunca sai da água.\n• Se encostar, tira sua sanidade.\n• Fuja nadando: você é mais rápido que ele.\n• Ilha seca: ali ele não alcança.',
+    width: 1.3, height: 0.88, fontSize: 28,
+  },
+  bacteria: {
+    title: 'BACTÉRIA // NÍVEL 0', subtitle: 'AS CRIATURAS',
+    body: 'Preta, magra, braços compridos.\n\n• Segue você pelo caminho mais curto.\n• Encarar tira sanidade: cubra os olhos.\n• Encostar nela é quase fatal.\n• O operador vê ela no mapa: peça outro caminho.',
+    width: 1.3, height: 0.88, fontSize: 28,
   },
   // Os arquivos do explorador ficam fixos nas paredes do lobby (sem o computador).
   partygoers: {
