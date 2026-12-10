@@ -9,6 +9,12 @@
 // No VR o canvas do A-Frame não é desenhado (a imagem vai para o headset),
 // então a tela sai de uma câmera extra renderizada numa textura pequena e
 // copiada para o canvas 2D só nos quadros enviados.
+// Os efeitos de tela (vermelho do contato com a bactéria/umibozu, entidade
+// furiosa, clarões) ficam fora dessa imagem: no desktop são CSS por cima do
+// canvas e no VR são malhas presas à cabeça (vr-effects). Por isso eles são
+// redesenhados aqui no canvas 2D, por cima de cada quadro (cast-effects.js).
+
+import { drawCssEffects, drawVrEffects, hideVrEffects } from './cast-effects.js?v=1';
 
 const DEFAULTS = { height: 360, fps: 15 };
 const ASPECT = 16 / 9;
@@ -63,7 +69,15 @@ function createScreen() {
     const xrEnabled = renderer.xr.enabled;
     renderer.xr.enabled = false;
     renderer.setRenderTarget(target);
-    renderer.render(scene.object3D, camera);
+    // As malhas do vr-effects saem desta câmera (são redesenhadas em 2D, com a
+    // mesma opacidade, em drawVrEffects), para não dobrar o efeito nem depender
+    // de a cabeça do A-Frame acompanhar a pose do headset.
+    const restore = hideVrEffects(scene);
+    try {
+      renderer.render(scene.object3D, camera);
+    } finally {
+      restore();
+    }
     renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
     renderer.setRenderTarget(previous);
     renderer.xr.enabled = xrEnabled;
@@ -71,6 +85,7 @@ function createScreen() {
     const row = w * 4;
     for (let y = 0; y < h; y += 1) image.data.set(pixels.subarray((h - 1 - y) * row, (h - y) * row), y * row);
     ctx.putImageData(image, 0, 0);
+    drawVrEffects(ctx, scene, w, h, camera.fov);
   }
 
   function capture(scene) {
@@ -78,7 +93,7 @@ function createScreen() {
     if (!renderer) return;
     try {
       if (renderer.xr.isPresenting) frameFromXr(scene, renderer);
-      else ctx.drawImage(scene.canvas, 0, 0, canvas.width, canvas.height);
+      else drawCssEffects(ctx, scene.canvas, canvas.width, canvas.height);
     } catch (error) {
       console.warn('[espectador] quadro perdido', error);
     }
