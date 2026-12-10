@@ -221,6 +221,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     if (validPoint(message.angel)) host.limbo.angel = message.angel;
     if (message.s === 'angel') host.limbo.held = Boolean(message.held);
     if (Number.isFinite(message.left)) host.limbo.left = Math.max(0, Math.round(message.left));
+    // Relógio do explorador (na primeira vez ele só corre depois de pegar o anjo).
+    if (Number.isFinite(message.elapsed)) host.limbo.clock = { elapsed: Math.max(0, message.elapsed), at: now };
     if (message.s === 'fail') {
       host.limbo.state = 'fail';
       record('limbo-fail', {});

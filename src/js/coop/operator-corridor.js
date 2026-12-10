@@ -762,7 +762,8 @@ AFRAME.registerComponent('operator-corridor', {
       return;
     }
     if (!limbo) return;
-    const p = limbo.state === 'playing' ? Math.min(1, (now - limbo.since) / BLOOM_MS) : 1;
+    const elapsed = limbo.clock ? limbo.clock.elapsed + (now - limbo.clock.at) : now - limbo.since;
+    const p = limbo.state === 'playing' ? Math.min(1, elapsed / BLOOM_MS) : 1;
     const point = this.pathPoint(p * Math.max(0, this.pathLength - 0.55));
     this.bloom.object3D.visible = true;
     this.bloom.object3D.position.set(point.x + Math.sin(time / 500) * 0.06, Math.sin(time / 330) * 0.05, point.z);

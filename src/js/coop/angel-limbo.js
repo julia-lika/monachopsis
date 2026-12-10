@@ -89,9 +89,29 @@ function wallFloor(localZ) {
 
 const $ = (id) => document.getElementById(id);
 
-function hint(text) {
-  document.querySelector('a-scene')?.emit('interaction-hint', { text });
+function hint(text, tutorial = false) {
+  document.querySelector('a-scene')?.emit('interaction-hint', { text, tutorial });
 }
+
+// Tutorial em texto da primeira vez no limbo: passos curtos que aparecem
+// conforme o jogador avança (acordou, pegar o anjo, levar até a flor, sair
+// pela janela). Na primeira vez o relógio só começa quando ele pega o anjo
+// (ou depois de GUIDE_HOLD_MAX_MS, se ele não pegar).
+let limboSeen = false;
+const GUIDE_HOLD_MAX_MS = 25000;
+const GUIDE_STEP2_MS = 6500;
+const GUIDE_REPEAT_MS = 12000;
+const GUIDE = {
+  wake: 'LIMBO · 1 DE 4 — Sua sanidade acabou e você acordou num quarto fora do labirinto. Calma: dá para voltar.',
+  grab: (vr) => (vr
+    ? 'LIMBO · 2 DE 4 — Na janela à sua frente está Waldosia, o olho com asas. Aponte a mão para ele e feche a pinça (polegar e indicador, ou o gatilho) para pegá-lo.'
+    : 'LIMBO · 2 DE 4 — Na janela à sua frente está Waldosia, o olho com asas. Clique nele e segure o botão do mouse para pegá-lo.'),
+  carry: (vr) => (vr
+    ? 'LIMBO · 3 DE 4 — Agora leve Waldosia devagar até Opia, a flor vermelha, mantendo a pinça fechada. Não encoste nas paredes da janela. O relógio começou: 1 minuto, e algo vem atrás de você.'
+    : 'LIMBO · 3 DE 4 — Agora arraste Waldosia devagar até Opia, a flor vermelha. Não encoste nas paredes da janela. O relógio começou: 1 minuto, e algo vem atrás de você.'),
+  exit: 'LIMBO · 4 DE 4 — Você reuniu os dois e a janela abriu. Atravesse a janela e suba o campo até a fresta de luz para voltar de onde parou.',
+  exitAgain: 'SIGA EM FRENTE — Suba o campo até a fresta de luz na parede preta.',
+};
 
 function effect(detail) {
   document.querySelector('a-scene')?.emit('screen-effect', detail);
@@ -491,7 +511,11 @@ class AngelLimbo {
       this.send({ s: 'enter', left: LIMIT_MS / 1000, n: this.maze.n, walls: this.maze.walls.map((w) => w.map((value) => Math.round(value * 1000) / 1000)), goal: this.maze.goal, angel: this.angelPos });
       chime([523, 659, 784]);
       this.showStory(STORY_ENTER, 'enter', 5600);
-      hint(tracker.inVr
+      this.guide = limboSeen ? null : { step: 'wake', at: performance.now(), exitAt: 0 };
+      this.hold = Boolean(this.guide);
+      limboSeen = true;
+      if (this.guide) hint(GUIDE.wake, true);
+      else hint(tracker.inVr
         ? 'LIMBO — Aponte o raio da mão para o anjo e faça a pinça para pegá-lo; leve-o até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.'
         : 'LIMBO — Clique no anjo e arraste até a flor sem tocar nas paredes. Você tem 1 minuto: tem algo vindo atrás de você.');
     }, 800);
@@ -697,7 +721,11 @@ class AngelLimbo {
         this.held = true;
         this.heldSide = target.side || null;
         this.heldByRay = Boolean(target.ray);
-        if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e mova a mão (ou o raio) devagar. Se ele encostar numa parede, acabou.' : 'PEGOU O ANJO — Arraste devagar até a flor. Se ele encostar numa parede, acabou.');
+        if (this.guide && !this.grabbedOnce) {
+          this.guide.step = 'carry';
+          this.hold = false;
+          hint(GUIDE.carry(vr), true);
+        } else if (!this.grabbedOnce) hint(vr ? 'PEGOU O ANJO — Segure a pinça e mova a mão (ou o raio) devagar. Se ele encostar numa parede, acabou.' : 'PEGOU O ANJO — Arraste devagar até a flor. Se ele encostar numa parede, acabou.');
         this.grabbedOnce = true;
       }
       return;
@@ -875,7 +903,36 @@ class AngelLimbo {
     this.openAt = performance.now();
     this.send({ s: 'win', angel: this.angelPos });
     chime([784, 988, 1175, 1568]);
-    hint('O ANJO TE DEIXA PASSAR — A janela abriu. Atravesse para voltar de onde parou.');
+    if (this.guide) {
+      this.guide.step = 'exit';
+      this.guide.at = performance.now();
+      hint(GUIDE.exit, true);
+    } else hint('O ANJO TE DEIXA PASSAR — A janela abriu. Atravesse para voltar de onde parou.');
+  }
+
+  // Passos do tutorial da primeira vez (ver GUIDE) e o relógio parado até o
+  // jogador pegar o anjo.
+  updateGuide() {
+    const guide = this.guide;
+    if (!guide) return;
+    const now = performance.now();
+    if (this.state === 'playing' && this.hold) {
+      this.startAt = now;
+      this.nextBeat = now + 1200;
+      if (now - guide.at > GUIDE_HOLD_MAX_MS) this.hold = false;
+    }
+    const vr = Boolean(this.tracker()?.inVr);
+    if (guide.step === 'wake' && now - guide.at > GUIDE_STEP2_MS) {
+      guide.step = 'grab';
+      guide.shownAt = now;
+      hint(GUIDE.grab(vr), true);
+    } else if (guide.step === 'grab' && !this.grabbedOnce && this.state === 'playing' && now - guide.shownAt > GUIDE_REPEAT_MS) {
+      guide.shownAt = now;
+      hint(GUIDE.grab(vr), true);
+    } else if (guide.step === 'exit' && this.state === 'open' && now - guide.at > GUIDE_REPEAT_MS * 1.5) {
+      guide.at = now;
+      hint(GUIDE.exitAgain, true);
+    }
   }
 
   // Colisão do jogador dentro do quarto (no lugar do labirinto do jogo).
@@ -900,6 +957,7 @@ class AngelLimbo {
     const head = tracker?.head.world;
     const angel = this.angel.object3D;
 
+    this.updateGuide();
     if (this.state === 'playing') {
       this.steer(dt);
       if (this.state === 'playing') this.chase(time, head);
@@ -974,7 +1032,7 @@ class AngelLimbo {
     const now = performance.now();
     if (this.state === 'playing' && now - this.sentAt > SEND_MS) {
       this.sentAt = now;
-      this.send({ s: 'angel', angel: { u: Math.round(this.angelPos.u * 1000) / 1000, v: Math.round(this.angelPos.v * 1000) / 1000 }, held: this.held, left: this.left });
+      this.send({ s: 'angel', angel: { u: Math.round(this.angelPos.u * 1000) / 1000, v: Math.round(this.angelPos.v * 1000) / 1000 }, held: this.held, left: this.left, elapsed: Math.round(now - this.startAt) });
     }
   }
 }
