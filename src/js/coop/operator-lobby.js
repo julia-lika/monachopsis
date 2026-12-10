@@ -10,8 +10,8 @@ import { COOP } from './coop-world.js?v=20261208-slice3';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=grito2';
-import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial1';
-import { OPERATOR_GUIDE, OPERATOR_GUIDE_SLICE } from '../content/coop-guide-content.js?v=tutorial1';
+import { SLICE_SIGNS } from '../content/slice-content.js?v=tutorial2';
+import { OPERATOR_PANELS } from '../content/coop-guide-content.js?v=tutorial2';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const $ = (id) => document.getElementById(id);
@@ -32,9 +32,17 @@ const SLIDES_CELL_Z = 4.4;
 // nasce olhando para o telão, para ver o partygoer chegando sem sair do lugar.
 const TV = { cellX: 1.85, y: 1.42 };
 const SLIDES_Y = 1.6;
-// Placa de instruções do operador (o que antes ficava no notebook): na parede
-// ao lado do balcão (a de trás do telão), entre o balcão e a mesa de metal.
-const GUIDE = { cellX: 5.15, y: 1.5 };
+// Painéis de instruções do operador (o que antes ficava no notebook). Dois na
+// parede da frente (a do spawn, atrás do telão), entre o balcão e a mesa de
+// metal; um na esquerda, entre a mesa do QPS e o totem da varredura; um na
+// direita, antes do painel da porta. Em células; y = altura do centro.
+const GUIDE_Y = 1.55;
+const GUIDE_SLOTS = {
+  nearA: { wall: 'near', cell: 4.6 },
+  nearB: { wall: 'near', cell: 5.95 },
+  left: { wall: 'left', cell: 5.75 },
+  right: { wall: 'right', cell: 6.15 },
+};
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -388,26 +396,40 @@ AFRAME.registerComponent('operator-lobby', {
     this.hideWelcomeSign();
   },
 
-  // Placa com as instruções do operador, presa à parede da frente (a do spawn,
-  // z = célula 0,5), virada para dentro da sala.
+  // Painéis com as instruções do operador, presos às paredes e virados para a sala.
   placeGuide(at, cellSize) {
-    const guide = host?.slice ? OPERATOR_GUIDE_SLICE : OPERATOR_GUIDE;
-    if (!this.guide) {
-      this.guide = document.createElement('a-entity');
-      this.guide.id = 'operator-guide';
-      this.el.appendChild(this.guide);
+    const panels = host?.slice ? OPERATOR_PANELS.slice : OPERATOR_PANELS.full;
+    if (!this.guides) {
+      this.guides = panels.map(() => {
+        const el = document.createElement('a-entity');
+        el.classList.add('operator-guide');
+        this.el.appendChild(el);
+        return el;
+      });
     }
-    this.guide.setAttribute('terminal-panel', {
-      title: guide.title,
-      subtitle: guide.subtitle,
-      body: guide.body.replace(/\n/g, '\\n'),
-      width: guide.width,
-      height: guide.height,
-      fontSize: guide.fontSize,
+    const half = cellSize / 2;
+    panels.forEach((panel, index) => {
+      const el = this.guides[index];
+      const slot = GUIDE_SLOTS[panel.slot];
+      el.setAttribute('terminal-panel', {
+        title: panel.title,
+        subtitle: panel.subtitle,
+        body: panel.body.replace(/\n/g, '\\n'),
+        image: panel.image,
+        width: panel.width,
+        height: panel.height,
+        fontSize: panel.fontSize,
+      });
+      // Pelo atributo: o painel pode ainda não ter iniciado (o padrão 0 0 0 venceria).
+      const spots = {
+        near: [{ x: at(slot.cell), y: GUIDE_Y, z: at(0) + half + 0.02 }, 0],
+        left: [{ x: at(0) + half + 0.02, y: GUIDE_Y, z: at(slot.cell) }, 90],
+        right: [{ x: at(7) + half - 0.02, y: GUIDE_Y, z: at(slot.cell) }, -90],
+      };
+      const [position, yaw] = spots[slot.wall];
+      el.setAttribute('position', position);
+      el.setAttribute('rotation', { x: 0, y: yaw, z: 0 });
     });
-    // Pelo atributo: a placa pode ainda não ter iniciado (o padrão 0 0 0 venceria).
-    this.guide.setAttribute('position', { x: at(GUIDE.cellX), y: GUIDE.y, z: at(0) + cellSize / 2 + 0.02 });
-    this.guide.setAttribute('rotation', { x: 0, y: 0, z: 0 });
   },
 
   // A placa de boas-vindas (FASE 0 // LOBBY) dá lugar ao telão. O Q-LINK e o

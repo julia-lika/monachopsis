@@ -154,7 +154,7 @@ AFRAME.registerComponent('lobby-computer', {
   // Rodapé da tela do notebook: com vários arquivos, diz como passar de um para o outro.
   screenFooter(story) {
     if (WALL_STORIES.has(story)) {
-      return story === 'operator' && this.operatorStep() === 'connect' ? '> TOQUE PARA CONECTAR' : '> INSTRUÇÕES NA PLACA DA PAREDE';
+      return story === 'operator' && this.operatorStep() === 'connect' ? '> TOQUE PARA CONECTAR' : '> INSTRUÇÕES NOS PAINÉIS DA PAREDE';
     }
     const count = this.filesFor(story).length;
     if (!this.open) return count > 1 ? `> ${count} ARQUIVOS — CLIQUE OU APERTE E` : '> CLIQUE OU APERTE E';
@@ -245,8 +245,8 @@ AFRAME.registerComponent('lobby-computer', {
   // Toque no notebook do duo: ele não abre arquivos, só lembra onde estão as instruções.
   wallHint(story) {
     if (story === 'duo') return 'As instruções estão nas placas da parede.';
-    if (story === 'operator' && this.operatorStep() === 'pick') return 'Primeiro pegue o QPS na mesa da parede esquerda. As instruções estão na placa da parede.';
-    return 'O mapa do explorador está no telão. As instruções estão na placa da parede.';
+    if (story === 'operator' && this.operatorStep() === 'pick') return 'Primeiro pegue o QPS na mesa da parede esquerda. As instruções estão nos painéis das paredes.';
+    return 'O mapa do explorador está no telão. As instruções estão nos painéis das paredes.';
   },
 
   // Aviso na tela: qual arquivo está aberto e como ir para o próximo.

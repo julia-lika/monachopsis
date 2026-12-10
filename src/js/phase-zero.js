@@ -243,7 +243,7 @@ const DUO_LOBBY_HINT = 'Leia as placas. Pegue o relógio e o visor. Siga a porta
 // chega perto da mesa, da porta, do botão de varredura...).
 const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para entender melhor suas mecânicas.${vr
   ? ' No VR, ande no lugar para se movimentar.'
-  : ' WASD anda, o mouse olha.'} As instruções ficam na placa da parede.`;
+  : ' WASD anda, o mouse olha.'} As instruções ficam nos painéis das paredes.`;
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Partygoers na porta! Mire a lata e borrife (F, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): sem tutorial do QPS nem mesas no lobby.

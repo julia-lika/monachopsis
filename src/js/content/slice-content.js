@@ -1,7 +1,7 @@
 // Textos do VERTICAL SLICE do duo (coop-world.js SLICE): uma placa de comandos
 // por papel (PC e VR lado a lado), a placa das TVs e os arquivos. No lobby do
 // explorador os arquivos (partygoers e repelente) são placas fixas e o
-// computador some; os do operador também viraram placa (OPERATOR_GUIDE_SLICE,
+// computador some; os do operador também viraram painéis na parede (OPERATOR_PANELS,
 // em coop-guide-content.js). A Bactéria e o
 // umibozu ficam só nas TVs. Textos curtos: o slice inteiro dura ~3 minutos.
 // Publicado em window.QB_SLICE_CONTENT para os componentes sem import

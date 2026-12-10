@@ -10,7 +10,7 @@
 // Cada dica emite `interaction-hint` com `tutorial: true`: phase-zero.js segura
 // a legenda por alguns segundos (os avisos comuns esperam a vez). Entre uma
 // dica e outra há um intervalo, para dar tempo de ler.
-import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial1';
+import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=tutorial2';
 
 const CHECK_MS = 250;
 // Intervalo entre duas dicas do tutorial (a primeira conta a partir do começo).

@@ -3,35 +3,65 @@
 // parte de baixo da tela (coop-tutorial.js). Formato das legendas:
 // "TÍTULO — frase" (canvas-text.js, style: subtitle).
 
-// Placa do operador, na parede ao lado do balcão (operator-lobby.js).
-export const OPERATOR_GUIDE = {
-  title: 'OPERADOR // COMO JOGAR', subtitle: 'INSTRUÇÕES',
-  body: [
-    'QPS: pegue o chip na mesa e encoste no notebook. O mapa liga no telão.',
-    'TELÃO: mostra onde o explorador está. Guie ele pela voz.',
-    'VARREDURA: a IA tenta prender o explorador. Aperte o botão e solte ele.',
-    'PORTA: criatura no corredor? VERMELHO fecha (segure 10 s). BRANCO acende a luz. Os dois gastam energia.',
-    'REPELENTE: ele traz a lata até você e espanta os partygoers do corredor.',
-    'BACTÉRIA: ponto vermelho no telão. Mande ele por outro caminho.',
-    '',
-    'PC: WASD anda, E ou clique aperta, V liga o mic.',
-    'VR: ande no lugar para andar, encoste a mão nos botões.',
-  ].join('\n'),
-  width: 1.8, height: 1.3, fontSize: 30,
+// Painéis do operador na parede, no estilo dos arquivos do explorador (texto
+// verde à esquerda, imagem à direita): o que antes o notebook dele abria.
+// `slot` diz em qual parede cada um fica (operator-lobby.js GUIDE_SLOTS).
+const panel = (slot, title, subtitle, body, image = '') => ({
+  slot, title, subtitle, body: body.join('\n'), image, width: 1.2, height: 0.82, fontSize: 30,
+});
+const IMG = {
+  qps: 'assets/img/pc/qps.png',
+  buttons: 'assets/img/pc/botoes-porta.png',
+  bacteria: 'assets/img/pc/bacteria.png',
+  partygoer: 'assets/img/pc/partygoer.png',
+  repellent: 'assets/img/pc/repelente.png',
 };
+const DOOR_PANEL = panel('left', 'ARQUIVO // PORTA', 'CORREDOR', [
+  'Criaturas vêm pelo corredor.',
+  '',
+  '• VERMELHO: fecha. Segure 10 s.',
+  '• BRANCO: acende a luz.',
+  '• Os dois gastam energia.',
+  '',
+  'Painel na parede, perto da porta.',
+], IMG.buttons);
+const PARTYGOER_PANEL = panel('right', 'ARQUIVO // PARTYGOERS', 'ENTIDADE', [
+  'Altos, amarelos, sorriso pintado.',
+  '',
+  '• Rondam o corredor e batem na porta.',
+  '• Chegou? Luzes piscam, mapa estático.',
+  '• Só o REPELENTE afasta de vez.',
+], IMG.partygoer);
+const SCREEN_PANEL = panel('nearB', 'ARQUIVO // TELÃO', 'VOCÊ GUIA', [
+  'O mapa mostra o explorador.',
+  '',
+  '• Guie ele pela voz.',
+  '• IA prendeu ele? Corra até a VARREDURA e aperte.',
+  '• Ponto vermelho: Bactéria. Mande por outro caminho.',
+], IMG.bacteria);
 
-// Vertical slice: o mapa já vem ligado e os comandos ficam na outra placa
-// (SLICE_SIGNS.operator).
-export const OPERATOR_GUIDE_SLICE = {
-  title: 'OPERADOR // COMO JOGAR', subtitle: 'INSTRUÇÕES',
-  body: [
-    'TELÃO: o mapa do explorador já está ligado. Guie ele pela voz.',
-    'LILÁS PISCANDO: uma parede vem aí. Avise ele.',
-    'VARREDURA: a IA tenta prender o explorador. Corra até o botão e solte ele.',
-    'PORTA: partygoer no corredor? VERMELHO fecha (segure 10 s). BRANCO acende a luz. Gastam a energia do visor dele.',
-    'REPELENTE: ele traz a lata até você e espanta os partygoers.',
-  ].join('\n'),
-  width: 1.8, height: 1.05, fontSize: 30,
+export const OPERATOR_PANELS = {
+  full: [
+    panel('nearA', 'ARQUIVO // QPS', 'PRIMEIRO PASSO', [
+      'O chip liga o mapa.',
+      '',
+      '• Pegue o QPS na mesa.',
+      '• Encoste no notebook.',
+      '• O mapa do explorador aparece no telão.',
+    ], IMG.qps),
+    SCREEN_PANEL, DOOR_PANEL, PARTYGOER_PANEL,
+  ],
+  // Vertical slice: o mapa já vem ligado; no lugar do QPS, o repelente.
+  slice: [
+    panel('nearA', 'ARQUIVO // REPELENTE', 'O FINAL', [
+      'O explorador vem até você.',
+      '',
+      '• Ele traz a lata pela fase 2.',
+      '• Borrifa nos partygoers.',
+      '• A porta abre e vocês se encontram.',
+    ], IMG.repellent),
+    SCREEN_PANEL, DOOR_PANEL, PARTYGOER_PANEL,
+  ],
 };
 
 // Lobby do explorador (duo completo): os dois arquivos que o notebook abria

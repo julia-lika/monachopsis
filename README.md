@@ -128,8 +128,8 @@ conexão.
   sala para entender as mecânicas. Depois, conforme o operador chega perto (ou
   olha): o QPS, a mesa e o telão, a porta do corredor, o painel da porta, o botão
   de varredura e o microfone; o explorador recebe a dica do rádio. As
-  instruções que ficavam no notebook agora são placas na parede (a do operador
-  fica ao lado do balcão). Textos em `src/js/content/coop-guide-content.js`,
+  instruções que ficavam no notebook agora são painéis na parede, com imagem
+  (os do operador: QPS ou repelente, telão, porta e partygoers). Textos em `src/js/content/coop-guide-content.js`,
   lógica em `src/js/coop/coop-tutorial.js`.
 - **Espectador (telão)**: um terceiro computador abre
   `espectador.html?sala=CÓDIGO` (ou digita o código) e vê as duas telas lado
