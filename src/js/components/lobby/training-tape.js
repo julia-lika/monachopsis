@@ -136,10 +136,8 @@ let spectatorGaveUp = false;
 
 // Quem falta na sala: 'EXPLORADOR', 'OPERADOR', 'ESPECTADOR' ou null (todos).
 function waitingFor(role) {
-  if (!partnerReady(role)) {
-    partnerSince = null;
-    return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
-  }
+  // A contagem do espectador não recomeça se o parceiro piscar fora por um instante.
+  if (!partnerReady(role) && partnerSince === null) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
   if (spectatorReady() || spectatorGaveUp) return null;
   partnerSince ??= performance.now();
   if (performance.now() - partnerSince > SPECTATOR_GRACE_MS) {

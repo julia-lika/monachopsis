@@ -132,7 +132,18 @@ export function spectatorCast({ peer, role, micStream }) {
   // avisa com 'cast-ok' quando os quadros chegam). A fita de treinamento
   // (training-tape.js) só começa quando há pelo menos um.
   const watching = new Set();
-  window.quantumSpectatorCast = { watching: () => watching.size > 0 };
+  // Além do aviso do espectador, confere aqui mesmo: a chamada da imagem com a
+  // rede conectada e quadros já desenhados também conta (não depende de a
+  // mensagem 'cast-ok' chegar).
+  function delivering() {
+    if ((screen?.stats.frames || 0) < 3) return false;
+    return [...spectators.values()].some((entry) => {
+      const pc = entry.calls[0]?.peerConnection;
+      const state = pc?.iceConnectionState;
+      return state === 'connected' || state === 'completed' || pc?.connectionState === 'connected';
+    });
+  }
+  window.quantumSpectatorCast = { watching: () => watching.size > 0 || delivering() };
   let screen = null;
   const voiceOut = new Audio();
   voiceOut.autoplay = true;
