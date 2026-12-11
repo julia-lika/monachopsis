@@ -190,6 +190,44 @@ function crossed(s, rows) {
   return Boolean(s.crossed);
 }
 
+// Explorador do duo preso na sala de treino depois da fita: enquanto ele
+// estiver lá dentro (ainda no lobby), repete a pista de ligar o Visor Zeta e
+// sair pela parede roxa. Para quando ele volta ao salão ou a partida começa.
+const ROOM_HINT_MS = 9000;
+const ROOM_HINT_TEXT = 'PARA SAIR DA SALA: ligue o Visor Zeta de novo (pinça na testa ou Z) e passe pela parede roxa para voltar ao salão.';
+let roomHintTimer = null;
+function explorerRoomCell() {
+  const world = window.quantumWorld;
+  const rig = document.getElementById('player')?.object3D;
+  if (!world || !rig) return null;
+  return {
+    x: Math.round((rig.position.x - world.origin) / world.cellSize),
+    z: Math.round((rig.position.z - world.origin) / world.cellSize),
+  };
+}
+function watchTrainingRoomExit() {
+  if (roomHintTimer) return;
+  // A primeira pista vem uns segundos depois do "FIM DA FITA".
+  let lastHint = performance.now() - ROOM_HINT_MS + 3500;
+  roomHintTimer = window.setInterval(() => {
+    const coop = window.quantumCoop;
+    const cell = explorerRoomCell();
+    const inLobby = coop?.active && coop.kind === 'lobby' && (window.quantumPlayer?.floor ?? 0) === 0;
+    if (!inLobby || (cell && cell.x <= 7)) {
+      window.clearInterval(roomHintTimer);
+      return;
+    }
+    const inside = cell && cell.x >= 9 && cell.x <= 11 && cell.z >= 6 && cell.z <= 10;
+    if (!inside || performance.now() - lastHint < ROOM_HINT_MS) return;
+    lastHint = performance.now();
+    const visorOn = Boolean(window.quantumPlayer?.visor);
+    const text = visorOn
+      ? 'PARA SAIR DA SALA: com o Visor Zeta ligado, passe pela parede roxa para voltar ao salão.'
+      : ROOM_HINT_TEXT;
+    document.querySelector('a-scene')?.emit('interaction-hint', { text, tutorial: true });
+  }, 1000);
+}
+
 // Verificações de cada comando. `s` guarda o que a fita mediu desde o começo do trecho.
 const TAPE_CHECKS = {
   walk: (s) => s.walked >= WALK_METERS || s.bobs >= 8,
@@ -635,6 +673,9 @@ AFRAME.registerComponent('training-tape', {
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#fff3c4', duration: 700, peak: 0.45 });
       this.el.sceneEl.emit('interaction-hint', { text: 'FIM DA FITA — A sala é toda sua agora.', tutorial: true });
     }
+    // Duo: a fita do explorador acaba com ele dentro da sala de treino
+    // fechada (entrou pela parede roxa). Fica uma pista de como sair.
+    if (this.data.role === 'explorer') watchTrainingRoomExit();
     window.setTimeout(() => this.el.parentNode?.removeChild(this.el), 50);
   },
 
