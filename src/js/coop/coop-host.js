@@ -151,6 +151,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   function send(message) {
     host.link?.send(message);
   }
+  host.send = send;
 
   function sendFloor(reason) {
     host.limbo = null;
@@ -300,6 +301,10 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         }
         break;
       }
+      case 'tape-ready':
+        // O explorador apertou PRONTO na fita de treinamento (training-tape.js).
+        host.partnerTapeReady = true;
+        break;
       case 'mute':
         host.explorerMuted = Boolean(message.muted);
         record('mute', { who: 'explorer', muted: host.explorerMuted });

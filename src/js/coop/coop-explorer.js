@@ -314,6 +314,10 @@ function handleMessage(message) {
       window.quantumCoop.operatorSeenAt = performance.now();
       updateOperatorAvatar(message);
       break;
+    case 'tape-ready':
+      // O operador apertou PRONTO na fita de treinamento (training-tape.js).
+      window.quantumCoop.partnerTapeReady = true;
+      break;
     case 'ending':
       // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).
       document.querySelector('a-scene')?.emit('coop-ending');
