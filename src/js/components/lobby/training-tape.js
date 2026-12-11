@@ -19,6 +19,7 @@
 const TRAINING_TAPES = {
   operator: 'assets/video/tutorial-operador.mp4?v=parede1',
   explorer: 'assets/video/tutorial-explorador.mp4?v=parede1',
+  solo: 'assets/video/tutorial-solo.mp4?v=solo1',
 };
 // Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
@@ -54,8 +55,26 @@ const TAPE_CHAPTERS = {
     { start: 94.53, end: 102.35, reveal: 'repellent' },
     { start: 102.35, end: 107.8 },
   ],
+  // Single player: cada instrumento está na mesa da sua estação; o jogador vai
+  // até lá, pega e habilita (o lobby inteiro aparece no fim).
+  solo: [
+    { start: 4.5, end: 11.53, check: 'walk', wait: 'ANDE NO LUGAR' },
+    { start: 11.53, end: 17.4, check: 'look', wait: 'OLHE PARA OS LADOS' },
+    { start: 17.4, end: 24.48, check: 'read', wait: 'LEIA O COMPUTADOR NO BALCÃO', reveal: 'computer' },
+    { start: 24.48, end: 32.72, check: 'qlink', wait: 'PEGUE O RELÓGIO NA ESTAÇÃO 1 E OLHE PARA ELE (PULSO NO ROSTO OU H)', reveal: 'qlink' },
+    { start: 32.72, end: 40.5, check: 'visor', wait: 'PEGUE OS ÓCULOS NA ESTAÇÃO 2 E LIGUE O VISOR (PINÇA NA TESTA OU Z)', reveal: 'visor-item' },
+    { start: 40.5, end: 49.83, check: 'cross-purple', wait: 'ATRAVESSE A PAREDE ROXA QUANDO ELA ABRIR', reveal: 'purple' },
+    { start: 49.83, end: 57.86, check: 'cross-cyan', wait: 'ATRAVESSE A PAREDE CIANO (PALMAS NA PAREDE OU X)', reveal: 'cyan' },
+    { start: 57.86, end: 65.23, reveal: 'water' },
+    { start: 65.23, end: 73.22, reveal: 'tv' },
+    { start: 73.22, end: 80.25, check: 'qps', wait: 'PEGUE O QPS NA ESTAÇÃO 3 E ABRA O MAPA (M OU OLHE O PULSO DIREITO)', reveal: 'qps-item' },
+    { start: 80.25, end: 88.83, reveal: 'exit' },
+    { start: 88.83, end: 94.28 },
+  ],
 };
 const TAPE_TICK_MS = 100;
+// VR: segurar a pinça nas duas mãos por este tempo pula o tutorial.
+const SKIP_HOLD_MS = 2000;
 // A fita para um pouco antes do corte para estática (o texto já está todo na tela).
 const PAUSE_EARLY_S = 0.15;
 // Andar no lugar: metros percorridos (o andar no lugar do VR também move o jogador).
@@ -156,6 +175,21 @@ function tutorialExamined(id) {
   return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
 }
 
+// Lado da sala de treino em que o jogador está (salão até a coluna 7, sala
+// de treino da 9 em diante; map-generator.js LOBBY.trainingRoom) e se ele
+// trocou de lado numa das linhas dadas.
+function crossed(s, rows) {
+  const world = window.quantumWorld;
+  const rig = document.getElementById('player')?.object3D;
+  if (!world || !rig) return false;
+  const x = Math.round((rig.position.x - world.origin) / world.cellSize);
+  const z = Math.round((rig.position.z - world.origin) / world.cellSize);
+  const side = x <= 7 ? 'hall' : (x >= 9 ? 'room' : null);
+  if (side && s.side && side !== s.side && rows.includes(z)) s.crossed = true;
+  if (side) s.side = side;
+  return Boolean(s.crossed);
+}
+
 // Verificações de cada comando. `s` guarda o que a fita mediu desde o começo do trecho.
 const TAPE_CHECKS = {
   walk: (s) => s.walked >= WALK_METERS || s.bobs >= 8,
@@ -176,6 +210,17 @@ const TAPE_CHECKS = {
   press: (s) => window.coopCorridor !== undefined && window.coopCorridor !== s.pressRef,
   // Visor Zeta ligado (pinça na testa no VR, Z no desktop; phase-zero.js).
   visor: () => Boolean(window.quantumPlayer?.visor),
+  // Single player: leu o computador do briefing (phase-zero.js).
+  read: () => Boolean(window.quantumPlayer?.missionRead),
+  // Pegou o QPS e abriu o mapa (M no desktop, pulso direito no VR).
+  qps: () => {
+    const map = document.querySelector('[qps-map]')?.components['qps-map'];
+    return Boolean(window.quantumPlayer?.gear?.qps && map && (map.desktopOpen || map.opacity > 0.3));
+  },
+  // Atravessou a parede roxa (linha 10) ou a ciano (linhas 6 e 7) da sala de
+  // treino: passou do lado do salão para o da sala, ou o contrário.
+  'cross-purple': (s) => crossed(s, [9, 10]),
+  'cross-cyan': (s) => crossed(s, [5, 6, 7, 8]),
   // Microfone do Q-LINK: mutou e abriu de novo (botão MIC do relógio ou V).
   qmic: (s) => (window.quantumCoop?.muteToggles || 0) > s.muteRef && !window.quantumCoop?.muted,
   // Atravessou a parede roxa do lobby: entrou na sala de treino atrás dela
@@ -213,6 +258,8 @@ const poolTv = () => [...document.querySelectorAll('[entity-tv]')].find((el) => 
 const bacteriaTv = () => [...document.querySelectorAll('[entity-tv]')].find((el) => el !== poolTv());
 
 // O que cada revelação acende.
+const trainingWalls = () => [...document.querySelectorAll('[training-wall]')];
+const isCyan = (el) => String(el.getAttribute('training-wall')?.color || '').toLowerCase() === '#44ffcc';
 const REVEAL_TARGETS = {
   desk: () => [operatorLobby()?.monitor, $one('[lobby-computer]'), $one('[data-item="qps"]')],
   tv: () => [$one('[entity-tv]')],
@@ -222,7 +269,15 @@ const REVEAL_TARGETS = {
   // Explorador: a mesa do relógio e a dos óculos (no escuro até o passo delas).
   qlink: () => [$one('[data-item="qlink"]'), $one('[data-duo-sign="qlink"], [data-slice-sign="qlink"]')],
   // A parede em superposição do lobby (e a placa dela), para treinar o visor.
-  purple: () => [...document.querySelectorAll('[superposed-wall], [training-wall]')],
+  purple: () => [...document.querySelectorAll('[superposed-wall]'), ...trainingWalls().filter((el) => !isCyan(el))],
+  // Single player: o computador do briefing, as mesas das estações, a água,
+  // a parede ciano (salto de fase) e a porta amarela.
+  computer: () => [$one('[lobby-computer]')],
+  'visor-item': () => [$one('[data-item="visor"]')],
+  'qps-item': () => [$one('[data-item="qps"]')],
+  water: () => [$one('[data-item="almond-water"]')],
+  cyan: () => trainingWalls().filter(isCyan),
+  exit: () => [$one('#stairs')],
   'tv-pool': () => [poolTv()],
   'tv-bacteria': () => [bacteriaTv()],
 };
@@ -236,10 +291,14 @@ const CONCEALED = {
   explorer: () => [
     ...document.querySelectorAll('[entity-tv], [quantum-slides], [terminal-panel], [data-item], [lobby-computer], #stairs'),
   ],
+  solo: () => [
+    ...document.querySelectorAll('[entity-tv], [quantum-slides], [terminal-panel], [data-item], [lobby-computer], #stairs, [training-wall], [superposed-wall]'),
+  ],
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
 // Recurso em destaque enquanto a fita espera cada comando.
-const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple' };
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple',
+  read: 'computer', visor: 'visor-item', qps: 'qps-item', 'cross-purple': 'purple', 'cross-cyan': 'cyan' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
 
@@ -267,7 +326,7 @@ AFRAME.registerComponent('training-tape', {
     this.passed = new Set();
     this.revealed = new Set();
     // A fita só começa com os dois jogadores na sala (ver partnerReady).
-    this.state = 'partner';
+    this.state = this.data.role === 'solo' ? 'playing' : 'partner';
     this.chapter = null;
     this.measure = null;
     this.checkUntil = 0;
@@ -320,7 +379,27 @@ AFRAME.registerComponent('training-tape', {
     });
     Object.assign(this.overlayCanvas.style, { width: '100%', height: 'auto', display: 'block' });
     this.banner.appendChild(this.overlayCanvas);
-    document.body.append(this.dom, this.banner);
+    // Pular o tutorial: botão no canto (desktop) ou tecla K; no VR, pinça com
+    // as duas mãos por SKIP_HOLD_MS (ver followTape).
+    this.skipButton = document.createElement('button');
+    this.skipButton.type = 'button';
+    this.skipButton.className = 'training-tape-skip';
+    this.skipButton.textContent = 'PULAR TUTORIAL (K)';
+    Object.assign(this.skipButton.style, {
+      position: 'fixed', right: '96px', bottom: '3%', zIndex: '32', display: 'none', pointerEvents: 'auto',
+      font: 'bold 16px monospace', letterSpacing: '0.08em', color: '#39ff88', background: 'rgba(0, 10, 4, 0.85)',
+      border: '2px solid #39ff88', padding: '10px 16px', cursor: 'pointer',
+    });
+    this.skipButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.finish('skip');
+    });
+    this.onSkipKey = (event) => {
+      if (event.code === 'KeyK' && !event.repeat) this.finish('skip');
+    };
+    window.addEventListener('keydown', this.onSkipKey, true);
+    document.body.append(this.dom, this.banner, this.skipButton);
 
     // VR: tela da fita e faixa "SUA VEZ" no mundo (ver followTape). Sempre
     // por cima de tudo (não entram na parede quando o jogador chega perto).
@@ -341,11 +420,37 @@ AFRAME.registerComponent('training-tape', {
       mesh.userData.training = true;
       this.disposables.push(mesh.material);
     });
+    // VR: como pular, embaixo da tela da fita e da faixa.
+    const skipCanvas = document.createElement('canvas');
+    skipCanvas.width = 512;
+    skipCanvas.height = 48;
+    const skipCtx = skipCanvas.getContext('2d');
+    skipCtx.fillStyle = 'rgba(0, 10, 4, 0.8)';
+    skipCtx.fillRect(0, 0, 512, 48);
+    skipCtx.fillStyle = '#7fbf95';
+    skipCtx.font = 'bold 20px monospace';
+    skipCtx.textAlign = 'center';
+    skipCtx.textBaseline = 'middle';
+    skipCtx.fillText('PINÇA NAS DUAS MÃOS (2 s): PULAR TUTORIAL', 256, 25);
+    this.skipTexture = new THREE.CanvasTexture(skipCanvas);
+    const skipGeometry = new THREE.PlaneGeometry(1, 48 / 512);
+    const skipMaterial = hudMaterial(this.skipTexture);
+    const skipLabels = [[VR_TAPE.width * 0.42, -(tapeHeight / 2 + 0.16)], [VR_BANNER.width * 0.8, -(VR_BANNER.width * (OVERLAY.height / OVERLAY.width) / 2 + 0.06)]].map(([w, y]) => {
+      const label = new THREE.Mesh(skipGeometry, skipMaterial);
+      label.scale.set(w, w, 1);
+      label.position.y = y;
+      label.renderOrder = 1003;
+      label.frustumCulled = false;
+      label.userData.training = true;
+      return label;
+    });
+    this.disposables.push(skipGeometry, skipMaterial);
+    this.skipHold = 0;
     const tape = new THREE.Group();
-    tape.add(frame, screen);
+    tape.add(frame, screen, skipLabels[0]);
     tape.visible = false;
     const bannerGroup = new THREE.Group();
-    bannerGroup.add(overlay);
+    bannerGroup.add(overlay, skipLabels[1]);
     bannerGroup.visible = false;
     this.el.sceneEl.object3D.add(tape, bannerGroup);
     this.tapeGroup = tape;
@@ -383,6 +488,9 @@ AFRAME.registerComponent('training-tape', {
     this.tapeGroup.parent?.remove(this.tapeGroup);
     this.bannerGroup.parent?.remove(this.bannerGroup);
     this.dom.remove();
+    this.skipButton.remove();
+    window.removeEventListener('keydown', this.onSkipKey, true);
+    this.skipTexture.dispose();
     this.banner.remove();
     this.clearFocus();
     this.disposables.forEach((item) => item.dispose());
@@ -515,7 +623,13 @@ AFRAME.registerComponent('training-tape', {
     this.bannerGroup.visible = false;
     this.dom.style.display = 'none';
     this.banner.style.display = 'none';
+    this.skipButton.style.display = 'none';
     this.clearFocus();
+    // Single player: as placas de texto das paredes não voltam (quem explicou foi a fita).
+    if (this.data.role === 'solo') hideSoloSigns();
+    if (reason === 'skip') {
+      this.el.sceneEl.emit('interaction-hint', { text: 'TUTORIAL PULADO — A sala é toda sua.', tutorial: true });
+    }
     if (reason === 'tape') {
       window.tutorialSfx('done');
       this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#fff3c4', duration: 700, peak: 0.45 });
@@ -540,6 +654,16 @@ AFRAME.registerComponent('training-tape', {
     this.dom.style.display = vr ? 'none' : 'block';
     this.dom.style.opacity = turn ? '0' : '1';
     this.banner.style.display = !vr && bannerOn ? 'block' : 'none';
+    this.skipButton.style.display = vr ? 'none' : 'block';
+    if (vr) {
+      const hands = document.querySelector('[xr-hands]')?.components['xr-hands']?.hands;
+      const both = Boolean(hands?.left?.pinching && hands?.right?.pinching);
+      this.skipHold = both ? this.skipHold + dt * 1000 : 0;
+      if (this.skipHold >= SKIP_HOLD_MS) {
+        this.finish('skip');
+        return;
+      }
+    }
 
     this.vrShow += ((vr && !turn ? 1 : 0) - this.vrShow) * (1 - Math.exp(-dt * 5));
     this.tapeMaterials.forEach((material) => { material.opacity = this.vrShow; });
@@ -696,6 +820,7 @@ AFRAME.registerComponent('training-tape', {
   // A partida começou (ou o jogador saiu do lobby): o treinamento acaba.
   leftLobby() {
     const coop = window.quantumCoop;
+    if (this.data.role === 'solo') return Boolean(coop?.active) || (window.quantumPlayer?.floor ?? 0) !== 0;
     if (!coop?.active) return true;
     if (this.data.role === 'operator') return window.coopOperator?.world?.state?.kind === 'phase';
     return coop.kind !== 'lobby' || (window.quantumPlayer?.floor ?? 0) !== 0;
@@ -847,6 +972,30 @@ AFRAME.registerComponent('training-tape', {
 // Começa o treinamento do papel: a fita presa à câmera do jogador e a sala no
 // escuro. Pode ser chamada várias vezes (só monta uma vez por página e não volta
 // depois que a fita acabou). ?tutorial=pular deixa a sala como ela é.
+// Placas de texto do lobby solo (lobby-content.js), fora o notebook do briefing.
+function hideSoloSigns() {
+  document.querySelectorAll('[terminal-panel]').forEach((el) => {
+    if (!el.closest('[lobby-computer]')) el.object3D.visible = false;
+  });
+}
+
+// Single player: a fita começa quando o jogador chega ao lobby num jogo novo
+// (ainda sem os três instrumentos; na volta da vitória ele já tem todos).
+function mountSoloTape() {
+  const player = window.quantumPlayer;
+  if (window.quantumCoop?.active || !player?.active || (player.floor ?? 0) !== 0) return;
+  const gear = player.gear || {};
+  if (gear.qlink && gear.visor && gear.qps) return;
+  window.mountTrainingTape('solo');
+}
+function bindSoloTape() {
+  const scene = document.querySelector('a-scene');
+  if (!scene) return;
+  scene.addEventListener('lobby-entered', () => window.setTimeout(mountSoloTape, 0));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindSoloTape);
+else bindSoloTape();
+
 window.mountTrainingTape = function mountTrainingTape(role) {
   if (!TRAINING_TAPES[role] || tapeDone[role]) return null;
   if (new URLSearchParams(location.search).get('tutorial') === 'pular') return null;

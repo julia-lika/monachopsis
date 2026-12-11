@@ -282,7 +282,7 @@ licensed CC BY 4.0. The model file itself is not shipped.
 ## Training tapes
 
 `video/tutorial-operador.mp4` and `video/tutorial-explorador.mp4` are the duo
-training tapes (analog horror), generated with Python/PIL/ffmpeg. The icons come
+training tapes, and `video/tutorial-solo.mp4` is the single player one (analog horror), generated with Python/PIL/ffmpeg. The icons come
 from the project's own asset sheet, and the room views and 3D models are renders
 of this game treated as a green pixel monitor. The audio is the documentary track
 and the atari step sound above, plus generated tape hiss, static and key clicks.
