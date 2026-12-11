@@ -19,6 +19,7 @@ na documentação: https://julia-lika.github.io/monachopsis/docs/semanas/
 - Semana 1, apresentação e ficha de projeto: https://julia-lika.github.io/monachopsis/docs/semanas/semana-1/
 - Semana 2, parte quântica e ambientação: https://julia-lika.github.io/monachopsis/docs/semanas/semana-2/
 - Semana 3, modo duo, sons e assets: https://julia-lika.github.io/monachopsis/docs/semanas/semana-3/
+- Semana 4, vertical slice do cooperativo: https://julia-lika.github.io/monachopsis/docs/semanas/semana-4/
 
 O código da documentação fica em [`docs/`](docs/).
 
