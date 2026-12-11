@@ -719,7 +719,8 @@ function requestPhaseShift() {
 }
 
 function resolvePhaseShift({ detail }) {
-  if (!isActive()) return;
+  // Operador do duo (e vertical slice): ninguém atravessa parede na sala dele.
+  if (!isActive() || operatorMode()) return;
   if (coop()) {
     setHint(NO_PHASE_IN_DUO);
     return;
@@ -1294,7 +1295,7 @@ function bindGameEvents() {
   scene.addEventListener('underwater-changed', () => syncAtmosphere());
   scene.addEventListener('phase-shift-attempt', resolvePhaseShift);
   scene.addEventListener('phase-shift-blocked', ({ detail }) => {
-    if (!isActive()) return;
+    if (!isActive() || operatorMode()) return;
     setHint(detail?.reason === 'superposed'
       ? 'PAREDE ROXA — O salto não passa. Ligue o visor (Z) e encoste quando ela estiver transparente.'
       : 'NADA PARA ATRAVESSAR — Encoste as palmas numa parede.');

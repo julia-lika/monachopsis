@@ -271,7 +271,8 @@ AFRAME.registerComponent('hand-gestures', {
   updatePhasePress(dt, bothTracked) {
     const world = window.quantumWorld;
     const physics = window.quantumPhysics;
-    const pressing = bothTracked && world && physics && this.phaseCooldown === 0 &&
+    // No duo (operador e explorador, vertical slice incluído) não há salto de fase.
+    const pressing = bothTracked && world && physics && this.phaseCooldown === 0 && !window.quantumCoop?.active &&
       ['left', 'right'].every((side) => this.isPalmOnWall(side, world, physics));
 
     this.phaseCharge = pressing
