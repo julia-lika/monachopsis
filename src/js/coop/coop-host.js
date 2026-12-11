@@ -304,6 +304,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       case 'tape-ready':
         // O explorador apertou PRONTO na fita de treinamento (training-tape.js).
         host.partnerTapeReady = true;
+        if (message.skipped) host.partnerTapeSkipped = true;
         break;
       case 'mute':
         host.explorerMuted = Boolean(message.muted);

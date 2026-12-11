@@ -156,7 +156,8 @@ let spectatorGaveUp = false;
 // Quem falta na sala: 'EXPLORADOR', 'OPERADOR', 'ESPECTADOR' ou null (todos).
 function waitingFor(role) {
   // A contagem do espectador não recomeça se o parceiro piscar fora por um instante.
-  if (!partnerReady(role) && partnerSince === null) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
+  // Parceiro que pulou o tutorial não precisa estar na sala: a fita segue sem ele.
+  if (!partnerSkipped(role) && !partnerReady(role) && partnerSince === null) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
   if (spectatorReady() || spectatorGaveUp) return null;
   partnerSince ??= performance.now();
   if (performance.now() - partnerSince > SPECTATOR_GRACE_MS) {
@@ -174,6 +175,41 @@ function sendTapeReady(role) {
   const message = { t: 'tape-ready' };
   if (role === 'operator') window.coopOperator?.send?.(message);
   else if (role === 'explorer') window.quantumCoop?.send?.(message);
+}
+function partnerSkipped(role) {
+  if (role === 'operator') return Boolean(window.coopOperator?.partnerTapeSkipped);
+  return Boolean(window.quantumCoop?.partnerTapeSkipped);
+}
+
+// Quem pula o tutorial (botão, K, pinça ou ?tutorial=pular) fica repetindo o
+// aviso 'tape-ready' com skipped enquanto estiver no lobby: o parceiro pode
+// conectar depois, e um aviso só se perderia. Assim cada um pula ou assiste
+// a fita sem travar o outro.
+const skipTimers = {};
+function inLobby(role) {
+  const coop = window.quantumCoop;
+  if (!coop?.active) return true;
+  if (role === 'operator') return window.coopOperator?.world?.state?.kind !== 'phase';
+  return coop.kind === 'lobby' && (window.quantumPlayer?.floor ?? 0) === 0;
+}
+function broadcastSkip(role) {
+  if (role !== 'operator' && role !== 'explorer') return;
+  if (skipTimers[role]) return;
+  const send = () => {
+    const message = { t: 'tape-ready', skipped: true };
+    if (role === 'operator') window.coopOperator?.send?.(message);
+    else window.quantumCoop?.send?.(message);
+  };
+  send();
+  const started = performance.now();
+  skipTimers[role] = window.setInterval(() => {
+    const seenCoop = window.quantumCoop?.active;
+    if ((seenCoop && !inLobby(role)) || performance.now() - started > 30 * 60 * 1000) {
+      window.clearInterval(skipTimers[role]);
+      return;
+    }
+    send();
+  }, READY_RESEND_MS);
 }
 function partnerTapeReady(role) {
   if (role === 'operator') return Boolean(window.coopOperator?.partnerTapeReady);
@@ -710,7 +746,7 @@ AFRAME.registerComponent('training-tape', {
     this.readyButton.style.display = 'none';
     this.clearFocus();
     // Quem pulou não deixa o parceiro esperando o PRONTO dele.
-    if (reason === 'skip') sendTapeReady(this.data.role);
+    if (reason === 'skip') broadcastSkip(this.data.role);
     // Single player: as placas de texto das paredes não voltam (quem explicou foi a fita).
     if (this.data.role === 'solo') hideSoloSigns();
     if (reason === 'skip') {
@@ -944,6 +980,11 @@ AFRAME.registerComponent('training-tape', {
     this.seenLobby = true;
     const nowMs = performance.now();
     this.applyBlackout(nowMs);
+    if (partnerSkipped(this.data.role) && !this.partnerSkipNoticed) {
+      this.partnerSkipNoticed = true;
+      const other = this.data.role === 'operator' ? 'O EXPLORADOR' : 'O OPERADOR';
+      this.el.sceneEl.emit('interaction-hint', { text: `${other} PULOU O TUTORIAL — Você pode assistir a fita sozinho ou pular também.`, tutorial: true });
+    }
     if (this.state === 'partner' && !waitingFor(this.data.role)) {
       this.state = 'ready';
       window.tutorialSfx('step');
@@ -1144,7 +1185,10 @@ else bindSoloTape();
 
 window.mountTrainingTape = function mountTrainingTape(role) {
   if (!TRAINING_TAPES[role] || tapeDone[role]) return null;
-  if (new URLSearchParams(location.search).get('tutorial') === 'pular') return null;
+  if (new URLSearchParams(location.search).get('tutorial') === 'pular') {
+    broadcastSkip(role);
+    return null;
+  }
   const camera = document.getElementById('head');
   if (!camera) return null;
   const existing = camera.querySelector(':scope > [training-tape]');

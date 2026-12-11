@@ -317,6 +317,7 @@ function handleMessage(message) {
     case 'tape-ready':
       // O operador apertou PRONTO na fita de treinamento (training-tape.js).
       window.quantumCoop.partnerTapeReady = true;
+      if (message.skipped) window.quantumCoop.partnerTapeSkipped = true;
       break;
     case 'ending':
       // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).
