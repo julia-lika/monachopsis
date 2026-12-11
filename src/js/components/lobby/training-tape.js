@@ -169,7 +169,6 @@ function waitingFor(role) {
 // Com todos na sala, a fita não começa sozinha: explorador e operador apertam
 // PRONTO e ela começa quando os dois apertaram. Cada lado avisa o outro com a
 // mensagem 'tape-ready' (coop-host.js e coop-explorer.js guardam o aviso).
-const READY_HOLD_MS = 1000;
 const READY_RESEND_MS = 1500;
 function sendTapeReady(role) {
   const message = { t: 'tape-ready' };
@@ -452,10 +451,9 @@ AFRAME.registerComponent('training-tape', {
       if (event.code === 'KeyK' && !event.repeat) this.finish('skip');
     };
     window.addEventListener('keydown', this.onSkipKey, true);
-    // Botão PRONTO (desktop: clique ou Enter; VR: pinça com uma mão por
-    // READY_HOLD_MS, ver followTape). Só aparece com todos na sala.
+    // Botão PRONTO (desktop: clique ou Enter; VR: toque de pinça ou gatilho,
+    // ver onReadyPinch). Só aparece com todos na sala.
     this.readySelf = false;
-    this.readyHold = 0;
     this.lastReadySent = 0;
     this.readyButton = document.createElement('button');
     this.readyButton.type = 'button';
@@ -476,6 +474,11 @@ AFRAME.registerComponent('training-tape', {
       if (event.key === 'Enter' && !event.repeat && this.state === 'ready') this.markReady();
     };
     window.addEventListener('keydown', this.onReadyKey, true);
+    // VR: um toque de pinça (ou gatilho do controle) em qualquer mão já vale.
+    this.onReadyPinch = () => {
+      if (this.state === 'ready' && this.el.sceneEl.is('vr-mode')) this.markReady();
+    };
+    this.el.sceneEl.addEventListener('hand-pinchstart', this.onReadyPinch);
     document.body.append(this.dom, this.banner, this.skipButton, this.readyButton);
 
     // VR: tela da fita e faixa "SUA VEZ" no mundo (ver followTape). Sempre
@@ -569,6 +572,7 @@ AFRAME.registerComponent('training-tape', {
     this.readyButton.remove();
     window.removeEventListener('keydown', this.onSkipKey, true);
     window.removeEventListener('keydown', this.onReadyKey, true);
+    this.el.sceneEl.removeEventListener('hand-pinchstart', this.onReadyPinch);
     this.skipTexture.dispose();
     this.banner.remove();
     this.clearFocus();
@@ -744,12 +748,6 @@ AFRAME.registerComponent('training-tape', {
     if (vr) {
       const hands = document.querySelector('[xr-hands]')?.components['xr-hands']?.hands;
       const both = Boolean(hands?.left?.pinching && hands?.right?.pinching);
-      const one = Boolean(hands?.left?.pinching) !== Boolean(hands?.right?.pinching);
-      this.readyHold = this.state === 'ready' && one ? this.readyHold + dt * 1000 : 0;
-      if (this.readyHold >= READY_HOLD_MS) {
-        this.readyHold = 0;
-        this.markReady();
-      }
       this.skipHold = both ? this.skipHold + dt * 1000 : 0;
       if (this.skipHold >= SKIP_HOLD_MS) {
         this.finish('skip');
@@ -917,6 +915,10 @@ AFRAME.registerComponent('training-tape', {
     sendTapeReady(this.data.role);
     window.menuBeep?.();
     this.readyButton.style.display = 'none';
+    const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
+    if (!partnerTapeReady(this.data.role)) {
+      this.el.sceneEl.emit('interaction-hint', { text: `✓ VOCÊ ESTÁ PRONTO — Aguardando o ${other} apertar PRONTO.`, tutorial: true });
+    }
   },
 
   // A partida começou (ou o jogador saiu do lobby): o treinamento acaba.
@@ -948,6 +950,15 @@ AFRAME.registerComponent('training-tape', {
       this.el.sceneEl.emit('interaction-hint', { text: 'TODOS NA SALA — Aperte PRONTO para começar a fita de treinamento.', tutorial: true });
     }
     if (this.state === 'ready') {
+      const partnerOk = partnerTapeReady(this.data.role);
+      if (partnerOk && !this.partnerNoticed) {
+        this.partnerNoticed = true;
+        if (!this.readySelf) {
+          window.tutorialSfx('done');
+          const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
+          this.el.sceneEl.emit('interaction-hint', { text: `O ${other} ESTÁ PRONTO — Aperte PRONTO para começar a fita.`, tutorial: true });
+        }
+      }
       if (this.readySelf && nowMs - this.lastReadySent > READY_RESEND_MS) {
         this.lastReadySent = nowMs;
         sendTapeReady(this.data.role);
@@ -1041,15 +1052,17 @@ AFRAME.registerComponent('training-tape', {
       const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
       ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
       ctx.font = 'bold 40px monospace';
-      ctx.fillText(this.readySelf ? 'VOCÊ ESTÁ PRONTO' : 'TODOS NA SALA', width / 2, 54, width - 40);
+      let title = partnerOk ? `O ${other} ESTÁ PRONTO` : 'TODOS NA SALA';
+      if (this.readySelf) title = '✓ VOCÊ ESTÁ PRONTO';
+      ctx.fillText(title, width / 2, 54, width - 40);
       ctx.fillStyle = '#e8e2c4';
       ctx.font = 'bold 28px monospace';
-      let line = vrMode ? 'PINÇA COM UMA MÃO (1 s): PRONTO' : 'CLIQUE EM PRONTO OU APERTE ENTER';
+      let line = vrMode ? 'FAÇA A PINÇA (OU GATILHO) PARA FICAR PRONTO' : 'CLIQUE EM PRONTO OU APERTE ENTER';
       if (this.readySelf) line = `AGUARDANDO O ${other} APERTAR PRONTO`;
       ctx.fillText(line, width / 2, 116, width - 40);
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
-      ctx.fillText(partnerOk ? `O ${other} JÁ ESTÁ PRONTO` : 'A FITA COMEÇA QUANDO OS DOIS APERTAREM PRONTO', width / 2, 166, width - 40);
+      ctx.fillText(partnerOk ? 'FALTA SÓ VOCÊ — A FITA COMEÇA EM SEGUIDA' : 'A FITA COMEÇA QUANDO OS DOIS APERTAREM PRONTO', width / 2, 166, width - 40);
     } else if (partner) {
       const operator = this.data.role === 'operator';
       ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
