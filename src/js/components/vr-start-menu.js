@@ -169,7 +169,7 @@ AFRAME.registerComponent('vr-start-menu', {
       const explore = $('mode-explore');
       const exploreOpen = explore?.getAttribute('aria-disabled') === 'false';
       const exploreNote = $('mode-explore-desc')?.textContent || '';
-      add('mode-slice', 'VERTICAL SLICE · 3 MIN 30', 538, 546, 458, 104, () => $('mode-slice')?.click(), {
+      add('mode-slice', 'VERTICAL SLICE · 2 MIN 30', 538, 546, 458, 104, () => $('mode-slice')?.click(), {
         sub: 'O DUO EM 3 MINUTOS E MEIO',
       });
       add('mode-explore', 'EXPLORAÇÃO LIVRE', 60, 546, 458, 104, () => explore?.click(), {
@@ -315,7 +315,7 @@ AFRAME.registerComponent('vr-start-menu', {
     const label = step === 'mode' ? 'COMO VOCÊ QUER JOGAR?'
       : (step === 'solo' ? 'ESCOLHA O MAPA'
         : step === 'explore' ? 'EXPLORAÇÃO LIVRE — AS CRIATURAS ESTÃO PARALISADAS'
-        : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : (window.quantumSlice ? 'VERTICAL SLICE (3 MIN 30) — ESCOLHA SEU PAPEL' : 'COOPERATIVO — ESCOLHA SEU PAPEL')));
+        : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : (window.quantumSlice ? 'VERTICAL SLICE (2 MIN 30) — ESCOLHA SEU PAPEL' : 'COOPERATIVO — ESCOLHA SEU PAPEL')));
     ctx.fillStyle = C.dim;
     ctx.font = ui.font(34);
     ctx.fillText(label, W / 2, 190);

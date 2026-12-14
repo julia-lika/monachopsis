@@ -5,7 +5,7 @@ import { seededRandom } from '../src/js/coop/coop-rl.js';
 import { sliceSummary } from '../src/js/coop/coop-host.js';
 import { slicePathCells } from '../src/js/coop/slice-path.js';
 
-// Vertical slice: 3 fases, IA roteirizada, sempre a mesma semente.
+// Vertical slice: 2 fases (uma de cada mapa), IA roteirizada, sempre a mesma semente.
 function sliceWorld(floor = 1, roll = null) {
   const random = roll == null ? seededRandom(SLICE.seed) : () => roll;
   const draw = seededRandom(SLICE.seed);
@@ -24,23 +24,14 @@ function run(world, from, to, step = 200) {
   return events;
 }
 
-test('slice tem 3 fases (duas nas Poolrooms) e depois a sala do operador', () => {
+test('slice tem 2 fases (uma de cada mapa) e depois a sala do operador', () => {
   const world = sliceWorld(0);
-  assert.equal(world.state.phases, 3);
+  assert.equal(world.state.phases, 2);
   assert.equal(world.snapshot().slice, true);
-  assert.equal(world.snapshot().phases, 3);
-  assert.equal(phaseKind(4, 3), 'arrival');
-  assert.equal(phaseKind(3, 3), 'phase');
-  assert.deepEqual([1, 2, 3].map((floor) => sliceWorld(floor).state.theme), ['poolrooms', 'poolrooms', 'backrooms']);
-});
-
-test('slice fase 2 (Poolrooms): dois cortes da IA e nenhuma jaula', () => {
-  const world = sliceWorld(2, 0.5);
-  enter(world);
-  const events = run(world, 0, 60000);
-  const warns = events.filter((e) => e.type === 'warn');
-  assert.equal(warns.length, 2, JSON.stringify(warns));
-  assert.ok(warns.every((e) => e.kind === 'block'));
+  assert.equal(world.snapshot().phases, 2);
+  assert.equal(phaseKind(3, 2), 'arrival');
+  assert.equal(phaseKind(2, 2), 'phase');
+  assert.deepEqual([1, 2].map((floor) => sliceWorld(floor).state.theme), ['poolrooms', 'backrooms']);
 });
 
 test('a saída fica do outro lado do mapa e muda de lado a cada fase', () => {
@@ -48,7 +39,7 @@ test('a saída fica do outro lado do mapa e muda de lado a cada fase', () => {
   // Posições de teste num mapa 23 x 23: uma de cada lado e uma perto do nascimento.
   const cells = [{ x: 3, z: 2 }, { x: 21, z: 14 }, { x: 14, z: 21 }, { x: 21, z: 21 }];
   assert.deepEqual([1, 2, 3].map((floor) => sideDoor(cells, floor, 23)), [1, 2, 3]);
-  [1, 2, 3].forEach((floor) => {
+  [1, 2].forEach((floor) => {
     const world = sliceWorld(floor);
     const { doorCandidates, door, size } = world.state;
     const cell = doorCandidates[door];
@@ -75,8 +66,8 @@ test('slice fase 1: primeiro corte sempre vira parede, o segundo ensina a varred
   assert.equal(run(world, 11200, 60000, 1000).filter((e) => e.type === 'warn').length, 0);
 });
 
-test('slice fase 3: a jaula espera o repelente e então prende o explorador', () => {
-  const world = sliceWorld(3);
+test('slice fase 2: a jaula espera o repelente e então prende o explorador', () => {
+  const world = sliceWorld(2);
   enter(world);
   // Antes da lata só vem o corte da entrada; a jaula espera.
   const before = run(world, 0, 14000).filter((e) => e.type === 'warn');
@@ -88,10 +79,10 @@ test('slice fase 3: a jaula espera o repelente e então prende o explorador', ()
   assert.ok(world.state.cage);
 });
 
-test('slice fase 3: sem o repelente, a jaula vem depois do tempo de reserva', () => {
-  const world = sliceWorld(3);
+test('slice fase 2: sem o repelente, a jaula vem depois do tempo de reserva', () => {
+  const world = sliceWorld(2);
   enter(world);
-  const fallback = SLICE.script[3].find((step) => step.kind === 'cage').fallbackS * 1000;
+  const fallback = SLICE.script[2].find((step) => step.kind === 'cage').fallbackS * 1000;
   const events = run(world, 0, fallback + 6000);
   assert.ok(events.some((e) => e.type === 'warn' && e.kind === 'cage'));
 });
@@ -105,7 +96,7 @@ test('slice: o resumo soma as fases e formata o tempo', () => {
 });
 
 test('slice: a lata e a garrafa ficam no caminho e a IA não corta em cima delas', () => {
-  const world = sliceWorld(3);
+  const world = sliceWorld(2);
   const { maze, doorCandidates, door, itemCells } = world.state;
   const cells = slicePathCells(maze, doorCandidates[door]);
   assert.ok(cells);
@@ -116,10 +107,9 @@ test('slice: a lata e a garrafa ficam no caminho e a IA não corta em cima delas
   });
 });
 
-test('slice: fases 1 e 2 nas Poolrooms e fase 3 nas Backrooms', () => {
+test('slice: fase 1 nas Poolrooms e fase 2 nas Backrooms', () => {
   assert.equal(sliceWorld(1).snapshot().theme, 'poolrooms');
-  assert.equal(sliceWorld(2).snapshot().theme, 'poolrooms');
-  assert.equal(sliceWorld(3).snapshot().theme, 'backrooms');
+  assert.equal(sliceWorld(2).snapshot().theme, 'backrooms');
   assert.equal(sliceWorld(0).snapshot().theme, 'backrooms');
   assert.equal(createCoopWorld({ floor: 2 }).snapshot().theme, 'backrooms');
 });

@@ -36,13 +36,13 @@ screen?.addEventListener('click', (event) => {
 }, true);
 
 // Vertical slice do duo: o mesmo painel de papéis, mas o operador abre a sala
-// no modo de ~3 min 30 s (window.quantumSlice, lido em operator-lobby.js). O
+// no modo de ~2 min 30 s (window.quantumSlice, lido em operator-lobby.js). O
 // explorador só digita o código: quem decide o modo é a sala do operador.
 // ?slice na URL já abre o painel nesse modo.
 const COOP_LABEL = 'Cooperativo. Escolha seu papel';
 const SLICE_LABEL = 'Vertical slice. Escolha seu papel';
 const EXPLORER_DESC = $('coop-explorer-desc')?.textContent || '';
-const SLICE_EXPLORER_DESC = 'Digite o código da sala e atravesse 3 fases curtas até o operador.';
+const SLICE_EXPLORER_DESC = 'Digite o código da sala e atravesse 2 fases curtas até o operador.';
 function setSlice(on) {
   if (window.quantumCoop?.active) return;
   window.quantumSlice = on;

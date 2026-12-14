@@ -9,7 +9,7 @@ a te encurralar. Você nunca está onde deveria estar.
   (E no PC, encostar a mão no VR).
 - **Duo**: o explorador anda pelo labirinto no Meta Quest e o operador o guia do PC,
   conectados por WebRTC. A IA do labirinto aprende com Q-learning onde fechar o caminho.
-- **Vertical slice**: versão de 3 min 30 do duo, para apresentações e testes com público.
+- **Vertical slice**: versão de 2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público.
 
 Feito com A-Frame e WebXR (antes se chamava Quantum Backrooms VR).
 

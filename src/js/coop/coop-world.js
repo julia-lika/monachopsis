@@ -195,41 +195,35 @@ export function phaseKind(floor, phases = COOP.phases) {
   return 'phase';
 }
 
-// VERTICAL SLICE (~3 min 30 s nas 3 fases, ver tools/slice-time.mjs; para quem joga o duo pela primeira vez): 3 fases e o
-// final, com a IA ROTEIRIZADA (sem aprender) para cada momento cair na hora:
+// VERTICAL SLICE (para quem joga o duo pela primeira vez; tempo em tools/slice-time.mjs):
+// 2 fases, uma de cada mapa, e o final, com a IA ROTEIRIZADA (sem aprender)
+// para cada momento cair na hora:
 //   fase 1 (Poolrooms): um corte que sempre colapsa em parede (o labirinto fecha) e, logo
 //           depois, um corte com aviso longo para o operador aprender a VARREDURA;
-//   fase 2 (Poolrooms, mais funda): o umibozu caça e a IA corta duas vezes, com
-//           aviso curto (sem jaula: preso na água funda ele se afogaria);
-//   fase 3 (Backrooms): o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
+//   fase 2 (Backrooms): o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
 //           cerca o explorador numa jaula e um partygoer vem pelo corredor do
 //           operador ao mesmo tempo (operator-corridor.js). Depois, um último corte.
 // `delayMs`: espera desde a entrada na fase (1ª jogada) ou desde o colapso anterior.
 export const SLICE = {
-  phases: 3,
+  phases: 2,
   seed: 20261208,
   // A saída segue a mesma regra do duo normal (sideDoor): do outro lado do
   // mapa, mudando de lado a cada fase.
-  // Duas fases nas Poolrooms (nado e umibozu) e a 3, o pico, nas Backrooms (o
+  // Uma fase de cada mapa: Poolrooms (nado e umibozu) e Backrooms, o pico (o
   // explorador desenha o tema; a IA e o labirinto são os mesmos).
-  themes: { 1: 'poolrooms', 2: 'poolrooms', 3: 'backrooms' },
+  themes: { 1: 'poolrooms', 2: 'backrooms' },
   script: {
     1: [
       { kind: 'block', band: [4, 8], p: 1, warnMs: 4000, delayMs: 3000 },
       { kind: 'block', band: [3, 7], p: 1, warnMs: 10000, delayMs: 2000, tutorial: 'scan' },
     ],
     2: [
-      { kind: 'block', band: [3, 6], p: 0.9, warnMs: 5000, delayMs: 4000 },
-      { kind: 'block', band: [4, 8], p: 0.85, warnMs: 5000, delayMs: 6000 },
-    ],
-    3: [
       // Logo na entrada, antes da lata: um corte que sempre fecha (desvio).
       { kind: 'block', band: [6, 10], p: 1, warnMs: 5000, delayMs: 2500 },
       { kind: 'cage', p: 1, warnMs: 5000, delayMs: 2000, after: 'repellent', fallbackS: 28 },
       { kind: 'block', band: [7, 11], p: 0.85, warnMs: 5000, delayMs: 2500 },
       // Nas Backrooms ele anda rápido (células de 1,05 m): os cortes miram mais à
-      // frente para cair antes de ele passar. Mais um corte na reta final, para a
-      // fase 3 (a mais curta a pé) render e o slice somar ~3 min 30 s.
+      // frente para cair antes de ele passar.
       { kind: 'block', band: [6, 10], p: 0.85, warnMs: 5000, delayMs: 2500 },
     ],
   },

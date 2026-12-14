@@ -1,4 +1,4 @@
-// Estimativa do tempo do vertical slice (fases 1, 2 e 3): o explorador segue
+// Estimativa do tempo do vertical slice (fases 1 e 2): o explorador segue
 // o caminho mais curto até a porta (refeito a cada parede da IA) numa
 // velocidade dividida por NAV (quanto ele hesita sendo guiado pela voz) e o
 // operador varre REACT ms depois do aviso da varredura e da jaula.

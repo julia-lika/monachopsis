@@ -43,11 +43,10 @@ O explorador só sai do lobby depois que o operador conheceu a sala dele. Quem j
 
 ## Depois do tutorial: as fases
 
-Saindo do lobby, a partida continua no mesmo modo, sem voltar ao menu. No vertical slice são 3 fases curtas, com a IA roteirizada para cada momento acontecer na hora certa, e somam uns 3 minutos e meio:
+Saindo do lobby, a partida continua no mesmo modo, sem voltar ao menu. No vertical slice são 2 fases curtas, uma de cada mapa, com a IA roteirizada para cada momento acontecer na hora certa, e somam uns 2 minutos e meio:
 
-1. **Poolrooms:** o explorador nada, o labirinto fecha uma passagem e o telão chama o operador para a primeira varredura.
-2. **Poolrooms, mais funda:** o umibozu caça o explorador, que precisa da voz do operador para achar o caminho.
-3. **Backrooms:** o explorador pega a lata do repelente, a IA prende ele numa jaula e, ao mesmo tempo, um partygoer aparece no corredor do operador.
+1. **Poolrooms:** o explorador nada fugindo do umibozu, o labirinto fecha uma passagem e o telão chama o operador para a primeira varredura.
+2. **Backrooms:** o explorador pega a lata do repelente, a IA prende ele numa jaula e, ao mesmo tempo, um partygoer aparece no corredor do operador. Se o operador não fechar a porta a tempo, o partygoer entra: jumpscare nos dois e a fase recomeça.
 
 **Final:** o explorador chega na sala do operador, borrifa o repelente nos partygoers que bloqueiam a porta e os dois se encontram, com a música do final do solo e os créditos.
 
