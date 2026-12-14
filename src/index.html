@@ -1506,20 +1506,24 @@
       @media (prefers-reduced-motion: reduce) {
         #start-screen .start-card h1 { animation: none; }
       }
-      /* ===== Aparelhos do jogo: painel de fita VHS (js/vhs-ui.js) =====
-         Caixa de gravação, Q-LINK, QPS e os painéis de texto do desktop usam a
-         mesma linguagem do menu: VT323, tinta branca, painel preto de moldura
-         reta, linhas de varredura, título com fantasma vermelho/verde-água e
-         escolhido invertido. Cada aparelho só tem uma cor de canal. */
+      /* ===== Aparelhos do jogo (js/vhs-ui.js) =====
+         Terminal de fósforo + caixa de diálogo de jogo antigo numa TV de tubo:
+         VT323 com brilho, tinta creme-esverdeada, caixa preta pontilhada com
+         moldura fina branca e vinheta, cabeçalho "/// NOME", opções em
+         "[ COLCHETES ]" com cursor de bloco e fala digitada aos poucos.
+         Cada aparelho só tem uma cor de canal. */
       :root {
-        --vhs-ink: #f4f4f0;
-        --vhs-dim: rgba(244, 244, 240, 0.58);
-        --vhs-faint: rgba(244, 244, 240, 0.16);
-        --vhs-frame: rgba(244, 244, 240, 0.55);
-        --vhs-bg: rgba(6, 6, 5, 0.9);
-        --vhs-ghost-sm: -1px 0 0 rgba(255, 42, 61, 0.8), 1px 0 0 rgba(34, 255, 208, 0.7);
-        --vhs-ghost-md: -2px 0 0 rgba(255, 42, 61, 0.8), 2px 0 0 rgba(34, 255, 208, 0.7);
-        --vhs-lines: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 4px);
+        --vhs-ink: #e9f0dc;
+        --vhs-dim: rgba(233, 240, 220, 0.56);
+        --vhs-faint: rgba(233, 240, 220, 0.16);
+        --vhs-frame: #e9f0dc;
+        --vhs-bg: rgba(3, 4, 3, 0.9);
+        --vhs-glow: 0 0 6px rgba(233, 240, 220, 0.45);
+        --vhs-ghost-sm: -1px 0 0 rgba(255, 42, 61, 0.3), 1px 0 0 rgba(34, 255, 208, 0.3), 0 0 6px rgba(233, 240, 220, 0.45);
+        --vhs-ghost-md: -1.5px 0 0 rgba(255, 42, 61, 0.32), 1.5px 0 0 rgba(34, 255, 208, 0.32), 0 0 8px rgba(233, 240, 220, 0.5);
+        --vhs-lines: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px);
+        --vhs-dots: radial-gradient(rgba(255, 255, 255, 0.07) 0.6px, transparent 0.8px) 0 0 / 4px 4px;
+        --vhs-vignette: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
         --vhs-font: "VT323", "Courier New", monospace;
       }
 
@@ -1533,39 +1537,40 @@
         transform: translateX(-50%);
         color: var(--vhs-ink);
         font-family: var(--vhs-font);
+        text-shadow: var(--vhs-glow);
         pointer-events: auto;
       }
       #save-hud[hidden] { display: none; }
       #save-hud .save-box {
         position: relative;
         padding: 18px 28px 20px;
-        background: var(--vhs-lines), var(--vhs-bg);
+        background: var(--vhs-vignette), var(--vhs-lines), var(--vhs-dots), var(--vhs-bg);
         border: 2px solid var(--vhs-frame);
-        outline: 1px solid var(--vhs-faint);
-        outline-offset: -10px;
-        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        box-shadow: 0 0 10px rgba(233, 240, 220, 0.25), 0 12px 40px rgba(0, 0, 0, 0.6);
       }
       #save-hud .save-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding-bottom: 6px;
-        border-bottom: 2px solid var(--vhs-faint);
+        border-bottom: 2px dashed var(--vhs-faint);
         font-size: 30px;
         letter-spacing: 0.04em;
       }
       #save-hud .save-title { text-shadow: var(--vhs-ghost-md); }
       #save-hud .save-title small { margin-left: 8px; font-size: 0.55em; color: var(--vhs-dim); text-shadow: none; }
-      #save-hud .save-tag { padding: 0 10px; border: 2px solid var(--vhs-ink); font-size: 20px; line-height: 1.2; }
-      #save-hud .save-rec { color: #ff2a3d; text-shadow: none; animation: save-rec 1.4s steps(1) infinite; }
-      @keyframes save-rec { 70% { opacity: 0; } }
+      #save-hud .save-tag { font-size: 22px; }
+      #save-hud .save-rec { color: #ff2a3d; text-shadow: 0 0 8px rgba(255, 42, 61, 0.7); animation: save-rec 1.4s steps(1) infinite; }
+      @keyframes save-rec { 70% { opacity: 0.2; } }
       #save-hud .save-line {
         margin: 12px 0 14px;
         min-height: 2.4em;
-        font-size: 25px;
+        font-size: 26px;
         line-height: 1.2;
         letter-spacing: 0.02em;
       }
+      #save-hud .save-caret { margin-left: 4px; animation: save-caret 1s steps(1) infinite; }
+      @keyframes save-caret { 60% { opacity: 0; } }
       #save-hud .save-stats {
         display: flex;
         justify-content: space-between;
@@ -1575,43 +1580,52 @@
         text-shadow: var(--vhs-ghost-md);
       }
       #save-hud.saved .save-stats { color: #22ffd0; }
-      #save-hud .save-slot { font-size: 21px; color: var(--vhs-dim); margin-top: 2px; }
+      #save-hud .save-slot { font-size: 21px; color: var(--vhs-dim); margin-top: 2px; text-shadow: none; }
       #save-hud .save-options { display: flex; justify-content: center; gap: 28px; margin-top: 16px; }
       #save-hud .save-options button {
         min-width: 220px;
         padding: 4px 16px;
-        background: rgba(0, 0, 0, 0.55);
-        border: 2px solid var(--vhs-frame);
-        color: var(--vhs-ink);
+        background: rgba(0, 0, 0, 0.4);
+        border: 2px solid var(--vhs-faint);
+        color: var(--vhs-dim);
         font: 34px var(--vhs-font);
         letter-spacing: 0.06em;
-        text-shadow: var(--vhs-ghost-md);
+        text-shadow: none;
         cursor: pointer;
-        transition: background 0.12s steps(2), color 0.12s steps(2);
       }
       #save-hud .save-options button.selected {
-        background: var(--vhs-ink);
+        background: rgba(233, 240, 220, 0.08);
         border-color: var(--vhs-ink);
-        color: #0a0a08;
-        text-shadow: none;
+        color: var(--vhs-ink);
+        text-shadow: var(--vhs-ghost-md);
+        box-shadow: 0 0 8px rgba(233, 240, 220, 0.3);
+      }
+      #save-hud .save-options button.selected::after {
+        content: " ▮";
+        animation: save-caret 1s steps(1) infinite;
       }
       #save-hud .save-options button:disabled {
-        background: rgba(0, 0, 0, 0.55);
         border: 2px dashed var(--vhs-faint);
+        background: rgba(0, 0, 0, 0.4);
         color: var(--vhs-faint);
         text-shadow: none;
+        box-shadow: none;
         cursor: default;
       }
+      #save-hud .save-options button:disabled::after { content: ""; }
       #save-hud .save-options button:focus-visible { outline: none; }
       @media (prefers-reduced-motion: reduce) {
-        #save-hud .save-rec { animation: none; }
+        #save-hud .save-rec,
+        #save-hud .save-caret,
+        #save-hud .save-options button.selected::after { animation: none; }
       }
 
       /* Painéis de texto do desktop (andar/string medida e circuito): mesma fita. */
       #hud,
       #phase-telemetry {
         border: 2px solid var(--vhs-frame);
-        background: var(--vhs-lines), var(--vhs-bg);
+        box-shadow: 0 0 10px rgba(233, 240, 220, 0.2);
+        background: var(--vhs-vignette), var(--vhs-lines), var(--vhs-dots), var(--vhs-bg);
         color: var(--vhs-dim);
         font-family: var(--vhs-font);
         font-size: 1.02rem;
@@ -1619,6 +1633,8 @@
         letter-spacing: 0.04em;
         text-shadow: none;
       }
+      #hud .hud-heading::before,
+      #phase-telemetry .phase-heading::before { content: "/// "; color: #8dff9a; text-shadow: 0 0 6px rgba(141, 255, 154, 0.6); }
       #hud .hud-heading,
       #phase-telemetry .phase-heading {
         color: var(--vhs-ink);
@@ -1657,13 +1673,13 @@
     <script src="js/components/hand-gestures.js?v=semsalto1"></script>
     <script src="js/components/player-locomotion.js?v=20261214-fita1"></script>
     <script src="js/components/swim-controller.js?v=20261207-pulso1"></script>
-    <script src="js/vhs-ui.js?v=fita1"></script>
-    <script src="js/components/canvas-text.js?v=vhs-ui1"></script>
+    <script src="js/vhs-ui.js?v=dialogo1"></script>
+    <script src="js/components/canvas-text.js?v=vhs-ui2"></script>
     <script src="js/components/terminal-panel.js?v=20261208-vhs"></script>
-    <script src="js/components/wrist-hud.js?v=vhs-ui1"></script>
-    <script src="js/components/qps-map.js?v=vhs-ui1"></script>
+    <script src="js/components/wrist-hud.js?v=vhs-ui2"></script>
+    <script src="js/components/qps-map.js?v=vhs-ui2"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=vhs-ui1"></script>
+    <script src="js/components/vr-start-menu.js?v=vhs-ui2"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-metal.js?v=metal1"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=metal1"></script>
@@ -1687,7 +1703,7 @@
     <script src="js/components/water-monster.js?v=limbo2"></script>
     <script type="module" src="js/components/quantum-map.js?v=sala-metal1"></script>
     <script src="js/components/save-point.js?v=fita1"></script>
-    <script src="js/components/save-hud.js?v=vhs-ui1"></script>
+    <script src="js/components/save-hud.js?v=vhs-ui2"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
@@ -1944,7 +1960,7 @@
 
     <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
     <script type="module" src="js/coop/coop-explorer.js?v=pular1"></script>
-    <script type="module" src="js/coop/operator-lobby.js?v=vhs-ui1"></script>
+    <script type="module" src="js/coop/operator-lobby.js?v=vhs-ui2"></script>
     <!-- Tutorial do duo: legendas contextuais na parte de baixo da tela. -->
     <script type="module" src="js/coop/coop-tutorial.js?v=imersivo1"></script>
   </body>

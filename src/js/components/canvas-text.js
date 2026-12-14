@@ -7,10 +7,10 @@ const CANVAS_TEXT_LINE_PX = 38;
 const CANVAS_TEXT_HORROR_FONT_PX = 44;
 const CANVAS_TEXT_HORROR_LINE_PX = 60;
 // Legenda de baixo (dicas): título pequeno e frase grande.
-// Mesmo painel de fita dos aparelhos (js/vhs-ui.js): VT323, moldura reta.
+// Mesma caixa dos aparelhos (js/vhs-ui.js): VT323, moldura fina reta.
 const SUBTITLE_TITLE_PX = 40;
 const SUBTITLE_BODY_PX = 56;
-const SUBTITLE_LINE_PX = 54;
+const SUBTITLE_LINE_PX = 52;
 
 // Letreiro de fita VHS (como o menu): VT323 branca com um fantasma vermelho
 // à esquerda e um verde-azulado à direita (aberração cromática).
@@ -142,47 +142,76 @@ AFRAME.registerComponent('canvas-text', {
       title = '';
     }
     body = body.charAt(0).toUpperCase() + body.slice(1);
-    const pad = 34;
+    // Caixa de diálogo de jogo antigo (js/vhs-ui.js): preta pontilhada,
+    // moldura fina branca, o título numa etiqueta no canto e a frase
+    // digitada aos poucos, terminando no cursor de bloco. Avisos de perigo
+    // ganham o triângulo vermelho dos dois lados do título.
+    const ui = window.vhsUi;
+    const pad = 40;
     const titleFont = `${SUBTITLE_TITLE_PX}px ${VHS_FONT}`;
     const bodyFont = `${SUBTITLE_BODY_PX}px ${VHS_FONT}`;
     ctx.font = bodyFont;
-    const lines = body ? this.wrap(ctx, body, canvasWidth - pad * 2) : [];
-    const titleH = title ? SUBTITLE_TITLE_PX + 16 : 0;
-    const canvasHeight = Math.max(1, Math.round(pad * 1.3 + titleH + lines.length * SUBTITLE_LINE_PX));
+    const lines = body ? this.wrap(ctx, `${body} ▮`, canvasWidth - pad * 2) : [];
+    const titleH = title ? SUBTITLE_TITLE_PX + 22 : 0;
+    const canvasHeight = Math.max(1, Math.round(pad * 1.2 + titleH + lines.length * SUBTITLE_LINE_PX));
     if (this.canvas.width !== canvasWidth || this.canvas.height !== canvasHeight) this.texture.dispose();
     this.canvas.width = canvasWidth;
     this.canvas.height = canvasHeight;
     if (!value) {
+      this.typing = false;
       this.texture.needsUpdate = true;
       this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
       return;
     }
-    // Painel de fita (o mesmo do Q-LINK, do QPS e da caixa de gravação).
-    window.vhsUi.panel(ctx, 0, 0, canvasWidth, canvasHeight, { bg: 'rgba(6, 6, 5, 0.86)', inner: false });
-    ctx.textAlign = 'center';
+    // Texto novo: começa a digitar do zero (o mesmo texto repetido não redigita).
+    if (this.typedValue !== value) {
+      this.typedValue = value;
+      this.typeSince = performance.now();
+    }
+    const total = lines.join('').length;
+    const shown = ui.typed(lines.join(''), this.typeSince);
+    this.typing = shown < total;
+
+    ui.panel(ctx, 0, 0, canvasWidth, canvasHeight, { bg: 'rgba(3, 4, 3, 0.86)' });
     ctx.textBaseline = 'middle';
-    let y = pad * 0.6;
+    ctx.textAlign = 'left';
+    let y = pad * 0.55;
     if (title) {
-      // Título: marcador na cor do aviso + letreiro com fantasma.
+      const danger = ui.isDanger(title);
       ctx.font = titleFont;
       const label = title.toUpperCase();
-      const dot = ctx.measureText('● ').width;
-      const start = canvasWidth / 2 - (dot + ctx.measureText(label).width) / 2;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = color;
-      ctx.fillText('●', start, y + SUBTITLE_TITLE_PX / 2);
-      drawVhsText(ctx, label, start + dot, y + SUBTITLE_TITLE_PX / 2, 2);
-      ctx.textAlign = 'center';
+      const mid = y + SUBTITLE_TITLE_PX / 2;
+      let x = pad;
+      if (danger) {
+        ui.warn(ctx, x + 16, mid, SUBTITLE_TITLE_PX * 0.9);
+        x += 46;
+        ui.glow(ctx, label, x, mid, ui.C.red, 8);
+        ui.warn(ctx, x + ctx.measureText(label).width + 34, mid, SUBTITLE_TITLE_PX * 0.9);
+      } else {
+        ui.glow(ctx, '///', x, mid, color, 8);
+        x += ctx.measureText('/// ').width;
+        ui.ghost(ctx, label, x, mid, 1.5);
+      }
       y += titleH;
     }
     ctx.font = bodyFont;
-    ctx.fillStyle = '#f4f4f0';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 4;
-    lines.forEach((line, index) => ctx.fillText(line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5)));
-    ctx.shadowBlur = 0;
+    let left = shown;
+    lines.forEach((line, index) => {
+      if (left <= 0) return;
+      const part = line.slice(0, left);
+      left -= line.length;
+      const text = this.typing && left < 0 ? `${part}▮` : part;
+      ui.glow(ctx, text, pad, y + SUBTITLE_LINE_PX * (index + 0.5), ui.C.ink, 5);
+    });
     this.texture.needsUpdate = true;
     this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
+  },
+
+  // Enquanto a legenda está sendo digitada, redesenha a cada ~2 letras.
+  tick(time) {
+    if (!this.typing || time - (this.lastType || 0) < 36) return;
+    this.lastType = time;
+    this.drawSubtitle();
   },
 
   wrap(ctx, text, maxWidth) {

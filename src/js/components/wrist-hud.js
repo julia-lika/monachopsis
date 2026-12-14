@@ -276,19 +276,17 @@ AFRAME.registerComponent('wrist-hud', {
 
     // Objetivo com marcador de alerta.
     const objectiveY = pad + 286;
-    ctx.fillStyle = 'rgba(244, 244, 240, 0.05)';
+    ctx.fillStyle = 'rgba(233, 240, 220, 0.05)';
     ctx.fillRect(pad, objectiveY, width - pad * 2, 66);
-    ctx.strokeStyle = C.frame;
+    ctx.strokeStyle = C.faint;
     ctx.lineWidth = 1;
     ctx.strokeRect(pad + 0.5, objectiveY + 0.5, width - pad * 2 - 1, 65);
-    ctx.fillStyle = ORANGE;
-    ctx.font = font(48);
-    ctx.fillText('!', pad + 16, objectiveY + 8);
+    ui.warn(ctx, pad + 24, objectiveY + 33, 30, ORANGE);
     ctx.font = font(22);
     ctx.fillStyle = C.dim;
     ctx.fillText('OBJETIVO', pad + 48, objectiveY + 6);
     ctx.font = font(30);
-    ui.ghost(ctx, String(objective || 'AGUARDANDO SINAL').toUpperCase().slice(0, 52), pad + 48, objectiveY + 28, 1.5);
+    ui.ghost(ctx, `> ${String(objective || 'AGUARDANDO SINAL').toUpperCase().slice(0, 50)}`, pad + 48, objectiveY + 28, 1.5);
 
     // Rodapé: carimbo de fita.
     const hint = window.quantumCoop?.active ? '[V] OU TOQUE NO MIC' : '[H] FECHA NO DESKTOP';

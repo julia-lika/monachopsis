@@ -86,12 +86,14 @@
         if (!this.isOpen) return;
         if (detail?.failed) {
           this.data_ = { ...this.data_, line: 'A fita não gravou: o navegador bloqueou o armazenamento.' };
+          this.typeSince = performance.now();
           this.selected = 1;
           this.render();
           return;
         }
         this.saved = true;
         this.selected = 1;
+        this.typeSince = performance.now();
         if (detail?.slot) this.data_ = { ...this.data_, slot: detail.slot };
         playSound('assets/audio/tutorial-done.mp3', 0.8);
         this.el.sceneEl.emit('screen-effect', { type: 'flash', color: ACCENT, duration: 380, peak: 0.18 });
@@ -145,12 +147,12 @@
       root.setAttribute('aria-label', 'Gravar a fita');
       root.innerHTML = `
         <div class="save-box">
-          <div class="save-head"><span class="save-title"><span class="save-rec">●</span> INTERFONE <small>GRAVAR A FITA</small></span><span class="save-tag">REC</span></div>
+          <div class="save-head"><span class="save-title"><span class="save-rec">///</span> INTERFONE <small>GRAVAR A FITA</small></span><span class="save-tag">[ REC ]</span></div>
           <p class="save-line"></p>
           <div class="save-stats"><span class="save-place"></span><span class="save-sanity"></span><span class="save-time"></span></div>
           <div class="save-slot"></div>
           <div class="save-options">
-            ${OPTIONS.map((option, index) => `<button type="button" data-index="${index}">${option.label}</button>`).join('')}
+            ${OPTIONS.map((option, index) => `<button type="button" data-index="${index}">[ ${option.label} ]</button>`).join('')}
           </div>
         </div>`;
       document.body.appendChild(root);
@@ -171,7 +173,7 @@
       if (!root || !info) return;
       root.hidden = !this.isOpen || this.inVr();
       root.classList.toggle('saved', this.saved);
-      root.querySelector('.save-line').textContent = this.saved ? SAVED_LINE : info.line;
+      this.typeHtml(`“${this.saved ? SAVED_LINE : info.line}”`);
       root.querySelector('.save-place').textContent = info.current.place;
       root.querySelector('.save-sanity').textContent = `SANIDADE ${info.current.sanity}%`;
       root.querySelector('.save-time').textContent = info.current.time;
@@ -180,6 +182,31 @@
         button.classList.toggle('selected', index === this.selected);
         button.disabled = this.saved && OPTIONS[index].id === 'save';
       });
+    },
+
+    // Fala digitada aos poucos na caixa do desktop, com o cursor de bloco.
+    typeHtml(text) {
+      const line = this.root.querySelector('.save-line');
+      // Só redigita quando a fala muda (abriu, gravou ou falhou).
+      const key = `${this.typeSince}|${text}`;
+      if (this.htmlKey === key) return;
+      this.htmlKey = key;
+      window.clearInterval(this.htmlTimer);
+      const since = performance.now();
+      const step = () => {
+        const shown = window.vhsUi.typed(text, since);
+        line.textContent = text.slice(0, shown);
+        const caret = document.createElement('span');
+        caret.className = 'save-caret';
+        caret.textContent = '▮';
+        line.appendChild(caret);
+        if (shown >= text.length) {
+          window.clearInterval(this.htmlTimer);
+          this.htmlTimer = 0;
+        }
+      };
+      this.htmlTimer = window.setInterval(step, 30);
+      step();
     },
 
     // ---------- VR (painel 3D) ----------
@@ -244,7 +271,9 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = INK;
       ctx.font = ui.font(44);
-      const words = String(this.saved ? SAVED_LINE : info.line).split(/\s+/);
+      // A fala do interfone, entre aspas, digitada aos poucos (como uma caixa
+      // de diálogo de jogo antigo), terminando no cursor de bloco.
+      const words = `“${this.saved ? SAVED_LINE : info.line}” ▮`.split(/\s+/);
       const lines = [];
       let line = '';
       words.forEach((word) => {
@@ -255,7 +284,14 @@
         } else line = next;
       });
       if (line) lines.push(line);
-      lines.slice(0, 3).forEach((text, index) => ctx.fillText(text, pad, 156 + index * 42));
+      let left = ui.typed(lines.join(''), this.typeSince);
+      this.typing = left < lines.join('').length;
+      lines.slice(0, 3).forEach((text, index) => {
+        if (left <= 0) return;
+        const part = text.slice(0, left);
+        left -= text.length;
+        ui.glow(ctx, this.typing && left < 0 ? `${part}▮` : part, pad, 156 + index * 42, INK, 5);
+      });
 
       ctx.font = ui.font(50);
       const statColor = this.saved ? ACCENT : INK;
@@ -273,7 +309,7 @@
         const option = OPTIONS[button.index];
         const disabled = this.saved && option.id === 'save';
         const active = button.index === this.selected || this.hover.left === button.index || this.hover.right === button.index;
-        ui.button(ctx, { ...button, label: option.label, active, disabled, size: 56 });
+        ui.button(ctx, { ...button, label: option.label, active, disabled, size: 56, frame: true });
       });
       this.texture.needsUpdate = true;
     },
@@ -331,6 +367,7 @@
       this.isOpen = true;
       this.saved = false;
       this.selected = 0;
+      this.typeSince = performance.now();
       this.poked = { left: true, right: true };
       window.clearTimeout(this.autoClose);
       this.data.head?.object3D.getWorldPosition(this.openedAt);
@@ -401,7 +438,7 @@
       if (!vr) return;
       this.el.object3D.updateMatrixWorld(true);
       ['left', 'right'].forEach((side) => this.updateHand(side, tracker));
-      const signature = [this.selected, this.saved, this.hover.left, this.hover.right, Math.floor(time / 500) % 3 === 0].join('|');
+      const signature = [this.selected, this.saved, this.hover.left, this.hover.right, Math.floor(time / 300), this.typing].join('|');
       if (signature !== this.signature) {
         this.signature = signature;
         this.drawPanel();
