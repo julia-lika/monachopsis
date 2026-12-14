@@ -16,6 +16,14 @@
 // no escuro no trecho dele. Quando a fita acaba, a sala inteira se revela como
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
+// Faixa da fita (SUA VEZ, AGUARDANDO, avisos) e botões: mesma fonte e cores
+// dos outros aparelhos (js/vhs-ui.js). A VT323 é mais baixa que a monospace
+// antiga, então os tamanhos crescem 30%.
+const tapeFont = (px) => `${Math.round(px * 1.3)}px VT323, "Courier New", monospace`;
+const TAPE_GREEN = '#8dff9a';
+const TAPE_GREEN_DIM = 'rgba(141, 255, 154, 0.45)';
+const TAPE_INK = '#e9f0dc';
+const TAPE_DIM = 'rgba(233, 240, 220, 0.56)';
 const TRAINING_TAPES = {
   operator: 'assets/video/tutorial-operador.mp4?v=pc1',
   explorer: 'assets/video/tutorial-explorador.mp4?v=pc1',
@@ -536,11 +544,12 @@ AFRAME.registerComponent('training-tape', {
     this.skipButton = document.createElement('button');
     this.skipButton.type = 'button';
     this.skipButton.className = 'training-tape-skip';
-    this.skipButton.textContent = 'PULAR TUTORIAL (K)';
+    this.skipButton.textContent = '[ PULAR TUTORIAL (K) ]';
     Object.assign(this.skipButton.style, {
       position: 'fixed', right: '96px', bottom: '3%', zIndex: '32', display: 'none', pointerEvents: 'auto',
-      font: 'bold 16px monospace', letterSpacing: '0.08em', color: '#39ff88', background: 'rgba(0, 10, 4, 0.85)',
-      border: '2px solid #39ff88', padding: '10px 16px', cursor: 'pointer',
+      font: '24px VT323, "Courier New", monospace', letterSpacing: '0.06em', color: '#e9f0dc', background: 'rgba(3, 4, 3, 0.88)',
+      border: '2px solid #e9f0dc', padding: '6px 16px', cursor: 'pointer', textShadow: '0 0 6px rgba(233, 240, 220, 0.45)',
+      boxShadow: '0 0 10px rgba(233, 240, 220, 0.2)',
     });
     this.skipButton.addEventListener('click', (event) => {
       event.preventDefault();
@@ -558,12 +567,13 @@ AFRAME.registerComponent('training-tape', {
     this.readyButton = document.createElement('button');
     this.readyButton.type = 'button';
     this.readyButton.className = 'training-tape-ready';
-    this.readyButton.textContent = 'PRONTO (ENTER)';
+    this.readyButton.textContent = '[ PRONTO (ENTER) ]';
     Object.assign(this.readyButton.style, {
       position: 'fixed', left: '50%', top: 'calc(3% + min(46vw, 640px) * 0.3125 + 18px)', transform: 'translateX(-50%)',
       zIndex: '32', display: 'none', pointerEvents: 'auto',
-      font: 'bold 28px monospace', letterSpacing: '0.1em', color: '#001a08', background: '#39ff88',
-      border: '3px solid #b8ffd2', padding: '14px 40px', cursor: 'pointer',
+      font: '38px VT323, "Courier New", monospace', letterSpacing: '0.08em', color: '#e9f0dc', background: 'rgba(233, 240, 220, 0.1)',
+      border: '2px solid #e9f0dc', padding: '8px 40px', cursor: 'pointer', textShadow: '0 0 8px rgba(233, 240, 220, 0.5)',
+      boxShadow: '0 0 12px rgba(233, 240, 220, 0.3)',
     });
     this.readyButton.addEventListener('click', (event) => {
       event.preventDefault();
@@ -605,14 +615,31 @@ AFRAME.registerComponent('training-tape', {
     skipCanvas.width = 512;
     skipCanvas.height = 48;
     const skipCtx = skipCanvas.getContext('2d');
-    skipCtx.fillStyle = 'rgba(0, 10, 4, 0.8)';
+    skipCtx.fillStyle = 'rgba(3, 4, 3, 0.85)';
     skipCtx.fillRect(0, 0, 512, 48);
-    skipCtx.fillStyle = '#7fbf95';
-    skipCtx.font = 'bold 20px monospace';
+    skipCtx.strokeStyle = 'rgba(233, 240, 220, 0.5)';
+    skipCtx.lineWidth = 1.5;
+    skipCtx.strokeRect(1, 1, 510, 46);
+    skipCtx.fillStyle = 'rgba(233, 240, 220, 0.7)';
+    skipCtx.font = '28px VT323, "Courier New", monospace';
     skipCtx.textAlign = 'center';
     skipCtx.textBaseline = 'middle';
     skipCtx.fillText('PINÇA NAS DUAS MÃOS (2 s): PULAR TUTORIAL', 256, 25);
     this.skipTexture = new THREE.CanvasTexture(skipCanvas);
+    // A VT323 chega depois do primeiro desenho: refaz a etiqueta e a faixa.
+    window.vhsUi?.whenFont(() => {
+      skipCtx.clearRect(0, 0, 512, 48);
+      skipCtx.fillStyle = 'rgba(3, 4, 3, 0.85)';
+      skipCtx.fillRect(0, 0, 512, 48);
+      skipCtx.strokeStyle = 'rgba(233, 240, 220, 0.5)';
+      skipCtx.lineWidth = 1.5;
+      skipCtx.strokeRect(1, 1, 510, 46);
+      skipCtx.fillStyle = 'rgba(233, 240, 220, 0.7)';
+      skipCtx.font = '28px VT323, "Courier New", monospace';
+      skipCtx.fillText('PINÇA NAS DUAS MÃOS (2 s): PULAR TUTORIAL', 256, 25);
+      this.skipTexture.needsUpdate = true;
+      this.overlayKey = '';
+    });
     const skipGeometry = new THREE.PlaneGeometry(1, 48 / 512);
     const skipMaterial = hudMaterial(this.skipTexture);
     const skipLabels = [[VR_TAPE.width * 0.42, -(tapeHeight / 2 + 0.16)], [VR_BANNER.width * 0.8, -(VR_BANNER.width * (OVERLAY.height / OVERLAY.width) / 2 + 0.06)]].map(([w, y]) => {
@@ -1278,77 +1305,75 @@ AFRAME.registerComponent('training-tape', {
       this.overlayTexture.needsUpdate = true;
       return;
     }
-    ctx.fillStyle = 'rgba(0, 10, 4, 0.88)';
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = '#39ff88';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(6, 6, width - 12, height - 12);
+    // Mesma caixa dos outros aparelhos (js/vhs-ui.js): preta pontilhada,
+    // moldura fina branca e texto VT323 de fósforo.
+    window.vhsUi.panel(ctx, 0, 0, width, height, { bg: 'rgba(3, 4, 3, 0.9)' });
     if (ready) {
       const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
-      ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
-      ctx.font = 'bold 40px monospace';
+      ctx.fillStyle = blinkOn ? TAPE_GREEN : TAPE_GREEN_DIM;
+      ctx.font = tapeFont(40);
       let title = partnerOk ? `O ${other} ESTÁ PRONTO` : 'TODOS NA SALA';
       if (this.readySelf) title = '✓ VOCÊ ESTÁ PRONTO';
       ctx.fillText(title, width / 2, 54, width - 40);
-      ctx.fillStyle = '#e8e2c4';
-      ctx.font = 'bold 28px monospace';
+      ctx.fillStyle = TAPE_INK;
+      ctx.font = tapeFont(28);
       let line = vrMode ? 'FAÇA A PINÇA (OU GATILHO) PARA FICAR PRONTO' : 'CLIQUE EM PRONTO OU APERTE ENTER';
       if (this.readySelf) line = `AGUARDANDO O ${other} APERTAR PRONTO`;
       ctx.fillText(line, width / 2, 116, width - 40);
-      ctx.fillStyle = '#7fbf95';
-      ctx.font = '18px monospace';
+      ctx.fillStyle = TAPE_DIM;
+      ctx.font = tapeFont(18);
       ctx.fillText(partnerOk ? 'FALTA SÓ VOCÊ — A FITA COMEÇA EM SEGUIDA' : 'A FITA COMEÇA QUANDO OS DOIS APERTAREM PRONTO', width / 2, 166, width - 40);
     } else if (partner) {
       const operator = this.data.role === 'operator';
-      ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
-      ctx.font = 'bold 40px monospace';
+      ctx.fillStyle = blinkOn ? TAPE_GREEN : TAPE_GREEN_DIM;
+      ctx.font = tapeFont(40);
       ctx.fillText(`AGUARDANDO O ${missing || (operator ? 'EXPLORADOR' : 'OPERADOR')}`, width / 2, 54, width - 40);
-      ctx.fillStyle = '#e8e2c4';
-      ctx.font = 'bold 30px monospace';
+      ctx.fillStyle = TAPE_INK;
+      ctx.font = tapeFont(30);
       let line = operator && code ? `CÓDIGO DA SALA: ${code}` : 'CONECTANDO À SALA...';
       if (missing === 'ESPECTADOR') line = code ? `ABRA espectador.html?sala=${code}` : 'ABRA O espectador.html COM O CÓDIGO';
       ctx.fillText(line, width / 2, 116, width - 40);
-      ctx.fillStyle = '#7fbf95';
-      ctx.font = '18px monospace';
+      ctx.fillStyle = TAPE_DIM;
+      ctx.font = tapeFont(18);
       ctx.fillText(missing === 'ESPECTADOR' ? `A FITA COMEÇA SEM O ESPECTADOR EM ${left} S` : 'A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
     } else if (notice) {
-      ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 34px monospace';
+      ctx.fillStyle = TAPE_GREEN;
+      ctx.font = tapeFont(34);
       ctx.fillText(notice.title ? this.humanize(notice.title) : 'Aviso', width / 2, 40, width - 40);
       this.drawWrapped(ctx, notice.body, 118, 26, 3);
     } else if (reading) {
-      ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 36px monospace';
+      ctx.fillStyle = TAPE_GREEN;
+      ctx.font = tapeFont(36);
       ctx.fillText('Leia com calma', width / 2, 32, width - 40);
       this.drawWrapped(ctx, 'A fita espera. Quando terminar, feche:', 74, 22);
       this.drawCommands(ctx, { vr: 'Toque no computador', pc: 'E ou clique' });
     } else if (checking) {
-      ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 72px monospace';
+      ctx.fillStyle = TAPE_GREEN;
+      ctx.font = tapeFont(72);
       ctx.fillText('✓ Feito!', width / 2, 70);
-      ctx.fillStyle = '#e8e2c4';
-      ctx.font = 'bold 24px monospace';
+      ctx.fillStyle = TAPE_INK;
+      ctx.font = tapeFont(24);
       ctx.fillText(this.checkText, width / 2, 136, width - 40);
-      ctx.fillStyle = '#7fbf95';
-      ctx.font = '18px monospace';
+      ctx.fillStyle = TAPE_DIM;
+      ctx.font = tapeFont(18);
       ctx.fillText('A fita continua...', width / 2, 172);
     } else {
       const cmd = commands(this.chapter);
-      ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
+      ctx.fillStyle = blinkOn ? TAPE_GREEN : TAPE_GREEN_DIM;
       if (cmd) {
         // O que fazer e, embaixo, como fazer no VR e no PC.
-        ctx.font = 'bold 36px monospace';
+        ctx.font = tapeFont(36);
         ctx.fillText('▶ Sua vez', width / 2, 32);
         this.drawWrapped(ctx, waitText(this.chapter), 74, 22);
         this.drawCommands(ctx, cmd);
       } else {
-        ctx.font = 'bold 64px monospace';
+        ctx.font = tapeFont(64);
         ctx.fillText('▶ Sua vez', width / 2, 62);
-        ctx.fillStyle = '#e8e2c4';
-        ctx.font = 'bold 26px monospace';
+        ctx.fillStyle = TAPE_INK;
+        ctx.font = tapeFont(26);
         ctx.fillText(waitText(this.chapter), width / 2, 128, width - 40);
-        ctx.fillStyle = '#7fbf95';
-        ctx.font = '18px monospace';
+        ctx.fillStyle = TAPE_DIM;
+        ctx.font = tapeFont(18);
         ctx.fillText('A fita espera você', width / 2, 168);
       }
     }
@@ -1373,8 +1398,8 @@ AFRAME.registerComponent('training-tape', {
 
   drawWrapped(ctx, text, y, size, maxLines = 2) {
     const { width } = this.overlayCanvas;
-    ctx.fillStyle = '#e8e2c4';
-    ctx.font = `bold ${size}px monospace`;
+    ctx.fillStyle = TAPE_INK;
+    ctx.font = tapeFont(size);
     const max = width - 48;
     const words = text.split(' ');
     const lines = [''];
@@ -1397,24 +1422,27 @@ AFRAME.registerComponent('training-tape', {
     const left = 40;
     const boxWidth = width - left * 2;
     if (label) {
-      ctx.fillStyle = '#7fbf95';
-      ctx.font = '16px monospace';
+      ctx.fillStyle = TAPE_DIM;
+      ctx.font = tapeFont(16);
       ctx.fillText(label, width / 2, top - 8);
     }
     rows.forEach(([tag, text], index) => {
       const y = top + index * (rowHeight + 6);
-      ctx.fillStyle = '#39ff88';
-      ctx.fillRect(left, y, 64, rowHeight);
-      ctx.fillStyle = 'rgba(57, 255, 136, 0.16)';
-      ctx.fillRect(left + 64, y, boxWidth - 64, rowHeight);
-      ctx.strokeStyle = '#39ff88';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(left, y, boxWidth, rowHeight);
-      ctx.fillStyle = '#001a08';
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText(tag, left + 32, y + rowHeight / 2 + 1);
-      ctx.fillStyle = '#e8ffe9';
-      ctx.font = 'bold 22px monospace';
+      // Tarja de terminal: [VR] / [PC] em verde e o comando ao lado, moldura fina.
+      ctx.fillStyle = 'rgba(233, 240, 220, 0.05)';
+      ctx.fillRect(left, y, boxWidth, rowHeight);
+      ctx.strokeStyle = 'rgba(233, 240, 220, 0.4)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(left + 0.5, y + 0.5, boxWidth - 1, rowHeight - 1);
+      ctx.beginPath();
+      ctx.moveTo(left + 64.5, y);
+      ctx.lineTo(left + 64.5, y + rowHeight);
+      ctx.stroke();
+      ctx.fillStyle = TAPE_GREEN;
+      ctx.font = tapeFont(22);
+      ctx.fillText(`[${tag}]`, left + 32, y + rowHeight / 2 + 1);
+      ctx.fillStyle = TAPE_INK;
+      ctx.font = tapeFont(22);
       ctx.fillText(text, left + 64 + (boxWidth - 64) / 2, y + rowHeight / 2 + 1, boxWidth - 80);
     });
   },
