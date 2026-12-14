@@ -380,6 +380,10 @@ function waitText(chapter) {
     return 'Pegue o QPS na mesa e encoste no notebook';
   }
   if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'Agora ligue o Visor Zeta';
+  // Relógio ou QPS já no pulso (pego antes da fita ou guardado de outra
+  // partida): a mesa está vazia, então o passo é só usar.
+  if (chapter.check === 'qlink' && window.quantumPlayer?.gear?.qlink) return 'O relógio já está no seu pulso: dê uma olhada nele';
+  if (chapter.check === 'qps' && window.quantumPlayer?.gear?.qps) return 'O QPS já está com você: abra o mapa';
   if (chapter.check === 'cross-cyan') {
     return playerSide() === 'room' ? 'Volte para o salão pela parede ciano' : 'Atravesse a parede ciano e volte por ela';
   }
@@ -394,6 +398,8 @@ function commands(chapter) {
     return { vr: 'Pinça pega, encoste a mão', pc: 'E pega, E no notebook' };
   }
   if (!chapter?.cmd) return null;
+  if (chapter.check === 'qlink' && window.quantumPlayer?.gear?.qlink) return { vr: 'Pulso esquerdo no rosto', pc: 'Tecla H' };
+  if (chapter.check === 'qps' && window.quantumPlayer?.gear?.qps) return { vr: 'Olhe o pulso direito', pc: 'Tecla M' };
   // Óculos ainda na mesa: primeiro pegar, depois ligar.
   if (chapter.check === 'visor' && window.quantumPlayer?.gear && !window.quantumPlayer.gear.visor) {
     return { vr: 'Pinça nos óculos, depois na testa', pc: 'E pega, Z liga' };
