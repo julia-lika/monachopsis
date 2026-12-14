@@ -235,6 +235,7 @@ AFRAME.registerComponent('coop-tutorial', {
     this.steps = {};
     // Peças da sala que o operador já examinou (chegou perto ou olhou).
     this.examined = new Set();
+    this.near = new Set();
     this.examinedSent = '';
     this.stopped = false;
     this.startedAt = null;
@@ -352,6 +353,9 @@ AFRAME.registerComponent('coop-tutorial', {
       if (item.skip?.()) return;
       const inside = item.when(ctx);
       if (operator && inside) this.examined.add(item.id);
+      // Perto agora (training-tape.js: o passo da fita só conta com ele lá).
+      if (inside) this.near.add(item.id);
+      else this.near.delete(item.id);
       // Saiu de perto: a dica pode voltar na próxima vez que ele chegar.
       if (!inside) {
         state.armed = true;

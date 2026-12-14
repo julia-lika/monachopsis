@@ -232,9 +232,13 @@ function spectatorSecondsLeft() {
   return partnerSince === null ? 0 : Math.max(0, Math.ceil((SPECTATOR_GRACE_MS - (performance.now() - partnerSince)) / 1000));
 }
 
+// A peça só conta se o operador estiver perto dela agora (durante o trecho da
+// fita). O que ele examinou antes da fita começar não vale como passo feito.
 function tutorialExamined(id) {
+  const tutorial = document.querySelector('[coop-tutorial]')?.components['coop-tutorial'];
+  if (tutorial?.near) return tutorial.near.has(id);
   if (window.coopOperator?.examined?.ok) return true;
-  return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
+  return Boolean(tutorial?.examined?.has(id));
 }
 
 // Lado em que o jogador está agora: 'hall' (salão), 'room' (sala de treino) ou null.
@@ -301,6 +305,11 @@ function watchTrainingRoomExit() {
 }
 
 // Verificações de cada comando. `s` guarda o que a fita mediu desde o começo do trecho.
+// Comandos que olham um estado do jogo (visor ligado, mapa aberto, dentro da
+// sala de treino...). Se o jogador já tinha feito isso antes do trecho começar
+// (andando pelo lobby antes da fita), só conta depois de desfazer e fazer de
+// novo: os passos valem na ordem da fita, nunca antes dela.
+const ARMED_CHECKS = new Set(['visor', 'qps', 'qlink', 'purple']);
 const TAPE_CHECKS = {
   walk: (s) => s.walked >= WALK_METERS || s.bobs >= 8,
   look: (s) => s.yawMax - s.yawMin >= LOOK_SPAN,
@@ -322,7 +331,7 @@ const TAPE_CHECKS = {
   visor: () => Boolean(window.quantumPlayer?.visor),
   // Single player: leu o computador do briefing (phase-zero.js).
   // (só conta depois de fechar o arquivo: o jogador lê no tempo dele).
-  read: () => Boolean(window.quantumPlayer?.missionRead) && !window.quantumPlayer?.briefingOpen,
+  read: (s) => s.sawBriefing && Boolean(window.quantumPlayer?.missionRead) && !window.quantumPlayer?.briefingOpen,
   // Pegou o QPS e abriu o mapa (M no desktop, pulso direito no VR).
   qps: () => {
     const map = document.querySelector('[qps-map]')?.components['qps-map'];
@@ -1050,6 +1059,7 @@ AFRAME.registerComponent('training-tape', {
   updateMeasure() {
     const m = this.measure;
     if (!m) return;
+    if (window.quantumPlayer?.briefingOpen) m.sawBriefing = true;
     const rig = document.getElementById('player')?.object3D;
     if (rig) {
       if (this.rigLast) {
@@ -1217,7 +1227,9 @@ AFRAME.registerComponent('training-tape', {
     this.showRepellent(chapter?.reveal === 'repellent' && this.state !== 'done');
     if (chapter?.check && !this.passed.has(chapter.check)) {
       this.updateMeasure();
-      if (TAPE_CHECKS[chapter.check]?.(this.measure)) this.pass(chapter);
+      const done = Boolean(TAPE_CHECKS[chapter.check]?.(this.measure));
+      if (!done) this.measure.armed = true;
+      else if (this.measure.armed || !ARMED_CHECKS.has(chapter.check)) this.pass(chapter);
     }
     if (this.state === 'playing' && chapter?.check && !this.passed.has(chapter.check) && now >= chapter.end - PAUSE_EARLY_S) {
       // Fim do trecho sem o comando: a fita para e espera.
