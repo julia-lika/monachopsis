@@ -7,9 +7,10 @@ const CANVAS_TEXT_LINE_PX = 38;
 const CANVAS_TEXT_HORROR_FONT_PX = 44;
 const CANVAS_TEXT_HORROR_LINE_PX = 60;
 // Legenda de baixo (dicas): título pequeno e frase grande.
-const SUBTITLE_TITLE_PX = 30;
-const SUBTITLE_BODY_PX = 46;
-const SUBTITLE_LINE_PX = 58;
+// Mesmo painel de fita dos aparelhos (js/vhs-ui.js): VT323, moldura reta.
+const SUBTITLE_TITLE_PX = 40;
+const SUBTITLE_BODY_PX = 56;
+const SUBTITLE_LINE_PX = 54;
 
 // Letreiro de fita VHS (como o menu): VT323 branca com um fantasma vermelho
 // à esquerda e um verde-azulado à direita (aberração cromática).
@@ -64,7 +65,7 @@ AFRAME.registerComponent('canvas-text', {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.material);
     this.mesh.renderOrder = this.data.overlay === false ? 0 : 999;
     this.el.setObject3D('canvas-text', this.mesh);
-    if (this.data.style === 'vhs') whenVhsFontReady(() => this.update());
+    if (this.data.style === 'vhs' || this.data.style === 'subtitle') whenVhsFontReady(() => this.update());
   },
 
   update() {
@@ -142,12 +143,12 @@ AFRAME.registerComponent('canvas-text', {
     }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     const pad = 34;
-    const titleFont = `800 ${SUBTITLE_TITLE_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
-    const bodyFont = `600 ${SUBTITLE_BODY_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+    const titleFont = `${SUBTITLE_TITLE_PX}px ${VHS_FONT}`;
+    const bodyFont = `${SUBTITLE_BODY_PX}px ${VHS_FONT}`;
     ctx.font = bodyFont;
     const lines = body ? this.wrap(ctx, body, canvasWidth - pad * 2) : [];
-    const titleH = title ? SUBTITLE_TITLE_PX + 14 : 0;
-    const canvasHeight = Math.max(1, Math.round(pad * 1.4 + titleH + lines.length * SUBTITLE_LINE_PX));
+    const titleH = title ? SUBTITLE_TITLE_PX + 16 : 0;
+    const canvasHeight = Math.max(1, Math.round(pad * 1.3 + titleH + lines.length * SUBTITLE_LINE_PX));
     if (this.canvas.width !== canvasWidth || this.canvas.height !== canvasHeight) this.texture.dispose();
     this.canvas.width = canvasWidth;
     this.canvas.height = canvasHeight;
@@ -156,36 +157,30 @@ AFRAME.registerComponent('canvas-text', {
       this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
       return;
     }
-    // Fundo escuro com cantos arredondados e uma faixa de cor à esquerda.
-    const r = 22;
-    ctx.beginPath();
-    ctx.moveTo(r, 0);
-    ctx.arcTo(canvasWidth, 0, canvasWidth, canvasHeight, r);
-    ctx.arcTo(canvasWidth, canvasHeight, 0, canvasHeight, r);
-    ctx.arcTo(0, canvasHeight, 0, 0, r);
-    ctx.arcTo(0, 0, canvasWidth, 0, r);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(6, 10, 8, 0.82)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(57, 255, 136, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // Painel de fita (o mesmo do Q-LINK, do QPS e da caixa de gravação).
+    window.vhsUi.panel(ctx, 0, 0, canvasWidth, canvasHeight, { bg: 'rgba(6, 6, 5, 0.86)', inner: false });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let y = pad * 0.7;
+    let y = pad * 0.6;
     if (title) {
+      // Título: marcador na cor do aviso + letreiro com fantasma.
       ctx.font = titleFont;
+      const label = title.toUpperCase();
+      const dot = ctx.measureText('● ').width;
+      const start = canvasWidth / 2 - (dot + ctx.measureText(label).width) / 2;
+      ctx.textAlign = 'left';
       ctx.fillStyle = color;
-      ctx.shadowColor = 'rgba(57, 255, 136, 0.4)';
-      ctx.shadowBlur = 6;
-      ctx.fillText(title.toUpperCase(), canvasWidth / 2, y + SUBTITLE_TITLE_PX / 2);
+      ctx.fillText('●', start, y + SUBTITLE_TITLE_PX / 2);
+      drawVhsText(ctx, label, start + dot, y + SUBTITLE_TITLE_PX / 2, 2);
+      ctx.textAlign = 'center';
       y += titleH;
     }
     ctx.font = bodyFont;
-    ctx.fillStyle = '#f3efe2';
+    ctx.fillStyle = '#f4f4f0';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 4;
     lines.forEach((line, index) => ctx.fillText(line, canvasWidth / 2, y + SUBTITLE_LINE_PX * (index + 0.5)));
+    ctx.shadowBlur = 0;
     this.texture.needsUpdate = true;
     this.mesh.scale.set(width, (canvasHeight / canvasWidth) * width, 1);
   },

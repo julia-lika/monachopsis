@@ -13,9 +13,10 @@ const MAP_PANEL_WIDTH = 0.2;
 const MAP_PANEL_HEIGHT = 0.24;
 const MAP_REDRAW_MS = 180;
 const MAP_GREEN = '#39ff88';
-const MAP_DIM = 'rgba(57, 255, 136, 0.45)';
-const MAP_FAINT = 'rgba(57, 255, 136, 0.12)';
-const MAP_MONO = '"Courier New", ui-monospace, monospace';
+const MAP_DIM = 'rgba(244, 244, 240, 0.58)';
+const MAP_WARN = '#ffd23f';
+// Mesma fonte e painel de fita dos outros aparelhos (js/vhs-ui.js).
+const MAP_MONO = 'VT323, "Courier New", ui-monospace, monospace';
 
 // Duo, operador: sem mapa no pulso nem na tela (o mapa do explorador fica no telão).
 function operatorDuo() {
@@ -212,6 +213,12 @@ AFRAME.registerComponent('qps-map', {
     });
   },
 
+  // Etiqueta do cabeçalho: andar atual (como no Q-LINK).
+  floorTag() {
+    const floor = Number(window.quantumPlayer?.floor ?? 0);
+    return floor > 0 ? `ANDAR ${String(floor).padStart(2, '0')}` : 'LOBBY';
+  },
+
   draw() {
     // Duo, operador com o QPS: o mapa é o do labirinto do explorador (operator-lobby.js).
     if (window.quantumCoop?.role === 'operator' && window.quantumPlayer?.qpsLinked && window.quantumOperatorQps) {
@@ -223,28 +230,24 @@ AFRAME.registerComponent('qps-map', {
     const { width, height } = this.canvas;
     const pad = 26;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(4, 12, 7, 0.93)';
-    ctx.fillRect(4, 4, width - 8, height - 8);
-    ctx.strokeStyle = MAP_DIM;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(4, 4, width - 8, height - 8);
+    // Painel de fita comum a todos os aparelhos (js/vhs-ui.js), canal verde.
+    const ui = window.vhsUi;
+    ui.panel(ctx, 4, 4, width - 8, height - 8);
+    ui.header(ctx, { x: pad, y: pad - 4, w: width - pad * 2, title: 'QPS', sub: 'MAPA QUE MEDE', tag: this.floorTag(), accent: MAP_GREEN, size: 44 });
 
     ctx.textBaseline = 'top';
-    ctx.fillStyle = MAP_GREEN;
-    ctx.font = `bold 28px ${MAP_MONO}`;
-    ctx.fillText('QPS // MAPA', pad, pad);
-    ctx.font = `20px ${MAP_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.font = `24px ${MAP_MONO}`;
     ctx.fillStyle = MAP_DIM;
 
     const world = window.quantumWorld;
     const memory = this.memory;
     const coopExplorer = window.quantumCoop?.active && window.quantumCoop.role === 'explorer';
     if (!memory || !world || (!window.quantumPlayer?.hasQps && !coopExplorer)) {
-      ctx.fillText('MEDIÇÃO CONTÍNUA AO SEU REDOR', pad, pad + 36);
-      ctx.fillStyle = MAP_GREEN;
-      ctx.font = `bold 24px ${MAP_MONO}`;
-      ctx.fillText(coopExplorer ? 'SEM LEITURA' : 'SEM QPS', pad, height / 2 - 40);
-      ctx.font = `18px ${MAP_MONO}`;
+      ctx.fillText('MEDIÇÃO CONTÍNUA AO SEU REDOR', pad, pad + 54);
+      ctx.font = `48px ${MAP_MONO}`;
+      ui.ghost(ctx, coopExplorer ? 'SEM LEITURA' : 'SEM QPS', pad, height / 2 - 60, 2);
+      ctx.font = `28px ${MAP_MONO}`;
       ctx.fillStyle = MAP_DIM;
       if (window.quantumCoop?.role === 'operator') {
         const holding = window.quantumPlayer?.hasQps;
@@ -263,12 +266,15 @@ AFRAME.registerComponent('qps-map', {
 
     const stale = this.staleSectors();
     const radius = window.quantumPlayer.qpsRadius ?? 4;
-    ctx.fillStyle = stale.length ? '#ffb347' : MAP_GREEN;
-    ctx.fillText(`RAIO ${(radius * world.cellSize).toFixed(1)} M // ${stale.length ? `${stale.length} TRECHO(S) EVOLUÍRAM` : 'NADA MUDOU'}`, pad, pad + 36);
+    ctx.fillStyle = stale.length ? MAP_WARN : MAP_GREEN;
+    ctx.fillText(`RAIO ${(radius * world.cellSize).toFixed(1)} M // ${stale.length ? `${stale.length} TRECHO(S) EVOLUÍRAM` : 'NADA MUDOU'}`, pad, pad + 52);
 
     const size = memory.cells.length;
-    const top = pad + 70;
-    const cell = Math.floor((width - pad * 2) / size);
+    const top = pad + 84;
+    // A legenda (3 ou 4 linhas) precisa caber embaixo do mapa.
+    const pool = memory.cells.some((row) => row.some((value) => value === 'W' || value === 'B'));
+    const legendH = pool ? 104 : 84;
+    const cell = Math.max(2, Math.floor(Math.min(width - pad * 2, height - top - legendH - pad) / size));
     const left = Math.round((width - cell * size) / 2);
     const player = this.playerCell();
     const versions = window.quantumDecoherence?.versions() || {};
@@ -318,12 +324,12 @@ AFRAME.registerComponent('qps-map', {
     stale.forEach((sector) => {
       const cx = left + ((sector.minX + sector.maxX + 1) / 2) * cell;
       const cz = top + ((sector.minZ + sector.maxZ + 1) / 2) * cell;
-      ctx.fillStyle = 'rgba(4, 12, 7, 0.75)';
+      ctx.fillStyle = 'rgba(6, 6, 5, 0.8)';
       ctx.fillRect(cx - 18, cz - 18, 36, 36);
-      ctx.fillStyle = '#ffb347';
-      ctx.font = `bold 30px ${MAP_MONO}`;
+      ctx.fillStyle = MAP_WARN;
+      ctx.font = `40px ${MAP_MONO}`;
       ctx.textAlign = 'center';
-      ctx.fillText('?', cx, cz - 15);
+      ctx.fillText('?', cx, cz - 19);
       ctx.textAlign = 'left';
     });
 
@@ -413,27 +419,26 @@ AFRAME.registerComponent('qps-map', {
       ctx.restore();
     }
 
-    const legendY = top + cell * size + 12;
-    ctx.font = `17px ${MAP_MONO}`;
+    const legendY = top + cell * size + 10;
+    ctx.font = `22px ${MAP_MONO}`;
     ctx.fillStyle = MAP_DIM;
     ctx.fillText('CLARO: MEDINDO AGORA   APAGADO: ÚLTIMA LEITURA', pad, legendY);
     ctx.fillText(`? EVOLUIU SEM MEDIÇÃO   ${tracker?.inVr ? '' : '[M] FECHA'}`, pad, legendY + 20);
     ctx.fillStyle = 'rgb(68, 255, 220)';
     ctx.fillText('■ CIANO: SALTO DE FASE (X)', pad, legendY + 40);
     ctx.fillStyle = 'rgb(201, 163, 255)';
-    ctx.fillText('■ LILÁS: SUPERPOSIÇÃO (Z)', pad + 290, legendY + 40);
+    ctx.fillText('■ LILÁS: SUPERPOSIÇÃO (Z)', pad + 280, legendY + 40);
     ctx.fillStyle = 'rgb(70, 130, 255)';
     ctx.fillText('● AZUL: OBJETOS', pad, legendY + 60);
     ctx.fillStyle = '#e3cc4b';
     ctx.fillText('■ AMARELO: PORTA  ┆ POSSÍVEL', pad + 200, legendY + 60);
-    if (memory.cells.some((row) => row.some((value) => value === 'W' || value === 'B'))) {
-      ctx.font = `16px ${MAP_MONO}`;
+    if (pool) {
       ctx.fillStyle = 'rgb(60, 140, 240)';
-      ctx.fillText('■ PISCINA (NÃO ANDA)', pad, legendY + 78);
+      ctx.fillText('■ PISCINA (NÃO ANDA)', pad, legendY + 80);
       ctx.fillStyle = 'rgb(150, 200, 245)';
-      ctx.fillText('■ PONTE', pad + 215, legendY + 78);
+      ctx.fillText('■ PONTE', pad + 215, legendY + 80);
       ctx.fillStyle = '#ff4d5e';
-      ctx.fillText('● MONSTRO', pad + 310, legendY + 78);
+      ctx.fillText('● MONSTRO', pad + 310, legendY + 80);
     }
     this.texture.needsUpdate = true;
   },

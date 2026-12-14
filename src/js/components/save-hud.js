@@ -1,7 +1,8 @@
 // Caixa de gravação do interfone (ponto de save do modo solo, save-point.js).
 // Uma caixa simples na parte de baixo da tela: a fala do interfone, o que vai
 // para a fita (mapa e andar, sanidade, tempo de jogo), a última gravação e
-// duas escolhas, GRAVAR e VOLTAR. O cursor é o hexágono do jogo.
+// duas escolhas, GRAVAR e VOLTAR. Visual de fita como o menu, o Q-LINK e o
+// QPS (js/vhs-ui.js): a opção escolhida fica invertida (fundo branco).
 //
 // Desktop: ← → (ou A D) escolhem, E / Enter / Espaço confirmam, Esc / Q voltam.
 // O mouse também clica nas opções. VR: a mesma caixa num painel à frente,
@@ -26,12 +27,11 @@
   // Afastou do interfone (andando de verdade no VR): a caixa fecha sozinha.
   const WALK_AWAY = 1.6;
   const AUTO_CLOSE_MS = 3500;
-  const INK = '#ece6d6';
-  const SOFT = 'rgba(236, 230, 214, 0.55)';
-  const ACCENT = '#44ffcc';
-  const REC = '#ff3b3b';
-  const MONO = 'VT323, "Courier New", ui-monospace, monospace';
-  const SERIF = '"Special Elite", "Courier New", monospace';
+  // Cores do painel de fita comum (js/vhs-ui.js): tinta branca, verde-água
+  // do fantasma para "gravado" e o vermelho do REC como canal do interfone.
+  const INK = '#f4f4f0';
+  const ACCENT = '#22ffd0';
+  const REC = '#ff2a3d';
   const SAVED_LINE = 'Gravado. Se você se perder, acorda neste andar.';
   const OPTIONS = [
     { id: 'save', label: 'GRAVAR' },
@@ -145,12 +145,12 @@
       root.setAttribute('aria-label', 'Gravar a fita');
       root.innerHTML = `
         <div class="save-box">
-          <div class="save-head"><span class="save-rec">● REC</span><span>INTERFONE</span></div>
+          <div class="save-head"><span class="save-title"><span class="save-rec">●</span> INTERFONE <small>GRAVAR A FITA</small></span><span class="save-tag">REC</span></div>
           <p class="save-line"></p>
           <div class="save-stats"><span class="save-place"></span><span class="save-sanity"></span><span class="save-time"></span></div>
           <div class="save-slot"></div>
           <div class="save-options">
-            ${OPTIONS.map((option, index) => `<button type="button" data-index="${index}"><span class="save-cursor">⬡</span>${option.label}</button>`).join('')}
+            ${OPTIONS.map((option, index) => `<button type="button" data-index="${index}">${option.label}</button>`).join('')}
           </div>
         </div>`;
       document.body.appendChild(root);
@@ -229,73 +229,51 @@
     drawPanel() {
       const info = this.data_;
       if (!info) return;
+      const ui = window.vhsUi;
+      const { C } = ui;
       const ctx = this.canvas.getContext('2d');
       const W = CANVAS_W;
       const H = CANVAS_H;
+      const pad = 64;
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(4, 6, 10, 0.94)';
-      ctx.fillRect(8, 8, W - 16, H - 16);
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = INK;
-      ctx.strokeRect(12, 12, W - 24, H - 24);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = SOFT;
-      ctx.strokeRect(30, 30, W - 60, H - 60);
-      // Linhas de varredura (fita VHS).
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
-      for (let y = 34; y < H - 34; y += 6) ctx.fillRect(34, y, W - 68, 2);
+      // Mesmo painel de fita do Q-LINK e do QPS (js/vhs-ui.js), canal vermelho (REC).
+      ui.panel(ctx, 8, 8, W - 16, H - 16);
+      ui.header(ctx, { x: pad, y: 40, w: W - pad * 2, title: 'INTERFONE', sub: 'GRAVAR A FITA', tag: 'REC', accent: REC, size: 56, blink: true });
 
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.font = `40px ${MONO}`;
-      if ((performance.now() % 1400) < 1000) {
-        ctx.fillStyle = REC;
-        ctx.fillText('● REC', 64, 74);
-      }
-      ctx.fillStyle = SOFT;
-      ctx.textAlign = 'right';
-      ctx.fillText('INTERFONE', W - 64, 74);
-
-      ctx.textAlign = 'left';
       ctx.fillStyle = INK;
-      ctx.font = `34px ${SERIF}`;
+      ctx.font = ui.font(44);
       const words = String(this.saved ? SAVED_LINE : info.line).split(/\s+/);
       const lines = [];
       let line = '';
       words.forEach((word) => {
         const next = line ? `${line} ${word}` : word;
-        if (ctx.measureText(next).width > W - 140 && line) {
+        if (ctx.measureText(next).width > W - pad * 2 && line) {
           lines.push(line);
           line = word;
         } else line = next;
       });
       if (line) lines.push(line);
-      lines.slice(0, 3).forEach((text, index) => ctx.fillText(text, 64, 142 + index * 44));
+      lines.slice(0, 3).forEach((text, index) => ctx.fillText(text, pad, 156 + index * 42));
 
-      ctx.font = `44px ${MONO}`;
-      ctx.fillStyle = this.saved ? ACCENT : INK;
-      ctx.fillText(info.current.place, 64, 318);
+      ctx.font = ui.font(50);
+      const statColor = this.saved ? ACCENT : INK;
+      ui.ghost(ctx, info.current.place, pad, 300, 2, statColor);
       ctx.textAlign = 'center';
-      ctx.fillText(`SANIDADE ${info.current.sanity}%`, W * 0.64, 318);
+      ui.ghost(ctx, `SANIDADE ${info.current.sanity}%`, W * 0.64, 300, 2, statColor);
       ctx.textAlign = 'right';
-      ctx.fillText(info.current.time, W - 64, 318);
+      ui.ghost(ctx, info.current.time, W - pad, 300, 2, statColor);
       ctx.textAlign = 'left';
-      ctx.font = `32px ${MONO}`;
-      ctx.fillStyle = SOFT;
-      ctx.fillText(slotText(info.slot), 64, 372);
+      ctx.font = ui.font(34);
+      ctx.fillStyle = C.dim;
+      ctx.fillText(slotText(info.slot), pad, 352);
 
       this.buttons.forEach((button) => {
         const option = OPTIONS[button.index];
         const disabled = this.saved && option.id === 'save';
         const active = button.index === this.selected || this.hover.left === button.index || this.hover.right === button.index;
-        ctx.textAlign = 'center';
-        ctx.font = `56px ${MONO}`;
-        ctx.fillStyle = disabled ? 'rgba(236, 230, 214, 0.25)' : (active ? ACCENT : INK);
-        ctx.fillText(option.label, button.x + button.w / 2 + 24, button.y + button.h / 2);
-        if (active && !disabled) {
-          ctx.textAlign = 'right';
-          ctx.fillText('⬡', button.x + button.w / 2 - ctx.measureText(option.label).width / 2, button.y + button.h / 2);
-        }
+        ui.button(ctx, { ...button, label: option.label, active, disabled, size: 56 });
       });
       this.texture.needsUpdate = true;
     },

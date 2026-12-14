@@ -1,16 +1,15 @@
 // Q-LINK de pulso. Só aparece quando o jogador traz o pulso esquerdo ao rosto,
 // girado para os olhos, e segura um instante (VR)
 // ou aperta H (desktop: o painel aparece na tela, no canto inferior esquerdo). Visual de
-// telemetria: fundo quase preto, texto verde fósforo, rótulos espaçados,
-// leituras grandes e barras segmentadas, desenhado em canvas.
+// fita VHS como os outros aparelhos (js/vhs-ui.js): VT323, painel preto de
+// moldura reta, leituras grandes em laranja e barras segmentadas.
 const PANEL_WIDTH = 0.22;
 const PANEL_HEIGHT = 0.15;
-// Q-LINK em tons de laranja, como o relógio.
+// Canal laranja do Q-LINK (como o relógio); o resto é o painel de fita
+// comum a todos os aparelhos (js/vhs-ui.js).
 const ORANGE = '#ff9a3c';
-const ORANGE_DIM = 'rgba(255, 154, 60, 0.45)';
-const ORANGE_FAINT = 'rgba(255, 154, 60, 0.14)';
-const RED = '#ff5a6e';
-const AMBER = '#ffe14a';
+const RED = '#ff3b4e';
+const AMBER = '#ffd23f';
 // Botão do microfone (só no duo), em coordenadas do canvas 704x480.
 const QLINK_MIC_BTN = { x: 22, y: 246, w: 311, h: 60 };
 const QLINK_CW = 704;
@@ -24,25 +23,6 @@ const QLINK_MIC_LOCAL = {
 };
 const QLINK_POKE_IN = 0.035; // dedo a menos disso do painel conta como toque
 const QLINK_POKE_OUT = 0.06;
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function spacedText(ctx, text, x, y, spacing) {
-  let cursor = x;
-  [...text].forEach((char) => {
-    ctx.fillText(char, cursor, y);
-    cursor += ctx.measureText(char).width + spacing;
-  });
-  return cursor;
-}
 
 // Duo, operador: ele não usa o Q-LINK (nem tecla, nem pulso, nem aviso).
 function isOperator() {
@@ -86,6 +66,7 @@ AFRAME.registerComponent('wrist-hud', {
     this.screen.appendChild(this.canvas);
     document.body.appendChild(this.screen);
     this.draw();
+    window.vhsUi?.whenFont(() => this.draw());
 
     this.onSurvival = ({ detail }) => {
       this.state = { ...this.state, ...detail };
@@ -184,79 +165,40 @@ AFRAME.registerComponent('wrist-hud', {
     const { width, height } = this.canvas;
     const { floor, sanity, energy, visor, objective } = this.state;
     const ghost = window.quantumPlayer?.ghost || {};
-    const pad = 30;
-    const mono = '"Courier New", ui-monospace, monospace';
+    const ui = window.vhsUi;
+    const { C } = ui;
+    const pad = 28;
+    const font = ui.font;
 
     ctx.clearRect(0, 0, width, height);
+    // Corpo do aparelho: o mesmo painel de fita dos outros (vhs-ui.js).
+    ui.panel(ctx, 4, 4, width - 8, height - 8);
 
-    // Corpo do aparelho.
-    roundRect(ctx, 4, 4, width - 8, height - 8, 22);
-    ctx.fillStyle = 'rgba(16, 8, 2, 0.92)';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ORANGE_DIM;
-    ctx.stroke();
-    roundRect(ctx, 14, 14, width - 28, height - 28, 14);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = ORANGE_FAINT;
-    ctx.stroke();
-
-    // Linhas de varredura.
-    ctx.save();
-    roundRect(ctx, 14, 14, width - 28, height - 28, 14);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-    for (let y = 14; y < height; y += 4) ctx.fillRect(0, y, width, 1.5);
-    ctx.restore();
+    // Cabeçalho: canal laranja do Q-LINK + andar em etiqueta.
+    const floorLabel = Number(floor) === 0 ? 'LOBBY' : `ANDAR ${String(floor).padStart(2, '0')}`;
+    ui.header(ctx, { x: pad, y: pad - 2, w: width - pad * 2, title: 'Q-LINK', sub: 'TELEMETRIA DO AGENTE', tag: floorLabel, accent: ORANGE, size: 46 });
 
     ctx.textBaseline = 'top';
-    ctx.shadowColor = ORANGE;
-
-    // Cabeçalho: marca + andar em etiqueta.
-    ctx.fillStyle = ORANGE;
-    ctx.shadowBlur = 8;
-    ctx.font = `bold 26px ${mono}`;
-    spacedText(ctx, 'Q-LINK', pad + 6, pad + 2, 6);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = ORANGE_DIM;
-    ctx.font = `15px ${mono}`;
-    spacedText(ctx, 'TELEMETRIA DO AGENTE', pad + 6, pad + 34, 4);
-
-    const floorLabel = Number(floor) === 0 ? 'LOBBY' : `ANDAR ${String(floor).padStart(2, '0')}`;
-    ctx.font = `bold 20px ${mono}`;
-    const tagWidth = ctx.measureText(floorLabel).width + 34;
-    roundRect(ctx, width - pad - tagWidth, pad + 4, tagWidth, 36, 6);
-    ctx.strokeStyle = ORANGE;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = ORANGE;
-    ctx.fillText(floorLabel, width - pad - tagWidth + 17, pad + 13);
-
-    ctx.fillStyle = ORANGE_FAINT;
-    ctx.fillRect(pad, pad + 62, width - pad * 2, 2);
-
-    // Duas leituras grandes com barras segmentadas.
+    ctx.textAlign = 'left';
+    // Duas leituras grandes com barras segmentadas (a leitura vai na cor do canal).
     const gauge = (label, value, x, w) => {
       const level = Math.max(0, Math.min(100, value));
       const color = level < 25 ? RED : (level < 50 ? AMBER : ORANGE);
-      ctx.fillStyle = ORANGE_DIM;
-      ctx.font = `15px ${mono}`;
-      spacedText(ctx, label, x, pad + 80, 4);
+      ctx.fillStyle = C.dim;
+      ctx.font = font(24);
+      ctx.fillText(label, x, pad + 70);
       ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 12;
-      ctx.font = `bold 58px ${mono}`;
+      ctx.font = font(80);
       const number = String(Math.round(level));
-      ctx.fillText(number, x, pad + 102);
+      ctx.fillText(number, x, pad + 88);
       const numberWidth = ctx.measureText(number).width;
-      ctx.shadowBlur = 0;
-      ctx.font = `bold 24px ${mono}`;
-      ctx.fillText('%', x + numberWidth + 4, pad + 130);
+      ctx.font = font(34);
+      ctx.fillText('%', x + numberWidth + 4, pad + 124);
       const segments = 14;
       const gap = 4;
       const segmentWidth = (w - gap * (segments - 1)) / segments;
       for (let index = 0; index < segments; index += 1) {
-        ctx.fillStyle = index < Math.round((level / 100) * segments) ? color : ORANGE_FAINT;
+        ctx.fillStyle = index < Math.round((level / 100) * segments) ? color : C.faint;
         ctx.fillRect(x + index * (segmentWidth + gap), pad + 172, segmentWidth, 16);
       }
     };
@@ -265,105 +207,92 @@ AFRAME.registerComponent('wrist-hud', {
     // Tempo para achar a porta: quanto dura a sanidade no ritmo de agora.
     const left = this.state.timeLeft;
     if (Number(floor) > 0 && Number.isFinite(left)) {
-      const color = left < 30 ? RED : (left < 60 ? AMBER : ORANGE);
+      const color = left < 30 ? RED : (left < 60 ? AMBER : C.ink);
       const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       ctx.textAlign = 'right';
+      ctx.fillStyle = C.dim;
+      ctx.font = font(22);
+      ctx.fillText('TEMPO P/ A PORTA', pad + column, pad + 104);
       ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = left < 30 ? 10 : 0;
-      ctx.font = `15px ${mono}`;
-      ctx.fillText('TEMPO P/ A PORTA', pad + column, pad + 120);
-      ctx.font = `bold 30px ${mono}`;
-      ctx.fillText(left > 5999 ? '--:--' : clock, pad + column, pad + 138);
-      ctx.shadowBlur = 0;
+      ctx.font = font(42);
+      ctx.fillText(left > 5999 ? '--:--' : clock, pad + column, pad + 124);
       ctx.textAlign = 'left';
     }
     // No duo a energia é só a do Visor Zeta (o explorador não tem Salto de Fase).
     gauge(window.quantumCoop?.active ? (visor ? 'VISOR ● ATIVO' : 'ENERGIA DO VISOR') : 'ENERGIA', energy, pad + column + 30, column);
 
-    ctx.fillStyle = ORANGE_FAINT;
-    ctx.fillRect(pad, pad + 208, width - pad * 2, 2);
+    ctx.fillStyle = C.faint;
+    ctx.fillRect(pad, pad + 206, width - pad * 2, 2);
 
     // Estado do visor e da entidade.
-    const chip = (label, value, active, x, y, color = ORANGE) => {
-      ctx.font = `15px ${mono}`;
-      ctx.fillStyle = ORANGE_DIM;
-      spacedText(ctx, label, x, y, 3);
-      ctx.font = `bold 20px ${mono}`;
-      ctx.fillStyle = active ? color : ORANGE_DIM;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = active ? 8 : 0;
-      ctx.fillText(value, x, y + 22);
-      ctx.shadowBlur = 0;
+    const chip = (label, value, active, x, y, color = C.ink) => {
+      ctx.font = font(22);
+      ctx.fillStyle = C.dim;
+      ctx.fillText(label, x, y);
+      ctx.font = font(32);
+      ctx.fillStyle = active ? color : C.dim;
+      ctx.fillText(value, x, y + 20);
     };
     const coop = window.quantumCoop?.active ? window.quantumCoop : null;
     if (coop) {
       // No duo este espaço é o botão do microfone (o estado do visor vai no medidor de energia).
       const muted = Boolean(coop.muted);
-      roundRect(ctx, QLINK_MIC_BTN.x, QLINK_MIC_BTN.y, QLINK_MIC_BTN.w, QLINK_MIC_BTN.h, 8);
-      ctx.fillStyle = muted ? 'rgba(255, 90, 110, 0.28)' : 'rgba(255, 154, 60, 0.16)';
-      ctx.fill();
-      ctx.strokeStyle = muted ? RED : ORANGE;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      chip('MICROFONE', muted ? '✕ MUDO' : '● ABERTO', true, pad, pad + 224, muted ? RED : ORANGE);
-      ctx.font = `bold 15px ${mono}`;
-      ctx.fillStyle = muted ? RED : ORANGE;
+      ctx.fillStyle = muted ? 'rgba(255, 59, 78, 0.22)' : 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(QLINK_MIC_BTN.x, QLINK_MIC_BTN.y, QLINK_MIC_BTN.w, QLINK_MIC_BTN.h);
+      ctx.strokeStyle = muted ? RED : C.ink;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(QLINK_MIC_BTN.x + 1, QLINK_MIC_BTN.y + 1, QLINK_MIC_BTN.w - 2, QLINK_MIC_BTN.h - 2);
+      chip('MICROFONE', muted ? '✕ MUDO' : '● ABERTO', true, pad, pad + 222, muted ? RED : C.ink);
+      ctx.font = font(22);
+      ctx.fillStyle = muted ? RED : C.dim;
       ctx.textAlign = 'right';
-      ctx.fillText(muted ? 'TOQUE: ABRIR' : 'TOQUE: MUTAR', QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12, QLINK_MIC_BTN.y + 34);
+      ctx.fillText(muted ? 'TOQUE: ABRIR' : 'TOQUE: MUTAR', QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12, QLINK_MIC_BTN.y + 32);
       ctx.textAlign = 'left';
       // Nível do microfone (para conferir no headset se a voz está saindo).
       const info = coop.micInfo?.();
       const right = QLINK_MIC_BTN.x + QLINK_MIC_BTN.w - 12;
       const status = !info ? '' : !info.has ? 'SEM MICROFONE' : !info.live ? 'MIC DESLIGADO' : !info.sending ? 'CONECTANDO MIC' : '';
       if (status) {
-        ctx.font = `bold 12px ${mono}`;
+        ctx.font = font(18);
         ctx.fillStyle = RED;
         ctx.textAlign = 'right';
-        ctx.fillText(status, right, QLINK_MIC_BTN.y + 9);
+        ctx.fillText(status, right, QLINK_MIC_BTN.y + 8);
         ctx.textAlign = 'left';
       } else if (info) {
         const lit = Math.round(Math.min(1, info.level * 2.2) * 8);
         for (let i = 0; i < 8; i += 1) {
-          ctx.fillStyle = i < lit ? (muted ? RED : '#7dffb0') : ORANGE_FAINT;
+          ctx.fillStyle = i < lit ? (muted ? RED : C.qps) : C.faint;
           ctx.fillRect(right - (8 - i) * 12, QLINK_MIC_BTN.y + 10, 9, 12);
         }
       }
     } else {
-      chip('VISOR ZETA', visor ? '● ATIVO' : '○ DESLIG.', visor, pad, pad + 224, '#c9a3ff');
+      chip('VISOR ZETA', visor ? '● ATIVO' : '○ DESLIG.', visor, pad, pad + 222, C.zeta);
     }
     const distance = Number.isFinite(ghost.distance) ? `${(ghost.distance * (window.quantumWorld?.cellSize ?? 1.05)).toFixed(1)} M` : '--';
     const entity = Number(floor) === 0
       ? 'AUSENTE'
       : (ghost.hunting ? `CAÇANDO ${distance}` : `LONGE ${distance}`);
-    chip('ENTIDADE', entity, Boolean(ghost.hunting), pad + column + 30, pad + 224, RED);
+    chip('ENTIDADE', entity, Boolean(ghost.hunting), pad + column + 30, pad + 222, RED);
 
     // Objetivo com marcador de alerta.
     const objectiveY = pad + 286;
-    roundRect(ctx, pad, objectiveY, width - pad * 2, 64, 8);
-    ctx.fillStyle = 'rgba(255, 154, 60, 0.07)';
-    ctx.fill();
-    ctx.strokeStyle = ORANGE_FAINT;
+    ctx.fillStyle = 'rgba(244, 244, 240, 0.05)';
+    ctx.fillRect(pad, objectiveY, width - pad * 2, 66);
+    ctx.strokeStyle = C.frame;
     ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.strokeRect(pad + 0.5, objectiveY + 0.5, width - pad * 2 - 1, 65);
     ctx.fillStyle = ORANGE;
-    ctx.font = `bold 30px ${mono}`;
-    ctx.fillText('!', pad + 16, objectiveY + 16);
-    ctx.font = `14px ${mono}`;
-    ctx.fillStyle = ORANGE_DIM;
-    spacedText(ctx, 'OBJETIVO', pad + 48, objectiveY + 10, 3);
-    ctx.font = `bold 19px ${mono}`;
-    ctx.fillStyle = ORANGE;
-    ctx.fillText(String(objective || 'AGUARDANDO SINAL').toUpperCase().slice(0, 44), pad + 48, objectiveY + 32);
+    ctx.font = font(48);
+    ctx.fillText('!', pad + 16, objectiveY + 8);
+    ctx.font = font(22);
+    ctx.fillStyle = C.dim;
+    ctx.fillText('OBJETIVO', pad + 48, objectiveY + 6);
+    ctx.font = font(30);
+    ui.ghost(ctx, String(objective || 'AGUARDANDO SINAL').toUpperCase().slice(0, 52), pad + 48, objectiveY + 28, 1.5);
 
-    // Rodapé.
-    ctx.font = `13px ${mono}`;
-    ctx.fillStyle = ORANGE_DIM;
-    const stamp = new Date().toTimeString().slice(0, 8);
-    spacedText(ctx, `LINK ATIVO // ${stamp}`, pad, height - pad - 14, 2);
+    // Rodapé: carimbo de fita.
     const hint = window.quantumCoop?.active ? '[V] OU TOQUE NO MIC' : '[H] FECHA NO DESKTOP';
-    const hintWidth = ctx.measureText(hint).width + hint.length * 2;
-    spacedText(ctx, hint, width - pad - hintWidth, height - pad - 14, 2);
+    ui.footer(ctx, { x: pad, y: height - pad - 4, w: width - pad * 2, left: `▶ LINK ATIVO  ${ui.stamp()}`, right: hint });
 
     this.texture.needsUpdate = true;
   },

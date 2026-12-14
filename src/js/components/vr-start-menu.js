@@ -16,14 +16,13 @@ const MENU_FOLLOW_ANGLE = THREE.MathUtils.degToRad(55);
 const CANVAS_W = 1056;
 const CANVAS_H = 800;
 const KEYS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-// Paleta dreamcore noturna, a mesma da tela inicial em HTML: céu escuro e pastel apagado.
-const ACCENT = '#c79be0';
-const INK = '#ece0f6';
-const INK_SOFT = 'rgba(214, 198, 232, 0.62)';
-const INK_FAINT = 'rgba(214, 198, 232, 0.16)';
-// As mesmas fontes do menu em HTML (assets/fonts): letreiro VHS e máquina de escrever.
+// Fita VHS, a mesma da tela inicial em HTML e dos aparelhos (js/vhs-ui.js):
+// tinta branca, cinza apagado e o verde-água do fantasma como destaque.
+const ACCENT = '#22ffd0';
+const INK = '#f4f4f0';
+const INK_SOFT = 'rgba(244, 244, 240, 0.58)';
+const INK_FAINT = 'rgba(244, 244, 240, 0.16)';
 const MONO = 'VT323, "Courier New", ui-monospace, monospace';
-const SERIF = '"Special Elite", "Courier New", monospace';
 // Toque: a palma a menos de POKE_DEPTH do painel (na frente) aperta; precisa se
 // afastar POKE_RELEASE antes de apertar de novo.
 const POKE_DEPTH = 0.035;
@@ -32,16 +31,6 @@ const POKE_RELEASE = 0.07;
 const RAY_LENGTH = 3;
 
 const $ = (id) => document.getElementById(id);
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
 
 AFRAME.registerComponent('vr-start-menu', {
   schema: {
@@ -108,7 +97,7 @@ AFRAME.registerComponent('vr-start-menu', {
     };
     this.data.player?.addEventListener('hand-pinchstart', this.onPinch);
     // O canvas só usa a fonte depois de carregada: redesenha quando chegar.
-    Promise.all(['48px VT323', '24px "Special Elite"'].map((font) => document.fonts?.load(font)))
+    Promise.all(['48px VT323'].map((font) => document.fonts?.load(font)))
       .then(() => { this.signature = ''; }).catch(() => {});
   },
 
@@ -301,128 +290,127 @@ AFRAME.registerComponent('vr-start-menu', {
     const ctx = this.canvas.getContext('2d');
     const W = CANVAS_W;
     const H = CANVAS_H;
+    const ui = window.vhsUi;
+    const { C } = ui;
     ctx.clearRect(0, 0, W, H);
 
-    roundRect(ctx, 6, 6, W - 12, H - 12, 34);
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0e0b17');
-    sky.addColorStop(0.45, '#1b1430');
-    sky.addColorStop(1, '#16202c');
-    ctx.fillStyle = sky;
-    ctx.fill();
-    const glow = ctx.createRadialGradient(W / 2, 90, 10, W / 2, 90, 420);
-    glow.addColorStop(0, 'rgba(200, 180, 255, 0.22)');
-    glow.addColorStop(1, 'rgba(200, 180, 255, 0)');
-    ctx.fillStyle = glow;
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(220, 200, 255, 0.35)';
-    ctx.stroke();
+    // Fita VHS, como a tela inicial em HTML: preto, linhas de varredura,
+    // moldura reta e o letreiro com fantasma vermelho/verde-água.
+    ui.panel(ctx, 6, 6, W - 12, H - 12, { bg: 'rgba(5, 5, 4, 0.96)' });
+    ctx.textBaseline = 'middle';
+    ctx.font = ui.font(30);
+    ctx.textAlign = 'left';
+    if ((performance.now() % 2400) < 1600) ui.ghost(ctx, '▶ PLAY', 34, 42, 1.5);
+    ctx.textAlign = 'right';
+    ui.ghost(ctx, 'DEZ. 07 1999 · 03:14', W - 34, 42, 1.5);
 
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(190, 160, 255, 0.8)';
-    ctx.fillStyle = INK;
-    ctx.shadowBlur = 22;
-    ctx.font = `92px ${MONO}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '12px';
-    ctx.fillText('monachopsis', W / 2, 80);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = INK_SOFT;
-    ctx.font = `22px ${SERIF}`;
-    ctx.fillText('um experimento de incerteza espacial', W / 2, 142);
+    ctx.font = ui.font(96);
+    ui.ghost(ctx, 'MONACHOPSIS', W / 2, 90, 4);
+    ctx.fillStyle = C.dim;
+    ctx.font = ui.font(28);
+    ctx.fillText('um experimento de incerteza espacial', W / 2, 148);
 
     const step = this.step();
     const label = step === 'mode' ? 'COMO VOCÊ QUER JOGAR?'
       : (step === 'solo' ? 'ESCOLHA O MAPA'
         : step === 'explore' ? 'EXPLORAÇÃO LIVRE — AS CRIATURAS ESTÃO PARALISADAS'
         : (this.keypad ? 'EXPLORADOR — DIGITE O CÓDIGO DA SALA (ESTÁ NO TELÃO DO OPERADOR)' : (window.quantumSlice ? 'VERTICAL SLICE (3 MIN 30) — ESCOLHA SEU PAPEL' : 'COOPERATIVO — ESCOLHA SEU PAPEL')));
-    ctx.fillStyle = INK;
-    ctx.font = `34px ${MONO}`;
-    ctx.fillText(label, W / 2, 186);
+    ctx.fillStyle = C.dim;
+    ctx.font = ui.font(34);
+    ctx.fillText(label, W / 2, 190);
 
     if (step === 'coop' && this.keypad) {
       const code = ($('coop-code')?.value || '').toUpperCase();
       for (let index = 0; index < 4; index += 1) {
         const x = W / 2 - 2 * 86 + index * 86 + 8;
-        roundRect(ctx, x, 212, 70, 70, 8);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(x, 212, 70, 70);
         ctx.strokeStyle = index === code.length ? INK : INK_SOFT;
         ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = INK;
-        ctx.font = `58px ${MONO}`;
-        ctx.fillText(code[index] || '', x + 35, 249);
+        ctx.strokeRect(x + 1, 213, 68, 68);
+        ctx.font = ui.font(64);
+        ui.ghost(ctx, code[index] || '', x + 35, 249, 2);
       }
     }
 
     this.buttons.forEach((button) => {
-      const hovered = !button.panel && (this.hover.left === button || this.hover.right === button);
-      roundRect(ctx, button.x, button.y, button.w, button.h, button.key ? 8 : (button.card ? 20 : 12));
+      const hovered = !button.panel && !button.disabled && (this.hover.left === button || this.hover.right === button);
       if (button.quiet) {
-        ctx.fillStyle = hovered ? 'rgba(199, 155, 224, 0.2)' : 'rgba(0, 0, 0, 0)';
-        ctx.fill();
-      } else {
-        ctx.fillStyle = hovered && !button.disabled
-          ? 'rgba(199, 155, 224, 0.34)'
-          : (button.panel ? 'rgba(255, 255, 255, 0.03)'
-            : (button.primary && !button.disabled ? 'rgba(166, 152, 214, 0.26)' : 'rgba(255, 255, 255, 0.05)'));
-        ctx.fill();
-        ctx.lineWidth = hovered ? 4 : 2;
-        ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered ? ACCENT : 'rgba(220, 200, 255, 0.35)');
-        ctx.stroke();
+        ctx.font = ui.font(36);
+        ctx.textAlign = 'center';
+        const midY = button.y + button.h / 2;
+        if (hovered) ui.ghost(ctx, `< ${button.label.replace(/^← /, '')}`, button.x + button.w / 2, midY, 2);
+        else {
+          ctx.fillStyle = C.dim;
+          ctx.fillText(`< ${button.label.replace(/^← /, '')}`, button.x + button.w / 2, midY);
+        }
+        return;
       }
-      ctx.fillStyle = button.disabled ? INK_SOFT : INK;
+      // Moldura: escolhido = invertido; principal = moldura cheia; bloqueado = tracejado.
+      ctx.fillStyle = hovered ? INK : (button.panel ? 'rgba(244, 244, 240, 0.03)' : 'rgba(0, 0, 0, 0.55)');
+      ctx.fillRect(button.x, button.y, button.w, button.h);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = button.disabled ? INK_FAINT : (hovered || button.primary ? INK : C.frame);
+      if (button.disabled) ctx.setLineDash([8, 6]);
+      ctx.strokeRect(button.x + 1, button.y + 1, button.w - 2, button.h - 2);
+      ctx.setLineDash([]);
+      const text = (main, x, y) => {
+        if (button.disabled) {
+          ctx.fillStyle = INK_SOFT;
+          ctx.fillText(main, x, y);
+        } else if (hovered) {
+          ctx.fillStyle = '#0a0a08';
+          ctx.fillText(main, x, y);
+        } else ui.ghost(ctx, main, x, y, 2);
+      };
+      const soft = hovered ? '#3a3a32' : INK_SOFT;
       if (button.card) {
-        // Cartão: título, descrição em máquina de escrever e (opcional) nota.
+        // Cartão: título, descrição e (opcional) nota.
         ctx.textAlign = 'left';
         const x = button.x + 30;
-        ctx.font = `48px ${MONO}`;
-        if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-        ctx.fillText(button.label, x, button.y + 48);
+        ctx.font = ui.font(56);
+        text(button.label, x, button.y + 48);
         if (button.small) {
           const titleW = ctx.measureText(button.label).width;
-          ctx.fillStyle = INK_SOFT;
-          if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-          ctx.font = `22px ${MONO}`;
+          ctx.fillStyle = soft;
+          ctx.font = ui.font(28);
           ctx.fillText(button.small, x + titleW + 14, button.y + 54);
         }
-        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-        ctx.fillStyle = INK_SOFT;
-        ctx.font = `${button.panel ? 20 : 23}px ${SERIF}`;
+        ctx.fillStyle = soft;
+        ctx.font = ui.font(button.panel ? 30 : 34);
         const lines = this.wrap(ctx, button.desc, button.w - 60).slice(0, button.panel ? 9 : 8);
-        const lineH = button.panel ? 29 : 34;
-        lines.forEach((text, index) => ctx.fillText(text, x, button.y + 100 + index * lineH));
+        const lineH = button.panel ? 30 : 34;
+        lines.forEach((line, index) => ctx.fillText(line, x, button.y + 100 + index * lineH));
         if (button.note) {
-          ctx.fillStyle = '#9fc8f0';
-          ctx.font = `28px ${MONO}`;
+          ctx.fillStyle = hovered ? '#0a0a08' : ACCENT;
+          ctx.font = ui.font(30);
           this.wrap(ctx, button.note, button.w - 60).slice(0, 2)
-            .forEach((text, index) => ctx.fillText(text, x, button.y + 110 + lines.length * lineH + index * 30));
+            .forEach((line, index) => ctx.fillText(line, x, button.y + 110 + lines.length * lineH + index * 30));
         }
         ctx.textAlign = 'center';
         return;
       }
-      const big = button.key ? 50 : (button.quiet ? 32 : 40);
-      ctx.font = `${big}px ${MONO}`;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = button.key ? '0px' : '3px';
+      ctx.textAlign = 'center';
+      const big = button.key ? 56 : (button.sub ? 42 : 46);
+      ctx.font = ui.font(big);
       const midY = button.y + button.h / 2 + 2;
       if (button.sub) {
-        ctx.fillText(button.label, button.x + button.w / 2, midY - 14);
-        ctx.font = `26px ${MONO}`;
-        ctx.fillStyle = INK_SOFT;
+        text(button.label, button.x + button.w / 2, midY - 14);
+        ctx.font = ui.font(button.sub.length > 34 ? 24 : 28);
+        ctx.fillStyle = soft;
         ctx.fillText(button.sub, button.x + button.w / 2, midY + 22);
       } else {
-        ctx.fillText(button.label, button.x + button.w / 2, midY);
+        text(button.label, button.x + button.w / 2, midY);
       }
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     });
 
     if (step === 'coop') {
       // Status inteiro, em até 2 ou 3 linhas (antes cortava no meio e parecia travado).
       const status = $('coop-status')?.textContent || '';
       const failed = /^ERRO|FALHOU/.test(status);
-      ctx.font = `26px ${MONO}`;
-      ctx.fillStyle = failed ? '#ff8fb0' : INK;
+      ctx.font = `30px ${MONO}`;
+      ctx.fillStyle = failed ? '#ff3b4e' : INK;
       const lines = this.wrap(ctx, status, W - 90);
       const max = this.keypad ? 3 : 2;
       const shown = lines.slice(0, max);
@@ -430,12 +418,12 @@ AFRAME.registerComponent('vr-start-menu', {
       const top = this.keypad ? 664 : 640;
       shown.forEach((text, index) => ctx.fillText(text, W / 2, top + index * 28));
       if (this.keypad) {
-        ctx.font = `22px ${MONO}`;
+        ctx.font = `26px ${MONO}`;
         ctx.fillStyle = INK_SOFT;
         ctx.fillText($('coop-voice')?.textContent || '', W / 2, top + shown.length * 28 + 4);
       }
     }
-    ctx.font = `24px ${MONO}`;
+    ctx.font = `28px ${MONO}`;
     ctx.fillStyle = INK_SOFT;
     ctx.fillText('APONTE E APERTE O GATILHO OU FAÇA A PINÇA — OU ENCOSTE A MÃO NO BOTÃO', W / 2, H - 20);
 

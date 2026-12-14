@@ -865,37 +865,32 @@ function drawExplorerQps(canvas) {
   const pad = 26;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(4, 12, 7, 0.93)';
-  ctx.fillRect(4, 4, width - 8, height - 8);
-  ctx.strokeStyle = 'rgba(57, 255, 136, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(4, 4, width - 8, height - 8);
+  // Mesmo painel de fita do QPS do solo e do Q-LINK (js/vhs-ui.js).
+  const ui = window.vhsUi;
+  ui.panel(ctx, 4, 4, width - 8, height - 8);
+  ui.header(ctx, { x: pad, y: pad - 4, w: width - pad * 2, title: 'QPS', sub: 'EXPLORADOR', accent: '#39ff88', size: 44 });
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#39ff88';
-  ctx.font = 'bold 28px "Courier New", monospace';
-  ctx.fillText('QPS // EXPLORADOR', pad, pad);
-  ctx.font = '20px "Courier New", monospace';
-  ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
+  ctx.font = `24px ${ui.FONT}`;
+  ctx.fillStyle = ui.C.dim;
   const state = host?.world?.state;
-  ctx.fillText(state ? phaseName(state.floor, state.phases).toUpperCase() : 'SEM SALA', pad, pad + 36);
+  ctx.fillText(state ? phaseName(state.floor, state.phases).toUpperCase() : 'SEM SALA', pad, pad + 52);
   const size = width - pad * 2;
-  if (host?.limbo) drawStatic(ctx, pad, pad + 72, size, size, `Limbo ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
-  else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 72, size, items: host.items || [] }, performance.now());
-  if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 72, size, size);
+  if (host?.limbo) drawStatic(ctx, pad, pad + 84, size, size, `Limbo ${host.limbo.left ?? 60} s`, limboDetail(host.limbo));
+  else if (state) drawOperatorMap(ctx, state, { x: pad, y: pad + 84, size, items: host.items || [] }, performance.now());
+  if (window.coopCorridorThreat) drawInterference(ctx, pad, pad + 84, size, size);
   ctx.textBaseline = 'alphabetic';
   if (!host?.playing() && !host?.limbo) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-    ctx.fillRect(pad, pad + 72, size, size);
-    ctx.fillStyle = '#d8bc75';
+    ctx.fillRect(pad, pad + 84, size, size);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 24px "Courier New", monospace';
-    ctx.fillText('ESPERANDO O EXPLORADOR', width / 2, pad + 72 + size / 2);
+    ctx.font = `40px ${ui.FONT}`;
+    ui.ghost(ctx, 'ESPERANDO O EXPLORADOR', width / 2, pad + 84 + size / 2, 2);
     ctx.textAlign = 'left';
   }
-  ctx.fillStyle = 'rgba(57, 255, 136, 0.7)';
-  ctx.font = '18px "Courier New", monospace';
-  ctx.fillText('azul = água · laranja = repelente', pad, height - pad);
+  ctx.fillStyle = ui.C.dim;
+  ctx.font = `24px ${ui.FONT}`;
+  ctx.fillText('AZUL = ÁGUA · LARANJA = REPELENTE', pad, height - pad);
 }
 
 // Interferência: o partygoer parado na porta aberta do corredor. O mapa
