@@ -324,6 +324,11 @@ AFRAME.registerComponent('player-locomotion', {
       this.skipReason = 'menu inicial aberto';
       return;
     }
+    // Caixa do interfone (save-hud.js) aberta: o jogador fica parado.
+    if (window.quantumSaveHud?.open) {
+      this.skipReason = 'caixa do interfone aberta';
+      return;
+    }
     this.skipReason = 'ok';
 
     if (this.facingFrames > 0) {

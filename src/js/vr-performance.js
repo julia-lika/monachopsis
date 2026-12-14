@@ -282,6 +282,7 @@
     'assets/models/bacteria-backrooms.glb',
     'assets/models/water-monster.glb?v=shape2',
     'assets/models/almond-water.glb?v=2',
+    'assets/models/caveman-cutout.glb',
     'assets/models/door-yellow.glb',
     'assets/models/relogio-qlink.glb',
     'assets/models/oculos-zeta.glb',

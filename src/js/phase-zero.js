@@ -2,12 +2,19 @@ import {
   LOBBY_FLOOR,
   advanceFloor,
   createGameState,
-  loadGameState,
   markAgentFound,
   markStairsReached,
   recordMeasurement,
-  saveGameState,
 } from './game-state.js?v=20261207-alto1';
+import {
+  createSaveRecord,
+  describeState,
+  formatPlayTime,
+  intercomLine,
+  readSaveSlot,
+  wakeFromSave,
+  writeSaveSlot,
+} from './save-slot.js?v=fita1';
 import {
   advanceQuantumStream,
   collapseQuantumState,
@@ -47,15 +54,12 @@ const GEAR_LABELS = { qlink: 'o relógio', visor: 'o visor', qps: 'o QPS' };
 // jogador vê de perto define a porta.
 const QPS_RADIUS_CELLS = 4;
 const BARE_RADIUS_CELLS = 2;
-const savedGame = (() => {
-  try {
-    return loadGameState();
-  } catch {
-    return null;
-  }
-})();
-// O jogo começa no lobby de treinamento (fase 0). Um save de andar 1+ só é
-// retomado pelo botão CONTINUAR da tela inicial.
+// O jogo só fica salvo na fita do interfone (ponto de save, save-slot.js):
+// o homem das cavernas de papelão que aparece em cada andar do solo.
+const savedTape = readSaveSlot();
+const savedGame = savedTape?.state || null;
+// O jogo começa no lobby de treinamento (fase 0). A fita (andar 1+) só é
+// retomada pelo botão CONTINUAR da tela inicial.
 const game = { current: savedGame || createGameState(initialBits, LOBBY_FLOOR) };
 const resumableFloor = savedGame && savedGame.floor !== LOBBY_FLOOR ? savedGame.floor : null;
 const state = {
@@ -171,14 +175,15 @@ function localBitstring() {
   return `${sample}${sample}`;
 }
 
-function persistProgress() {
-  // O cooperativo e a exploração livre não mexem no save do jogo solo.
-  if (coop() || operatorMode() || freeRoam) return;
-  try {
-    saveGameState(game.current);
-  } catch {
-    // Storage can be unavailable in private browsing; the session still runs.
-  }
+// Antes o progresso do solo era gravado sozinho a cada passo. Agora só o
+// interfone (ponto de save) grava: as chamadas ficam como marcos do jogo, mas
+// não escrevem nada. Sair sem gravar perde o que veio depois da fita.
+function persistProgress() {}
+
+// Partida nova: identifica a partida, para a sanidade zerada só voltar a uma
+// fita gravada nesta mesma partida.
+function newRunId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 window.quantumPlayer.hasQps = window.quantumPlayer.gear.qps;
@@ -345,6 +350,8 @@ function syncCampaign() {
   document.body.classList.toggle('enraged', pace.enraged);
   // A porta do último andar vira a SAÍDA (placa e luz branca, quantum-map.js).
   window.quantumPlayer.finalExit = solo && isFinalFloor(floor);
+  // Ponto de save (o homem das cavernas com o interfone): andares 1 a 10 do solo.
+  window.quantumPlayer.savePoints = solo && floor > LOBBY_FLOOR;
 }
 
 // "DAS BACKROOMS" / "DAS POOLROOMS": para onde a porta do lobby leva.
@@ -944,13 +951,22 @@ function loseSanity() {
   elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 2400 });
 
   // Depois de achar a agente, perder a sanidade volta ao primeiro andar difícil.
+  // Com uma fita gravada nesta partida (no andar do recomeço ou depois), o
+  // jogador acorda no andar da fita.
   const hard = Boolean(game.current.agentFound);
   const restartFloor = hard ? CAMPAIGN.hardRestartFloor : 1;
   window.setTimeout(() => {
-    const nextBits = window.drawFloorBitstring?.(restartFloor) || initialBits;
-    game.current = hard
-      ? markAgentFound(createGameState(nextBits, restartFloor, game.current.map))
-      : createGameState(nextBits, 1, game.current.map);
+    const tape = readSaveSlot();
+    const wake = wakeFromSave(tape, { runId: game.current.runId, restartFloor });
+    const run = { runId: game.current.runId, playSeconds: game.current.playSeconds || 0 };
+    const nextBits = wake ? tape.state.currentBitstring : (window.drawFloorBitstring?.(restartFloor) || initialBits);
+    if (wake) game.current = { ...tape.state, ...run, sanity: 100 };
+    else {
+      game.current = hard
+        ? markAgentFound(createGameState(nextBits, restartFloor, game.current.map))
+        : createGameState(nextBits, 1, game.current.map);
+      game.current = { ...game.current, ...run };
+    }
     state.current = createPhaseState(nextBits);
     setVisor(createSurvivalState());
     resetPlayerPosition();
@@ -958,9 +974,14 @@ function loseSanity() {
     syncAtmosphere();
     persistProgress();
     document.body.classList.remove('sanity-lost');
-    setHint(hard
-      ? `ELA TE ALCANÇOU — Você acorda no ${floorLabel()}. Ela continua furiosa.`
-      : 'VOCÊ SE PERDEU — De volta ao andar 1.');
+    if (wake) {
+      setHint(`VOCÊ SE PERDEU — Você acorda no ${floorLabel()}, onde gravou a fita.${game.current.agentFound ? ' Ela continua furiosa.' : ''}`);
+      revealFinalExit();
+    } else {
+      setHint(hard
+        ? `ELA TE ALCANÇOU — Você acorda no ${floorLabel()}. Ela continua furiosa.`
+        : 'VOCÊ SE PERDEU — De volta ao andar 1.');
+    }
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
@@ -1013,6 +1034,8 @@ function updateSurvival() {
     window.quantumPlayer.effects = { contact: 0, visor: survival.visor, madness: 0 };
     return;
   }
+  // Tempo de jogo da partida solo (aparece na fita do interfone).
+  if (soloCampaign()) game.current.playSeconds = (game.current.playSeconds || 0) + SURVIVAL_TICK_MS / 1000;
 
   checkDoorMeasurement();
   const ghost = window.quantumPlayer.ghost;
@@ -1139,9 +1162,17 @@ function bindGameEvents() {
       persistProgress();
     }
     // Jogo novo: usa o mapa escolhido na tela inicial (o lobby é o mesmo).
+    // A fita gravada continua lá até o interfone gravar por cima.
     if (mode !== 'continue') {
-      game.current = { ...game.current, map: selectedMap };
+      game.current = { ...game.current, map: selectedMap, runId: newRunId(), playSeconds: 0 };
       persistProgress();
+    }
+    // CONTINUAR logo ao abrir a página: volta com os equipamentos da fita.
+    if (mode === 'continue' && !playedThisSession && savedTape) {
+      setGear(savedTape.gear);
+      setMissionRead(true);
+      setVisor({ ...survival, visor: false });
+      elements['quantum-map'].components['quantum-map']?.renderMap();
     }
     // Jogo novo: os equipamentos voltam para as mesas do lobby.
     if (mode !== 'continue') setMissionRead(false);
@@ -1171,9 +1202,10 @@ function bindGameEvents() {
     continueButton.hidden = floor == null;
     if (floor == null) return;
     const where = game.current.map === 'poolrooms' ? ' (POOLROOMS)' : '';
+    const time = game.current.playSeconds > 0 ? ` · ${formatPlayTime(game.current.playSeconds)}` : '';
     continueButton.textContent = floor === LOBBY_FLOOR
       ? `CONTINUAR — LOBBY${where}`
-      : `CONTINUAR — ANDAR ${String(floor).padStart(2, '0')}${where}`;
+      : `CONTINUAR — ANDAR ${String(floor).padStart(2, '0')}${where}${time}`;
   }
 
   // Escolha do mapa do modo solo (vale para o próximo ENTRAR NO LOBBY).
@@ -1192,8 +1224,9 @@ function bindGameEvents() {
   }));
   showMapChoice();
 
-  // Esc: salva e volta ao menu inicial. CONTINUAR retoma de onde parou;
-  // ENTRAR NO LOBBY começa um jogo novo.
+  // Esc: pausa e volta ao menu inicial. CONTINUAR retoma de onde parou (nesta
+  // mesma página; ao recarregar, vale a fita do interfone); ENTRAR NO LOBBY
+  // começa um jogo novo.
   function returnToMenu() {
     if (!started || transitioning || scene.is('vr-mode')) return;
     // Duo: Esc só solta o mouse. Voltar ao menu tirava o explorador (ou o
@@ -1405,6 +1438,38 @@ function bindGameEvents() {
     renderTelemetry();
   });
 
+  // Ponto de save: o interfone do homem das cavernas (save-point.js) abre a
+  // caixa de gravação (save-hud.js). Com a caixa aberta o jogo fica parado.
+  const tapeSummary = (record) => (record ? describeState(record.state, mapLabel(record.state.map)) : null);
+  scene.addEventListener('save-point-open', () => {
+    const floor = game.current.floor;
+    if (!isActive() || !soloCampaign() || floor === LOBBY_FLOOR) return;
+    paused = true;
+    window.quantumPlayer.active = isActive();
+    scene.emit('save-hud-open', {
+      current: describeState(game.current, mapLabel()),
+      slot: tapeSummary(readSaveSlot()),
+      line: intercomLine(floor, { enraged: isEnraged(), final: isFinalFloor(floor) }),
+    });
+  });
+  scene.addEventListener('save-hud-save', () => {
+    if (!paused || !soloCampaign() || game.current.floor === LOBBY_FLOOR) return;
+    const record = createSaveRecord(game.current, { gear: window.quantumPlayer.gear });
+    try {
+      writeSaveSlot(record);
+    } catch {
+      scene.emit('save-hud-saved', { failed: true });
+      return;
+    }
+    scene.emit('save-hud-saved', { slot: tapeSummary(record) });
+  });
+  scene.addEventListener('save-hud-closed', () => {
+    if (!paused) return;
+    paused = false;
+    window.quantumPlayer.active = isActive();
+    renderTelemetry();
+  });
+
   elements['backrooms-scene'].addEventListener('stairs-reached', transitionToNextFloor);
   elements['backrooms-scene'].addEventListener('agent-found', onAgentFound);
 }
@@ -1479,17 +1544,13 @@ function revealFreeRoamDoor() {
   syncMap();
 }
 
-// Sai da exploração livre: devolve o jogo salvo do solo e os equipamentos salvos.
+// Sai da exploração livre: devolve a fita do solo e os equipamentos salvos.
 function leaveFreeRoam() {
   freeRoam = null;
   window.quantumPlayer.freeRoamCorridor = false;
   syncFreeRoamRoom(false);
-  let saved = null;
-  try {
-    saved = loadGameState();
-  } catch {
-    saved = null;
-  }
+  // Volta à fita do interfone (o que não foi gravado fica para trás).
+  const saved = readSaveSlot()?.state || null;
   game.current = saved || createGameState(initialBits, LOBBY_FLOOR);
   state.current = createPhaseState(game.current.currentBitstring);
   let gear = { qlink: false, visor: false, qps: false };

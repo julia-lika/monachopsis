@@ -617,6 +617,13 @@ AFRAME.registerComponent('quantum-map', {
       items.push({ type: 'repellent', cell: cells[0] });
       this.itemCells.push(cells[0]);
     }
+    // Modo solo (andares 1 a 10): o ponto de save fica na célula que sobrava
+    // (o antigo lugar do QPS). Fica em itemCells para os props e a agente não
+    // caírem em cima dele.
+    if (window.quantumPlayer?.savePoints && !coop?.active && cells[0]) {
+      this.addSavePoint(map.maze, cells[0], origin, cellSize);
+      this.itemCells.push(cells[0]);
+    }
 
     items.forEach(({ type, cell }, index) => {
       const id = `${this.data.floor}-${type}-${index + 1}`;
@@ -634,6 +641,22 @@ AFRAME.registerComponent('quantum-map', {
       item.dataset.cellZ = cell.z;
       this.el.appendChild(item);
     });
+  },
+
+  // Recorte do homem das cavernas (save-point.js), de costas para a primeira
+  // parede vizinha e virado para o corredor.
+  addSavePoint(maze, cell, origin, cellSize) {
+    const wall = [[0, -1], [-1, 0], [1, 0], [0, 1]]
+      .find(([dx, dz]) => maze[cell.z + dz]?.[cell.x + dx] !== '.') || null;
+    const [dx, dz] = wall || [0, 0];
+    const push = wall ? cellSize / 2 - 0.24 : 0;
+    const point = document.createElement('a-entity');
+    point.setAttribute('position', `${origin + cell.x * cellSize + dx * push} 0 ${origin + cell.z * cellSize + dz * push}`);
+    point.setAttribute('rotation', `0 ${wall ? THREE.MathUtils.radToDeg(Math.atan2(-dx, -dz)) : 0} 0`);
+    point.setAttribute('save-point', '');
+    point.dataset.savePoint = `${cell.x},${cell.z}`;
+    point.id = 'save-point';
+    this.el.appendChild(point);
   },
 
   // Duo: o explorador conta ao operador onde estão as garrafas e o repelente

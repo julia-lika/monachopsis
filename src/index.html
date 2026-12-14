@@ -1506,6 +1506,79 @@
       @media (prefers-reduced-motion: reduce) {
         #start-screen .start-card h1 { animation: none; }
       }
+      /* Caixa de gravação do interfone (ponto de save do solo, js/components/save-hud.js). */
+      #save-hud {
+        position: fixed;
+        left: 50%;
+        bottom: 6vh;
+        z-index: 60;
+        width: min(760px, 92vw);
+        transform: translateX(-50%);
+        color: #ece6d6;
+        font-family: "VT323", "Courier New", monospace;
+        pointer-events: auto;
+      }
+      #save-hud[hidden] { display: none; }
+      #save-hud .save-box {
+        position: relative;
+        padding: 18px 28px 16px;
+        background: rgba(4, 6, 10, 0.94);
+        border: 5px solid #ece6d6;
+        outline: 1px solid rgba(236, 230, 214, 0.45);
+        outline-offset: -12px;
+        box-shadow: 0 0 0 3px #000, 0 12px 40px rgba(0, 0, 0, 0.6);
+      }
+      #save-hud .save-box::after {
+        content: "";
+        position: absolute;
+        inset: 10px;
+        pointer-events: none;
+        background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 5px);
+      }
+      #save-hud .save-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 22px;
+        letter-spacing: 2px;
+        color: rgba(236, 230, 214, 0.55);
+      }
+      #save-hud .save-rec { color: #ff3b3b; animation: save-rec 1.4s steps(1) infinite; }
+      @keyframes save-rec { 70% { opacity: 0; } }
+      #save-hud .save-line {
+        margin: 10px 0 14px;
+        min-height: 2.6em;
+        font-family: "Special Elite", "Courier New", monospace;
+        font-size: 19px;
+        line-height: 1.35;
+      }
+      #save-hud .save-stats {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 27px;
+        letter-spacing: 1px;
+      }
+      #save-hud.saved .save-stats { color: #44ffcc; }
+      #save-hud .save-slot { font-size: 20px; color: rgba(236, 230, 214, 0.55); margin-top: 2px; }
+      #save-hud .save-options { display: flex; justify-content: space-around; margin-top: 14px; }
+      #save-hud .save-options button {
+        min-width: 180px;
+        padding: 4px 10px;
+        background: none;
+        border: 0;
+        color: #ece6d6;
+        font: 34px "VT323", "Courier New", monospace;
+        letter-spacing: 3px;
+        cursor: pointer;
+      }
+      #save-hud .save-options button .save-cursor { display: inline-block; width: 1.1em; visibility: hidden; }
+      #save-hud .save-options button.selected { color: #44ffcc; }
+      #save-hud .save-options button.selected .save-cursor { visibility: visible; }
+      #save-hud .save-options button:disabled { color: rgba(236, 230, 214, 0.25); cursor: default; }
+      #save-hud .save-options button:disabled .save-cursor { visibility: hidden; }
+      @media (prefers-reduced-motion: reduce) {
+        #save-hud .save-rec { animation: none; }
+      }
     </style>
     <script src="js/audio-tap.js?v=1"></script>
     <script src="js/debug-overlay.js"></script>
@@ -1513,16 +1586,16 @@
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.x/dist/aframe-extras.min.js"></script>
     <script src="js/corridor-dark.js?v=20261207-fog1"></script>
-    <script src="js/vr-performance.js?v=20261214-luz1"></script>
+    <script src="js/vr-performance.js?v=20261214-fita1"></script>
     <script type="module" src="js/maze-physics.js?v=porta2"></script>
     <script type="module" src="js/map-generator.js?v=fachada1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
     <script type="module" src="js/start-menu.js?v=beep1"></script>
-    <script type="module" src="js/phase-zero.js?v=20261214-cmd2"></script>
+    <script type="module" src="js/phase-zero.js?v=20261214-fita2"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=semsalto1"></script>
-    <script src="js/components/player-locomotion.js?v=20261210-fachada"></script>
+    <script src="js/components/player-locomotion.js?v=20261214-fita1"></script>
     <script src="js/components/swim-controller.js?v=20261207-pulso1"></script>
     <script src="js/components/canvas-text.js?v=20261208-mapa"></script>
     <script src="js/components/terminal-panel.js?v=20261208-vhs"></script>
@@ -1551,7 +1624,9 @@
     <script type="module" src="js/components/map-theme.js?v=20261207-alto1"></script>
     <script src="js/components/pool-props.js?v=20261207-swim1"></script>
     <script src="js/components/water-monster.js?v=limbo2"></script>
-    <script type="module" src="js/components/quantum-map.js?v=metal1"></script>
+    <script type="module" src="js/components/quantum-map.js?v=metal1-fita1"></script>
+    <script src="js/components/save-point.js?v=fita1"></script>
+    <script src="js/components/save-hud.js?v=fita1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
@@ -1714,6 +1789,7 @@
         <a-asset-item id="oculos-zeta-model" src="assets/models/oculos-zeta.glb"></a-asset-item>
         <a-asset-item id="chip-qps-model" src="assets/models/chip-qps.glb"></a-asset-item>
         <a-asset-item id="dead-agent-model" src="assets/models/dead-hazmat-agent.glb"></a-asset-item>
+        <a-asset-item id="caveman-cutout-model" src="assets/models/caveman-cutout.glb"></a-asset-item>
       </a-assets>
 
       <!-- Rig do jogador: a ordem dos componentes importa (rastreio > gestos > locomoção). -->
@@ -1744,6 +1820,8 @@
       <a-entity id="player-head"></a-entity>
       <!-- Menu inicial em 3D enquanto a tela inicial estiver aberta no VR. -->
       <a-entity id="vr-start-menu" vr-start-menu="player: #player"></a-entity>
+      <!-- Caixa de gravação do interfone (ponto de save do solo); no desktop vira HTML. -->
+      <a-entity id="save-hud-vr" save-hud="player: #player; head: #player-head"></a-entity>
 
       <a-entity id="quantum-ghost" quantum-ghost="player: #player-head; rig: #player"></a-entity>
       <!-- Andar 5 do modo solo: o corpo da agente que desceu antes. -->

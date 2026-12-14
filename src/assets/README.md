@@ -303,3 +303,17 @@ from the project's own asset sheet, and the room views and 3D models are renders
 of this game treated as a green pixel monitor. The audio is the documentary track
 and the atari step sound above, plus generated tape hiss, static and key clicks.
 
+
+## Ponto de save: homem das cavernas de papelão (14/12)
+
+`models/caveman-cutout.glb` é o recorte de papelão do homem das cavernas com um
+interfone no peito, do filme das Backrooms ("backrooms movie caveman cutout",
+modelo do Sketchfab enviado pela Lika). É o ponto de save do modo solo: um por
+andar, do 1 ao 10 (`js/components/save-point.js` e `js/components/save-hud.js`).
+Confira os termos de uso do autor antes de publicar ou distribuir o projeto.
+
+Otimizado para o Quest com o glTF-Transform (dedup, prune, weld, flatten, join):
+a textura do papelão (2048×4096 PNG, ~45 MB na GPU) foi reduzida para 1024×2048
+JPEG, as outras texturas sem transparência viraram JPEG e a extensão
+`KHR_materials_specular` (uma textura a mais) saiu. 9,1 MB → 0,56 MB, sem
+mexer na malha (≈3.700 triângulos).
