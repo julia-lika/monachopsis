@@ -394,12 +394,23 @@ AFRAME.registerComponent('player-locomotion', {
 
     this.updateBasis();
     const head = this.tracker.head.world;
-    const target = physics.findPhaseTarget(
+    let target = physics.findPhaseTarget(
       world,
       { x: head.x, z: head.z },
       { x: this.forward.x, z: this.forward.z },
       this.sceneTime
     );
+    // Lobby de treino: o salto vale também a um passo da parede (no escuro é
+    // difícil saber se já está encostado nela).
+    if (!target && (window.quantumPlayer?.floor ?? 0) === 0) {
+      for (const lead of [0.5, 0.9]) {
+        const from = { x: head.x + this.forward.x * world.cellSize * lead, z: head.z + this.forward.z * world.cellSize * lead };
+        const cell = physics.worldToCell(world, from.x, from.z);
+        if (physics.isCellSolid(world, cell.x, cell.z, this.sceneTime)) break;
+        target = physics.findPhaseTarget(world, from, { x: this.forward.x, z: this.forward.z }, this.sceneTime);
+        if (target) break;
+      }
+    }
 
     const reason = target ? null : physics.phaseBlocker?.(
       world,

@@ -1343,8 +1343,8 @@ function bindGameEvents() {
   scene.addEventListener('phase-shift-blocked', ({ detail }) => {
     if (!isActive() || operatorMode()) return;
     setHint(detail?.reason === 'superposed'
-      ? 'PAREDE ROXA — O salto não passa. Ligue o visor (Z) e encoste quando ela estiver transparente.'
-      : 'NADA PARA ATRAVESSAR — Encoste as palmas numa parede.');
+      ? 'Parede roxa: o salto não passa. Ligue o visor (pinça na testa no VR, Z no PC) e ande por ela quando ficar transparente.'
+      : 'Nada para atravessar aqui. Chegue perto de uma parede e olhe para ela: palmas na parede (VR) ou X (PC).');
   });
   scene.addEventListener('eyes-covered', ({ detail }) => {
     survival = { ...survival, eyesCovered: detail.covered };

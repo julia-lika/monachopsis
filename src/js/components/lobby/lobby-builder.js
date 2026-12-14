@@ -7,7 +7,7 @@ import {
   LOBBY_SLIDES,
   LOBBY_TRAINING_WALLS,
   LOBBY_TV,
-} from '../../content/lobby-content.js?v=20261208-mapa';
+} from '../../content/lobby-content.js?v=20261214-ciano1';
 
 // Tamanho do salão (map-generator.js publica o layout em window.LOBBY_LAYOUT).
 const LOBBY_SIZE = () => window.LOBBY_LAYOUT || { maxX: 7, maxZ: 11 };
@@ -88,12 +88,21 @@ function addTv(parent, frame) {
 }
 
 function addTrainingWalls(parent, frame) {
-  LOBBY_TRAINING_WALLS.filter(frame.fits).forEach(({ cellZ, cells, ...config }) => {
+  LOBBY_TRAINING_WALLS.filter(frame.fits).forEach(({ cellZ, cells, roomSide, ...config }) => {
     append(parent, {
       position: `${frame.walls.right - 0.01} 0 ${frame.at(cellZ)}`,
       rotation: '0 -90 0',
       'training-wall': { ...config, width: frame.cellSize * cells - 0.1 },
     });
+    // A mesma parede vista de dentro da sala de treino (a face do outro lado
+    // da coluna de parede): quem entrou pela parede roxa acha o caminho de volta.
+    if (roomSide) {
+      append(parent, {
+        position: `${frame.walls.right + frame.cellSize + 0.03} 0 ${frame.at(cellZ)}`,
+        rotation: '0 90 0',
+        'training-wall': { ...config, ...roomSide, width: frame.cellSize * cells - 0.1 },
+      });
+    }
   });
 }
 

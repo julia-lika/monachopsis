@@ -233,6 +233,16 @@ function tutorialExamined(id) {
   return Boolean(document.querySelector('[coop-tutorial]')?.components['coop-tutorial']?.examined?.has(id));
 }
 
+// Lado em que o jogador está agora: 'hall' (salão), 'room' (sala de treino) ou null.
+function playerSide() {
+  const world = window.quantumWorld;
+  const rig = document.getElementById('player')?.object3D;
+  if (!world || !rig) return null;
+  const x = Math.round((rig.position.x - world.origin) / world.cellSize);
+  if (x <= 7) return 'hall';
+  return x >= 9 ? 'room' : null;
+}
+
 // Lado da sala de treino em que o jogador está (salão até a coluna 7, sala
 // de treino da 9 em diante; map-generator.js LOBBY.trainingRoom) e se ele
 // trocou de lado numa das linhas dadas.
@@ -319,7 +329,9 @@ const TAPE_CHECKS = {
   // Atravessou a parede roxa (linha 10) ou a ciano (linhas 6 e 7) da sala de
   // treino: passou do lado do salão para o da sala, ou o contrário.
   'cross-purple': (s) => crossed(s, [9, 10]),
-  'cross-cyan': (s) => crossed(s, [5, 6, 7, 8]),
+  // A ciano só conta terminando no salão: o resto da fita (água, TV, QPS)
+  // acontece lá, e ninguém fica preso no escuro da sala de treino.
+  'cross-cyan': (s) => crossed(s, [5, 6, 7, 8]) && s.side === 'hall',
   // Microfone do Q-LINK: mutou e abriu de novo (botão MIC do relógio ou V).
   qmic: (s) => (window.quantumCoop?.muteToggles || 0) > s.muteRef && !window.quantumCoop?.muted,
   // Atravessou a parede roxa do lobby: entrou na sala de treino atrás dela
@@ -347,6 +359,9 @@ function waitText(chapter) {
     return 'Pegue o QPS na mesa e encoste no notebook';
   }
   if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'Agora ligue o Visor Zeta';
+  if (chapter.check === 'cross-cyan') {
+    return playerSide() === 'room' ? 'Volte para o salão pela parede ciano' : 'Atravesse a parede ciano e volte por ela';
+  }
   return chapter.wait;
 }
 
@@ -884,9 +899,13 @@ AFRAME.registerComponent('training-tape', {
   // Contorno verde e seta piscando no recurso do comando em espera.
   updateFocus(on, dt) {
     const key = on ? FOCUS[this.chapter.check] : null;
-    if (key !== this.focusKey) {
+    // A parede ciano tem duas faces (salão e sala de treino): o destaque fica
+    // na do lado em que o jogador está, e muda quando ele troca de lado.
+    if (key) this.focusSide = playerSide() || this.focusSide;
+    const full = key ? `${key}:${this.focusSide}` : null;
+    if (full !== this.focusKey) {
       this.clearFocus();
-      this.focusKey = key;
+      this.focusKey = full;
       if (key) this.buildFocus(key);
     }
     if (!this.focus) return;
@@ -903,7 +922,20 @@ AFRAME.registerComponent('training-tape', {
     const scene = this.el.sceneEl.object3D;
     this.focus = [];
     this.focusTime = 0;
+    const camera = new THREE.Vector3();
+    const facing = new THREE.Vector3();
+    const toPlayer = new THREE.Vector3();
+    this.el.object3D.getWorldPosition(camera);
     (REVEAL_TARGETS[key]?.() || []).forEach((item) => {
+      // Face de parede de treino virada para o outro lado: sem seta (ela
+      // apareceria através da parede, apontando para o nada).
+      const wallObject = item?.components?.['training-wall'] ? item.object3D : null;
+      if (wallObject) {
+        wallObject.getWorldDirection(facing);
+        wallObject.getWorldPosition(toPlayer);
+        toPlayer.subVectors(camera, toPlayer);
+        if (facing.dot(toPlayer) < 0) return;
+      }
       // Parede de treino: contorno e seta só no campo listrado da parede (a
       // faixa do chão e o letreiro puxavam a caixa para o meio do salão, e a
       // seta ficava flutuando longe da parede).
@@ -996,12 +1028,14 @@ AFRAME.registerComponent('training-tape', {
   pass(chapter) {
     this.passed.add(chapter.check);
     this.checkUntil = performance.now() + CHECK_SHOW_MS;
-    this.checkText = waitText(chapter);
+    // Passo com texto que muda pelo caminho: o ✓ fala do passo em si.
+    const label = chapter.check === 'cross-cyan' ? chapter.wait : waitText(chapter);
+    this.checkText = label;
     window.tutorialSfx('done');
     // Avisa o jogo (phase-zero.js): depois da parede roxa o visor desliga e a
     // energia enche, para o salto da parede ciano e o QPS no escuro.
     this.el.sceneEl.emit('training-step-passed', { role: this.data.role, check: chapter.check });
-    const text = chapter.done ? `✓ ${waitText(chapter)} — ${chapter.done}` : `✓ ${waitText(chapter)}`;
+    const text = chapter.done ? `✓ ${label} — ${chapter.done}` : `✓ ${label}`;
     this.el.sceneEl.emit('interaction-hint', { text, tutorial: true });
   },
 

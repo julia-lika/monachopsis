@@ -79,11 +79,12 @@ export const LOBBY_TRAINING_WALLS = [
   {
     cellZ: 6.5, cells: 2, color: '#44ffcc',
     title: 'ATRAVESSE AQUI', floorText: 'SALTO DE FASE — APERTE X',
-    hint: 'X atravessa.',
+    hint: 'Para atravessar: palmas na parede (VR) ou X (PC).',
+    roomSide: { title: 'VOLTE POR AQUI', hint: 'Para voltar ao salão: palmas na parede (VR) ou X (PC).' },
   },
   {
     cellZ: 10, cells: 1, color: '#b46bff',
     title: 'VISOR ZETA', floorText: 'LIGUE O VISOR (Z) E ENCOSTE',
-    hint: 'Ligue o visor. Encoste quando ficar transparente.',
+    hint: 'Ligue o visor (pinça na testa no VR, Z no PC) e passe quando ela ficar transparente.',
   },
 ];
