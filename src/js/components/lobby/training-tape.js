@@ -376,7 +376,7 @@ const TAPE_CHECKS = {
 // Texto de espera que muda com o estado (duo completo: o mapa só liga com o QPS;
 // single player: os óculos ainda na mesa).
 function waitText(chapter) {
-  if (chapter.check === 'desk' && !window.quantumCoop?.slice && !window.quantumPlayer?.qpsLinked) {
+  if (chapter.check === 'desk' && !window.quantumPlayer?.qpsLinked) {
     return 'Pegue o QPS na mesa e encoste no notebook';
   }
   if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'Agora ligue o Visor Zeta';
@@ -394,7 +394,7 @@ const inVrMode = () => Boolean(document.querySelector('a-scene')?.is('vr-mode'))
 
 // Como fazer o passo: { vr, pc } (os dois aparecem juntos).
 function commands(chapter) {
-  if (chapter?.check === 'desk' && !window.quantumCoop?.slice && !window.quantumPlayer?.qpsLinked) {
+  if (chapter?.check === 'desk' && !window.quantumPlayer?.qpsLinked) {
     return { vr: 'Pinça pega, encoste a mão', pc: 'E pega, E no notebook' };
   }
   if (!chapter?.cmd) return null;

@@ -398,11 +398,9 @@ AFRAME.registerComponent('operator-lobby', {
     document.querySelectorAll('[data-item="qlink"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
     // O explorador na sala não pega o QPS do operador.
     if (this.data.guest) document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
-    // Vertical slice: o QPS já vem conectado (sem tutorial nem mesa) e a placa
-    // da mesa vira a dos comandos do operador. Sem o telão de slides.
+    // Vertical slice: o QPS fica na mesa, como no duo (a fita pede para pegar
+    // e conectar). Só o telão de slides sai.
     if (host?.slice && !this.data.guest) {
-      keepStations([]);
-      document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
       document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
     }
     const world = window.quantumWorld;
@@ -786,10 +784,12 @@ async function startOperator() {
   setStatus(slice
     ? `VERTICAL SLICE — SALA ${host.code} ABERTA. PASSE O CÓDIGO PARA O EXPLORADOR`
     : `SALA ${host.code} ABERTA — VOCÊ É O OPERADOR (L OU O BOTÃO ABAIXO BAIXAM O REGISTRO DO ESTUDO)`);
-  // Vertical slice: pula o tutorial do QPS (o telão já liga com o mapa).
-  if (slice && window.quantumPlayer) {
-    window.quantumPlayer.qpsLinked = true;
-    window.quantumPlayer.gear = { ...window.quantumPlayer.gear, qps: true };
+  // O operador começa sem nada: o QPS está na mesa do lobby dele (no duo e no
+  // vertical slice), nunca guardado de uma partida solo.
+  if (window.quantumPlayer) {
+    window.quantumPlayer.qpsLinked = false;
+    window.quantumPlayer.gear = { qlink: false, visor: false, qps: false };
+    window.quantumPlayer.hasQps = false;
   }
   if ($('coop-study')) $('coop-study').hidden = false;
   $('continue-game').hidden = true;

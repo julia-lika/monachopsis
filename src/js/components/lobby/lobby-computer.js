@@ -144,7 +144,8 @@ AFRAME.registerComponent('lobby-computer', {
   // aqui (clique, E ou toque) é o que liga o mapa do explorador no telão.
   story() {
     const coop = window.quantumCoop;
-    if (coop?.active && coop.role === 'operator') return coop.slice ? 'slice-operator' : 'operator';
+    // Duo e vertical slice: o mesmo tutorial do QPS (pegar na mesa e conectar).
+    if (coop?.active && coop.role === 'operator') return 'operator';
     if (!coop?.active || coop.role !== 'explorer') return 'solo';
     if (coop.kind === 'arrival') return 'arrival';
     return 'duo';

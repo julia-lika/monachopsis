@@ -140,10 +140,8 @@ function tidyLobby() {
   // Sem mesas vazias: no lobby do explorador fica só a do relógio (o Visor
   // Zeta já vem equipado); na sala do operador, só a do QPS (como no lobby dele).
   // Na sala do operador fica a mesma mesa que no lobby dele (a do Q-LINK, com o QPS).
-  // Vertical slice: o relógio e o visor já vêm com ele, então não sobra mesa.
-  const slice = Boolean(coop.floor?.slice);
-  keepStations(arrival || slice ? (arrival ? [STATION_Z.qlink] : []) : [STATION_Z.qlink]);
-  const gone = arrival || slice ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"], [data-item="visor"]';
+  keepStations([STATION_Z.qlink]);
+  const gone = arrival ? '[data-item="qlink"], [data-item="qps"], [data-item="visor"]' : '[data-item="qps"], [data-item="visor"]';
   // No duo o Visor Zeta já vem com o explorador (pinça na testa ou Z liga).
   const player = window.quantumPlayer;
   if (player?.gear && !player.gear.visor) player.gear = { ...player.gear, visor: true };
@@ -158,8 +156,10 @@ function tidySliceLobby() {
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
   addSliceTvs();
-  keepStations([]);
-  document.querySelectorAll('[data-item="qlink"], [data-item="qps"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
+  // Itens do explorador no lobby dele: o relógio na mesa (o visor já vem
+  // equipado, como no duo).
+  keepStations([STATION_Z.qlink]);
+  document.querySelectorAll('[data-item="qps"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
 }
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria

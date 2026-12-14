@@ -108,7 +108,7 @@ function pick(text) {
 const OPERATOR_STEPS = [
   {
     id: 'qps',
-    skip: () => window.quantumCoop?.slice || window.quantumPlayer?.qpsLinked,
+    skip: () => window.quantumPlayer?.qpsLinked,
     when: (ctx) => near(document.querySelector('[data-item="qps"]')?.object3D, 1.8),
     // Se ele não for até o QPS, a dica aparece uma vez mesmo assim.
     fallback: (ctx) => ctx.elapsed > QPS_FALLBACK_MS,
@@ -116,7 +116,7 @@ const OPERATOR_STEPS = [
   {
     id: 'desk',
     // No duo completo, só depois de ligar o mapa (antes disso vale a dica do QPS).
-    when: (ctx) => (window.quantumCoop?.slice || window.quantumPlayer?.qpsLinked)
+    when: (ctx) => window.quantumPlayer?.qpsLinked
       && (near(ctx.computer, 1.6) || looking(ctx.lobby?.monitor?.object3D, 4.5)),
   },
   {
