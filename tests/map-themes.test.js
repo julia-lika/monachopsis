@@ -14,9 +14,10 @@ test('mapas do solo: Backrooms é o padrão e id desconhecido cai nele', () => {
   assert.equal(normalizeMapId(undefined), 'backrooms');
 });
 
-test('Poolrooms só troca o visual nos andares do solo (lobby e duo seguem Backrooms)', () => {
+test('Poolrooms só troca o visual nos andares do solo (lobby é a sala de metal, duo segue Backrooms)', () => {
   assert.equal(themeForFloor({ map: 'poolrooms', floor: 1, solo: true }), 'poolrooms');
-  assert.equal(themeForFloor({ map: 'poolrooms', floor: 0, solo: true }), 'backrooms');
+  assert.equal(themeForFloor({ map: 'poolrooms', floor: 0, solo: true }), 'lobby');
+  assert.equal(themeForFloor({ map: 'backrooms', floor: 0, solo: false }), 'lobby');
   assert.equal(themeForFloor({ map: 'poolrooms', floor: 3, solo: false }), 'backrooms');
   assert.equal(themeForFloor({ map: 'backrooms', floor: 3, solo: true }), 'backrooms');
 });

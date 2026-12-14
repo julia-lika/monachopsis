@@ -21,6 +21,14 @@ Source: https://mvyasu.itch.io/backrooms-material-pack
 
 ## Project KV31 (The Backrooms): lobby metal
 
+The lobby (floor 0, solo and duo) is now styled after the model's metal room:
+`textures/metal/lobby-wall.jpg` (512 px, steel wall panels with seams and
+rivets), `lobby-floor.jpg` (512 px, dark steel floor plates) and
+`lobby-ceiling.jpg` (256 px, light grid ceiling), all generated from the same
+colours by `tools/gen-lobby-metal.py` and wired through `LOBBY_THEME` in
+`js/map-themes.js`. Metal pipes run up the corners and along the top of the long
+walls (`lobby-builder.js`).
+
 `textures/metal/lobby-metal.jpg` uses the metal colours of "Project KV31 (The
 Backrooms)" by LC_3D, licensed CC BY 4.0. The model only has flat colours (no
 image textures, no UVs), so `tools/gen-lobby-metal.py` turns its matte grey

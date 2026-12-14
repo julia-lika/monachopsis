@@ -1,8 +1,8 @@
 // Troca o visual da cena entre os mapas do modo solo (js/map-themes.js): chão,
 // teto, luzes, céu e quais objetos aparecem. Fica na própria a-scene; o
-// phase-zero muda `name` a cada andar (o lobby e o cooperativo são sempre Backrooms).
+// phase-zero muda `name` a cada andar (o lobby é a sala de metal, LOBBY_THEME).
 // As paredes e a água são do quantum-map (atributo `theme`).
-import { mapTheme } from '../map-themes.js?v=20261207-alto1';
+import { mapTheme } from '../map-themes.js?v=sala-metal1';
 
 AFRAME.registerComponent('map-theme', {
   schema: {

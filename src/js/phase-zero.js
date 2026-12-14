@@ -38,7 +38,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=san1';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=20261207-alto1';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=sala-metal1';
 import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
 const initialBits = '010110101100';

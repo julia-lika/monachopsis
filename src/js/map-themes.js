@@ -5,7 +5,8 @@
 // - poolrooms: Level 37, azulejo branco, luz fria e água rasa nas salas abertas
 //   (pacote "Backrooms Level 37 Poolrooms", Cenji).
 //
-// O lobby e o modo cooperativo continuam sempre no visual das Backrooms.
+// O lobby (andar 0, solo e duo) é a sala de metal do Project KV31 (LOBBY_THEME);
+// os andares do duo continuam no visual das Backrooms.
 
 export const DEFAULT_MAP = 'backrooms';
 
@@ -63,16 +64,52 @@ export const MAP_THEMES = {
   },
 };
 
+// Lobby: a sala de metal do Project KV31 (The Backrooms, LC_3D, CC BY 4.0).
+// Chapas cinza nas paredes, piso de aço escuro, teto em grade de placas claras e
+// luz branca fria. Texturas geradas nas cores do modelo (tools/gen-lobby-metal.py),
+// leves para o VR: 512 px nas paredes e no piso, 256 px no teto.
+// Fica fora de MAP_THEMES porque não é um mapa que se escolhe no menu.
+export const LOBBY_THEME = {
+  id: 'lobby',
+  label: 'LOBBY',
+  subtitle: 'SALA DE METAL',
+  wallTexture: 'assets/textures/metal/lobby-wall.jpg',
+  // A textura tem 2x2 chapas de 70 cm: 1 repetição a cada 1,4 m.
+  wallTile: 1.4,
+  baseboardColor: '#2f3133',
+  lightPanel: { texture: 'assets/textures/level0/light-panel.jpg', color: '#eef3f5' },
+  floor: {
+    // 2x2 chapas de 1 m por repetição: 30 repetições no plano de 60 m.
+    src: '#lobby-floor-texture', repeat: '30 30', normalMap: '', normalTextureRepeat: '1 1',
+    normalScale: '1 1', roughness: 0.55, metalness: 0.35, color: '#ffffff',
+  },
+  ceiling: { texture: '#lobby-ceiling-texture', repeat: '67 67' },
+  superposedTexture: '#lobby-wall-texture',
+  wallRoughness: 0.5,
+  wallMetalness: 0.35,
+  ambient: { color: '#c4ccd2', intensity: 0.26 },
+  hemisphere: { color: '#e6eef2', groundColor: '#1c1e20', intensity: 0.16 },
+  fixtureColor: '#f4f8fa',
+  fogColor: '#060708',
+  skyColor: '#060708',
+  water: false,
+  wallHeight: 2.8,
+  fixtures: { height: 2.6, distance: 5.5, intensity: 1.2 },
+};
+
 export function normalizeMapId(id) {
   return Object.hasOwn(MAP_THEMES, id) ? id : DEFAULT_MAP;
 }
 
 export function mapTheme(id) {
+  if (id === LOBBY_THEME.id) return LOBBY_THEME;
   return MAP_THEMES[normalizeMapId(id)];
 }
 
-// Qual visual o andar usa: só o modo solo, fora do lobby, troca de mapa.
+// Qual visual o andar usa: o lobby é sempre a sala de metal; só o modo solo,
+// fora do lobby, troca de mapa.
 export function themeForFloor({ map, floor, solo }) {
+  if (floor === 0) return LOBBY_THEME.id;
   return solo && floor > 0 ? normalizeMapId(map) : DEFAULT_MAP;
 }
 

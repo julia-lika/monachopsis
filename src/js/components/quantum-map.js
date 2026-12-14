@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=20261207-alto1';
-import { buildLobby } from './lobby/lobby-builder.js?v=20261208-mapa';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=sala-metal1';
+import { buildLobby } from './lobby/lobby-builder.js?v=sala-metal1';
 import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
@@ -848,11 +848,14 @@ AFRAME.registerComponent('quantum-map', {
       wall: new THREE.MeshStandardMaterial({
         map: texture(theme.wallTexture),
         normalMap: pool ? texture('assets/textures/poolrooms/tile-normal.png', false) : null,
-        // Azulejo brilha um pouco; o papel de parede é fosco.
-        roughness: pool ? 0.4 : 0.95,
-        metalness: 0,
+        // Azulejo brilha um pouco; o papel de parede é fosco; as chapas do
+        // lobby têm o valor do próprio tema.
+        roughness: theme.wallRoughness ?? (pool ? 0.4 : 0.95),
+        metalness: theme.wallMetalness ?? 0,
       }),
-      baseboard: new THREE.MeshStandardMaterial({ color: theme.baseboardColor, roughness: pool ? 0.5 : 0.8, metalness: 0 }),
+      baseboard: new THREE.MeshStandardMaterial({
+        color: theme.baseboardColor, roughness: pool ? 0.5 : 0.8, metalness: theme.wallMetalness ?? 0,
+      }),
       lightPanel: new THREE.MeshBasicMaterial({
         map: theme.lightPanel.texture ? texture(theme.lightPanel.texture) : null,
         vertexColors: true,

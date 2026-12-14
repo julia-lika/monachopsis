@@ -115,6 +115,33 @@ function addSigns(parent, frame) {
   });
 }
 
+// Canos de metal da sala de metal (Project KV31): um em cada canto, do chão ao
+// teto, e um conduíte em cima das paredes compridas, acima das placas. São só
+// 6 cilindros com o material único do lobby-metal.js; não colidem.
+const PIPE = { radius: 0.055, inset: 0.09, conduitY: 2.71, conduitRadius: 0.04, height: 2.8 };
+
+function addPipes(parent, frame) {
+  const metal = window.lobbyMetal?.ATTRIBUTE || 'color: #5d5f61; metalness: 0.45; roughness: 0.42';
+  const near = frame.at(0) + frame.cellSize / 2;
+  const { left, right, far } = frame.walls;
+  const corners = [[left + PIPE.inset, near + PIPE.inset], [right - PIPE.inset, near + PIPE.inset],
+    [left + PIPE.inset, far - PIPE.inset], [right - PIPE.inset, far - PIPE.inset]];
+  corners.forEach(([x, z]) => append(parent, {
+    geometry: `primitive: cylinder; radius: ${PIPE.radius}; height: ${PIPE.height}; segmentsRadial: 10`,
+    material: metal,
+    position: `${x} ${PIPE.height / 2} ${z}`,
+    class: 'lobby-pipe',
+  }));
+  const length = far - near;
+  [left + PIPE.inset, right - PIPE.inset].forEach((x) => append(parent, {
+    geometry: `primitive: cylinder; radius: ${PIPE.conduitRadius}; height: ${length}; segmentsRadial: 8`,
+    material: metal,
+    position: `${x} ${PIPE.conduitY} ${(near + far) / 2}`,
+    rotation: '90 0 0',
+    class: 'lobby-pipe',
+  }));
+}
+
 export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
   const frame = lobbyFrame(origin, cellSize, maxZ);
   addFurniture(parent, frame);
@@ -123,4 +150,5 @@ export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
   addTv(parent, frame);
   addTrainingWalls(parent, frame);
   addSigns(parent, frame);
+  addPipes(parent, frame);
 }

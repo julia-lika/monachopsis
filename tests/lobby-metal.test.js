@@ -36,3 +36,31 @@ test('mesa do terminal, batente da saída, TV e postes do operador usam o metal'
     assert.match(operator, new RegExp(`${part}\\.setAttribute\\('material', metal\\(`), part);
   });
 });
+
+test('o lobby inteiro é a sala de metal: paredes, piso e teto com texturas leves', async () => {
+  const { LOBBY_THEME, MAP_THEMES, mapTheme } = await import('../src/js/map-themes.js');
+  assert.equal(mapTheme('lobby'), LOBBY_THEME);
+  // Não aparece no menu de mapas.
+  assert.ok(!Object.hasOwn(MAP_THEMES, 'lobby'));
+  const html = read('src/index.html');
+  [
+    ['lobby-wall.jpg', 512, '#lobby-wall-texture', LOBBY_THEME.superposedTexture],
+    ['lobby-floor.jpg', 512, '#lobby-floor-texture', LOBBY_THEME.floor.src],
+    ['lobby-ceiling.jpg', 256, '#lobby-ceiling-texture', LOBBY_THEME.ceiling.texture],
+  ].forEach(([file, side, id, used]) => {
+    const jpg = readFileSync(new URL(`src/assets/textures/metal/${file}`, root));
+    assert.ok(jpg.length < 48 * 1024, file);
+    const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
+    assert.equal(jpg.readUInt16BE(sof + 5), side, file);
+    assert.equal(jpg.readUInt16BE(sof + 7), side, file);
+    assert.equal(used, id);
+    assert.match(html, new RegExp(`id="${id.slice(1)}" src="assets/textures/metal/${file.replace('.', '\\.')}"`));
+  });
+  assert.equal(LOBBY_THEME.wallTexture, 'assets/textures/metal/lobby-wall.jpg');
+});
+
+test('canos de metal nos cantos e em cima das paredes do lobby', () => {
+  const builder = read('src/js/components/lobby/lobby-builder.js');
+  assert.match(builder, /addPipes\(parent, frame\);\n\}/);
+  assert.match(builder, /window\.lobbyMetal\?\.ATTRIBUTE/);
+});
