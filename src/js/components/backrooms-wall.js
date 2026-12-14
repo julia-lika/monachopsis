@@ -8,6 +8,9 @@ AFRAME.registerComponent('backrooms-wall', {
     side: { type: 'string', default: 'double' },
     textured: { type: 'boolean', default: true },
     textureScale: { type: 'number', default: 1 },
+    // Sem textura (textured: false): parede lisa nessa cor (a sala de metal do
+    // lobby usa o cinza do Project KV31).
+    color: { type: 'color', default: '#b99a57' },
   },
 
   init() {
@@ -26,7 +29,7 @@ AFRAME.registerComponent('backrooms-wall', {
     if (!this.data.textured) {
       this.el.setAttribute(
         'material',
-        'color: #b99a57; roughness: 1; metalness: 0'
+        `src: ; side: ${this.data.side}; color: ${this.data.color}; roughness: 1; metalness: 0`
       );
       this.scaleBoxUv();
       return;

@@ -19,26 +19,21 @@ resized from the 4K originals so they load fast and fit in the Quest's memory:
 Attribution: Yasu / @mvyasu
 Source: https://mvyasu.itch.io/backrooms-material-pack
 
-## Project KV31 (The Backrooms): lobby metal
+## Project KV31 (The Backrooms): lobby metal room
 
-The lobby (floor 0, solo and duo) is now styled after the model's metal room:
-`textures/metal/lobby-wall.jpg` (512 px, steel wall panels with seams and
-rivets), `lobby-floor.jpg` (512 px, dark steel floor plates) and
-`lobby-ceiling.jpg` (256 px, light grid ceiling), all generated from the same
-colours by `tools/gen-lobby-metal.py` and wired through `LOBBY_THEME` in
-`js/map-themes.js`. Metal pipes run up the corners and along the top of the long
-walls (`lobby-builder.js`).
+The lobby (floor 0, solo and duo) reproduces the metal room of "Project KV31
+(The Backrooms)" by LC_3D, licensed CC BY 4.0, with the model's own materials
+and no textures, like the original:
 
-`textures/metal/lobby-metal.jpg` uses the metal colours of "Project KV31 (The
-Backrooms)" by LC_3D, licensed CC BY 4.0. The model only has flat colours (no
-image textures, no UVs), so `tools/gen-lobby-metal.py` turns its matte grey
-(`color_12568524`) and shiny light grey (`color_14541540`) into a tileable
-brushed metal: 256 px, 7 KB, one shared material (`js/components/lobby/lobby-metal.js`).
-The 3 MB model itself is not shipped.
-
-Used on: the metal table under the lobby terminal, the casing of the lobby exit
-door, the CRT cabinet of the entity TVs and, in the operator's lobby, the mic
-post, the monitor frame and stand, and the equipment pedestal.
+- walls, floor, ceiling and the ceiling grid use its matte grey
+  (`color_12568524`, `#adabab`); the grid is one InstancedMesh built in
+  `js/components/lobby/lobby-builder.js`;
+- `models/lobby-lockers.glb` is the model's light-grey locker wall
+  (`color_14541540`) with its black handles (`color_2829873`), cut out of the
+  3 MB model by `tools/build-lobby-lockers.mjs`, simplified and quantized to
+  ~17k vertices / 380 KB, and placed on the wall behind the spawn;
+- the metal props (terminal table, exit door casing, TV cabinets, pipes and the
+  operator's posts) use the lockers' light grey (`js/components/lobby/lobby-metal.js`).
 
 Attribution: LC_3D
 Source: https://sketchfab.com/3d-models/project-kv31-the-backrooms-8a0e067e92f941a0905863f12f0f7ee1

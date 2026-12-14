@@ -64,37 +64,38 @@ export const MAP_THEMES = {
   },
 };
 
-// Lobby: a sala de metal do Project KV31 (The Backrooms, LC_3D, CC BY 4.0).
-// Chapas cinza nas paredes, piso de aço escuro, teto em grade de placas claras e
-// luz branca fria. Texturas geradas nas cores do modelo (tools/gen-lobby-metal.py),
-// leves para o VR: 512 px nas paredes e no piso, 256 px no teto.
+// Lobby: a sala de metal do Project KV31 (The Backrooms, LC_3D, CC BY 4.0), com
+// os materiais do próprio modelo e sem textura: tudo no cinza fosco do modelo
+// (color_12568524), teto em grade (lobby-builder.js) e a parede de armários
+// cinza-claro do modelo (models/lobby-lockers.glb). Luz branca neutra.
 // Fica fora de MAP_THEMES porque não é um mapa que se escolhe no menu.
+export const KV31_GREY = '#adabab';
+export const KV31_LIGHT = '#f2f1f1';
 export const LOBBY_THEME = {
   id: 'lobby',
   label: 'LOBBY',
   subtitle: 'SALA DE METAL',
-  wallTexture: 'assets/textures/metal/lobby-wall.jpg',
-  // A textura tem 2x2 chapas de 70 cm: 1 repetição a cada 1,4 m.
-  wallTile: 1.4,
-  baseboardColor: '#2f3133',
-  lightPanel: { texture: 'assets/textures/level0/light-panel.jpg', color: '#eef3f5' },
+  wallTexture: null,
+  wallColor: KV31_GREY,
+  wallTile: 1,
+  baseboardColor: KV31_GREY,
+  lightPanel: { texture: null, color: '#ffffff' },
   floor: {
-    // 2x2 chapas de 1 m por repetição: 30 repetições no plano de 60 m.
-    src: '#lobby-floor-texture', repeat: '30 30', normalMap: '', normalTextureRepeat: '1 1',
-    normalScale: '1 1', roughness: 0.55, metalness: 0.35, color: '#ffffff',
+    src: '', repeat: '1 1', normalMap: '', normalTextureRepeat: '1 1',
+    normalScale: '1 1', roughness: 1, metalness: 0, color: KV31_GREY,
   },
-  ceiling: { texture: '#lobby-ceiling-texture', repeat: '67 67' },
-  superposedTexture: '#lobby-wall-texture',
-  wallRoughness: 0.5,
-  wallMetalness: 0.35,
-  ambient: { color: '#c4ccd2', intensity: 0.26 },
-  hemisphere: { color: '#e6eef2', groundColor: '#1c1e20', intensity: 0.16 },
-  fixtureColor: '#f4f8fa',
-  fogColor: '#060708',
-  skyColor: '#060708',
+  ceiling: { texture: '', repeat: '1 1', color: KV31_GREY },
+  superposedTexture: '',
+  wallRoughness: 1,
+  wallMetalness: 0,
+  ambient: { color: '#ffffff', intensity: 0.42 },
+  hemisphere: { color: '#ffffff', groundColor: '#3a3a3a', intensity: 0.3 },
+  fixtureColor: '#ffffff',
+  fogColor: '#0b0b0b',
+  skyColor: '#0b0b0b',
   water: false,
   wallHeight: 2.8,
-  fixtures: { height: 2.6, distance: 5.5, intensity: 1.2 },
+  fixtures: { height: 2.6, distance: 6, intensity: 1.1 },
 };
 
 export function normalizeMapId(id) {

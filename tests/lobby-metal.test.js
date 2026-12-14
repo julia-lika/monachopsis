@@ -5,16 +5,16 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
-test('a textura de metal do lobby é leve para o headset', () => {
-  const texture = new URL('src/assets/textures/metal/lobby-metal.jpg', root);
-  assert.ok(existsSync(texture));
-  assert.ok(statSync(texture).size < 32 * 1024);
-  // JPEG 256 x 256 (potência de 2, para repetir com mipmaps).
-  const jpg = readFileSync(texture);
-  const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
-  assert.ok(sof > 0);
-  assert.equal(jpg.readUInt16BE(sof + 5), 256);
-  assert.equal(jpg.readUInt16BE(sof + 7), 256);
+test('a parede de armários do Project KV31 é leve para o headset', () => {
+  const glb = readFileSync(new URL('src/assets/models/lobby-lockers.glb', root));
+  assert.ok(glb.length < 512 * 1024);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
+  const vertices = json.meshes.flatMap((mesh) => mesh.primitives)
+    .reduce((sum, primitive) => sum + json.accessors[primitive.attributes.POSITION].count, 0);
+  assert.ok(vertices < 25000, `${vertices} vértices`);
+  // Sem textura, como no modelo: só as cores dele.
+  assert.ok(!json.images?.length);
+  assert.match(read('src/index.html'), /id="lobby-lockers-model" src="assets\/models\/lobby-lockers\.glb"/);
 });
 
 test('lobby-metal.js carrega antes das peças que usam o metal', () => {
@@ -37,30 +37,24 @@ test('mesa do terminal, batente da saída, TV e postes do operador usam o metal'
   });
 });
 
-test('o lobby inteiro é a sala de metal: paredes, piso e teto com texturas leves', async () => {
-  const { LOBBY_THEME, MAP_THEMES, mapTheme } = await import('../src/js/map-themes.js');
+test('o lobby inteiro é a sala de metal: tudo no cinza do modelo, sem textura', async () => {
+  const { LOBBY_THEME, MAP_THEMES, mapTheme, KV31_GREY } = await import('../src/js/map-themes.js');
   assert.equal(mapTheme('lobby'), LOBBY_THEME);
   // Não aparece no menu de mapas.
   assert.ok(!Object.hasOwn(MAP_THEMES, 'lobby'));
-  const html = read('src/index.html');
-  [
-    ['lobby-wall.jpg', 512, '#lobby-wall-texture', LOBBY_THEME.superposedTexture],
-    ['lobby-floor.jpg', 512, '#lobby-floor-texture', LOBBY_THEME.floor.src],
-    ['lobby-ceiling.jpg', 256, '#lobby-ceiling-texture', LOBBY_THEME.ceiling.texture],
-  ].forEach(([file, side, id, used]) => {
-    const jpg = readFileSync(new URL(`src/assets/textures/metal/${file}`, root));
-    assert.ok(jpg.length < 48 * 1024, file);
-    const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
-    assert.equal(jpg.readUInt16BE(sof + 5), side, file);
-    assert.equal(jpg.readUInt16BE(sof + 7), side, file);
-    assert.equal(used, id);
-    assert.match(html, new RegExp(`id="${id.slice(1)}" src="assets/textures/metal/${file.replace('.', '\\.')}"`));
-  });
-  assert.equal(LOBBY_THEME.wallTexture, 'assets/textures/metal/lobby-wall.jpg');
+  assert.equal(LOBBY_THEME.wallTexture, null);
+  assert.equal(LOBBY_THEME.wallColor, KV31_GREY);
+  assert.equal(LOBBY_THEME.floor.color, KV31_GREY);
+  assert.equal(LOBBY_THEME.floor.src, '');
+  assert.equal(LOBBY_THEME.ceiling.texture, '');
+  assert.equal(LOBBY_THEME.superposedTexture, '');
+  // color_12568524 do modelo (0,416 linear) em sRGB.
+  assert.equal(KV31_GREY, '#adabab');
+  assert.match(read('src/js/components/map-theme.js'), /textured: Boolean\(theme\.ceiling\.texture\)/);
 });
 
-test('canos de metal nos cantos e em cima das paredes do lobby', () => {
+test('teto em grade, armários e canos de metal no lobby', () => {
   const builder = read('src/js/components/lobby/lobby-builder.js');
-  assert.match(builder, /addPipes\(parent, frame\);\n\}/);
+  assert.match(builder, /addCeilingGrid\(parent, frame\);\n  addLockers\(parent, frame\);\n  addPipes\(parent, frame\);\n\}/);
   assert.match(builder, /window\.lobbyMetal\?\.ATTRIBUTE/);
 });

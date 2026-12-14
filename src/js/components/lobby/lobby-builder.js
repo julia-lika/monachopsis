@@ -124,13 +124,61 @@ function addSigns(parent, frame) {
   });
 }
 
-// Canos de metal da sala de metal (Project KV31): um em cada canto, do chão ao
-// teto, e um conduíte em cima das paredes compridas, acima das placas. São só
-// 6 cilindros com o material único do lobby-metal.js; não colidem.
-const PIPE = { radius: 0.055, inset: 0.09, conduitY: 2.71, conduitRadius: 0.04, height: 2.8 };
+// Sala de metal do Project KV31 (The Backrooms, LC_3D, CC BY 4.0) no lobby.
+const KV31_GREY = '#adabab';
+const ROOM_HEIGHT = 2.8;
+
+// Teto em grade como o da sala do modelo: perfis do mesmo cinza pendurados no
+// teto liso, a cada GRID m. Uma InstancedMesh só (1 draw call).
+const GRID = { step: 0.5, width: 0.045, depth: 0.08 };
+
+function addCeilingGrid(parent, frame) {
+  const near = frame.at(0) + frame.cellSize / 2;
+  const { left, right, far } = frame.walls;
+  const bars = [];
+  for (let x = left + GRID.step; x < right - 0.05; x += GRID.step) bars.push({ x, z: (near + far) / 2, sx: GRID.width, sz: far - near });
+  for (let z = near + GRID.step; z < far - 0.05; z += GRID.step) bars.push({ x: (left + right) / 2, z, sx: right - left, sz: GRID.width });
+  const mesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: KV31_GREY, roughness: 1, metalness: 0 }),
+    bars.length,
+  );
+  const matrix = new THREE.Matrix4();
+  bars.forEach(({ x, z, sx, sz }, i) => {
+    matrix.compose(
+      new THREE.Vector3(x, ROOM_HEIGHT - GRID.depth / 2, z),
+      new THREE.Quaternion(),
+      new THREE.Vector3(sx, GRID.depth, sz),
+    );
+    mesh.setMatrixAt(i, matrix);
+  });
+  mesh.name = 'lobby-ceiling-grid';
+  const holder = append(parent, { class: 'lobby-ceiling-grid' });
+  holder.setObject3D('mesh', mesh);
+}
+
+// A parede de armários cinza-claro da sala do modelo (models/lobby-lockers.glb,
+// 17 mil vértices), na parede de trás do spawn, do chão ao teto.
+const LOCKERS = { height: 6.67, scale: ROOM_HEIGHT / 6.67 };
+
+function addLockers(parent, frame) {
+  const near = frame.at(0) + frame.cellSize / 2;
+  const { left, right } = frame.walls;
+  append(parent, {
+    'gltf-model': '#lobby-lockers-model',
+    position: `${(left + right) / 2} 0 ${near + 0.005}`,
+    scale: `${LOCKERS.scale} ${LOCKERS.scale} ${LOCKERS.scale}`,
+    class: 'lobby-lockers',
+  });
+}
+
+// Canos cinza-claro (como a coluna da sala do modelo): um em cada canto, do
+// chão ao teto, e um conduíte em cima das paredes compridas, acima das placas.
+// São só 6 cilindros com o material único do lobby-metal.js; não colidem.
+const PIPE = { radius: 0.055, inset: 0.09, conduitY: 2.68, conduitRadius: 0.04, height: ROOM_HEIGHT };
 
 function addPipes(parent, frame) {
-  const metal = window.lobbyMetal?.ATTRIBUTE || 'color: #5d5f61; metalness: 0.45; roughness: 0.42';
+  const metal = window.lobbyMetal?.ATTRIBUTE || 'color: #f2f1f1; metalness: 0; roughness: 0.15';
   const near = frame.at(0) + frame.cellSize / 2;
   const { left, right, far } = frame.walls;
   const corners = [[left + PIPE.inset, near + PIPE.inset], [right - PIPE.inset, near + PIPE.inset],
@@ -159,5 +207,7 @@ export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
   addTv(parent, frame);
   addTrainingWalls(parent, frame);
   addSigns(parent, frame);
+  addCeilingGrid(parent, frame);
+  addLockers(parent, frame);
   addPipes(parent, frame);
 }

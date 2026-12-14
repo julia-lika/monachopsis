@@ -2,7 +2,7 @@
 // teto, luzes, céu e quais objetos aparecem. Fica na própria a-scene; o
 // phase-zero muda `name` a cada andar (o lobby é a sala de metal, LOBBY_THEME).
 // As paredes e a água são do quantum-map (atributo `theme`).
-import { mapTheme } from '../map-themes.js?v=sala-metal1';
+import { mapTheme } from '../map-themes.js?v=sala-metal2';
 
 AFRAME.registerComponent('map-theme', {
   schema: {
@@ -21,7 +21,12 @@ AFRAME.registerComponent('map-theme', {
     // Poolrooms: o chão vem do quantum-map (só fora da água; na água há o fosso).
     if (floor) floor.object3D.visible = !theme.water;
     const ceiling = $('#backrooms-ceiling');
-    ceiling?.setAttribute('backrooms-wall', { texture: theme.ceiling.texture, repeat: theme.ceiling.repeat });
+    ceiling?.setAttribute('backrooms-wall', {
+      texture: theme.ceiling.texture || '#ceiling-texture',
+      textured: Boolean(theme.ceiling.texture),
+      repeat: theme.ceiling.repeat,
+      color: theme.ceiling.color || '#ffffff',
+    });
     // O teto acompanha a altura das paredes do mapa (Poolrooms: 8,4 m).
     if (ceiling) ceiling.object3D.position.y = theme.wallHeight || 2.8;
     $('#ambient-light')?.setAttribute('light', { color: theme.ambient.color, intensity: theme.ambient.intensity });

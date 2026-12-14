@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=sala-metal1';
-import { buildLobby } from './lobby/lobby-builder.js?v=20261214-ciano2';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=sala-metal2';
+import { buildLobby } from './lobby/lobby-builder.js?v=sala-metal2';
 import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
@@ -515,7 +515,7 @@ AFRAME.registerComponent('quantum-map', {
     wall.setAttribute('height', height);
     wall.setAttribute('depth', cellSize + 0.01);
     wall.setAttribute('position', `${origin + x * cellSize} ${height / 2} ${origin + z * cellSize}`);
-    wall.setAttribute('backrooms-wall', `texture: ${this.theme.superposedTexture}; repeat: 1 1; offset: 0 0; textureScale: ${this.theme.wallTile}`);
+    wall.setAttribute('backrooms-wall', `texture: ${this.theme.superposedTexture || '#wall-texture'}; textured: ${Boolean(this.theme.superposedTexture)}; color: ${this.theme.wallColor || '#ffffff'}; repeat: 1 1; offset: 0 0; textureScale: ${this.theme.wallTile}`);
     this.el.appendChild(wall);
     this.superposedEls.set(`${x},${z}`, wall);
     window.quantumWorld?.superposed.set(`${x},${z}`, offset);
@@ -846,7 +846,8 @@ AFRAME.registerComponent('quantum-map', {
 
     const materials = {
       wall: new THREE.MeshStandardMaterial({
-        map: texture(theme.wallTexture),
+        map: theme.wallTexture ? texture(theme.wallTexture) : null,
+        color: theme.wallColor || '#ffffff',
         normalMap: pool ? texture('assets/textures/poolrooms/tile-normal.png', false) : null,
         // Azulejo brilha um pouco; o papel de parede é fosco; as chapas do
         // lobby têm o valor do próprio tema.
