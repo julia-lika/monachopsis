@@ -22,35 +22,39 @@ const TRAINING_TAPES = {
   solo: 'assets/video/tutorial-solo.mp4?v=pc1',
 };
 // Como ligar o Visor Zeta: pinça na testa no VR (hand-gestures.js), Z no desktop.
-const VISOR_CMD = { pc: 'APERTE Z', vr: 'PINÇA NA TESTA' };
+// Como fazer cada coisa no VR e no PC (a faixa mostra os dois). Texto curto,
+// do jeito que se fala.
+const WALK_CMD = { vr: 'Ande no lugar', pc: 'WASD' };
+const LOOK_CMD = { vr: 'Vire a cabeça', pc: 'Mexa o mouse' };
+const VISOR_CMD = { vr: 'Pinça na testa', pc: 'Tecla Z' };
 // Trechos da fita (segundos; gerados junto com os vídeos). `wait`: o que fazer;
-// `cmd`: o comando, um para o PC e outro para o VR (a faixa mostra o do aparelho). `check`: comando que
-// o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
+// `cmd`: como fazer no VR e no PC. `check`: o que o jogador precisa cumprir;
+// `reveal`: o que acende no escuro nesse trecho; `done`: nota depois do ✓.
 const TAPE_CHAPTERS = {
   operator: [
-    { start: 4.5, end: 12.24, check: 'walk', wait: 'ANDE NO LUGAR (NO PC: WASD)' },
-    { start: 12.24, end: 18.98, check: 'look', wait: 'OLHE PARA OS LADOS (NO PC: MOUSE)' },
+    { start: 4.5, end: 12.24, check: 'walk', wait: 'Ande um pouco', cmd: WALK_CMD },
+    { start: 12.24, end: 18.98, check: 'look', wait: 'Olhe em volta', cmd: LOOK_CMD },
     { start: 18.98, end: 25.73 },
     { start: 25.73, end: 33.92, reveal: 'repellent' },
-    { start: 33.92, end: 40.21, check: 'desk', wait: 'VÁ ATÉ A SUA MESA E OLHE O TELÃO', reveal: 'desk' },
-    { start: 40.21, end: 48.2, check: 'tv', wait: 'OLHE PARA A TV DO CORREDOR', reveal: 'tv' },
-    { start: 48.2, end: 55.28, check: 'panel', wait: 'VÁ ATÉ O PAINEL AO LADO DA PORTA', reveal: 'panel' },
-    { start: 55.28, end: 63.06, check: 'press', wait: 'APERTE UM BOTÃO DO PAINEL' },
+    { start: 33.92, end: 40.21, check: 'desk', wait: 'Vá até a sua mesa e olhe o telão', reveal: 'desk' },
+    { start: 40.21, end: 48.2, check: 'tv', wait: 'Olhe a TV do corredor', reveal: 'tv' },
+    { start: 48.2, end: 55.28, check: 'panel', wait: 'Vá até o painel ao lado da porta', reveal: 'panel' },
+    { start: 55.28, end: 63.06, check: 'press', wait: 'Aperte um botão do painel', cmd: { vr: 'Toque no botão', pc: 'E ou clique no botão' } },
     { start: 63.06, end: 71.09 },
     { start: 71.09, end: 77.5 },
-    { start: 77.5, end: 86.45, check: 'scan', wait: 'VÁ ATÉ O BOTÃO DA VARREDURA', reveal: 'scan' },
-    { start: 86.45, end: 94.15, check: 'mic', wait: 'VÁ ATÉ O MICROFONE', reveal: 'mic' },
+    { start: 77.5, end: 86.45, check: 'scan', wait: 'Vá até o botão da varredura', reveal: 'scan' },
+    { start: 86.45, end: 94.15, check: 'mic', wait: 'Vá até o microfone', reveal: 'mic' },
     { start: 94.15, end: 99.6 },
   ],
   explorer: [
-    { start: 4.5, end: 12.24, check: 'walk', wait: 'ANDE NO LUGAR (NO PC: WASD)' },
-    { start: 12.24, end: 18.98, check: 'look', wait: 'OLHE PARA OS LADOS (NO PC: MOUSE)' },
+    { start: 4.5, end: 12.24, check: 'walk', wait: 'Ande um pouco', cmd: WALK_CMD },
+    { start: 12.24, end: 18.98, check: 'look', wait: 'Olhe em volta', cmd: LOOK_CMD },
     { start: 18.98, end: 25.14 },
     { start: 25.14, end: 32.17 },
-    { start: 32.17, end: 39.83, check: 'qlink', wait: 'PEGUE O RELÓGIO NA MESA E OLHE PARA ELE (PULSO NO ROSTO OU H)', reveal: 'qlink' },
-    { start: 39.83, end: 48.66, check: 'qmic', wait: 'MUTE E ABRA DE NOVO O MICROFONE (BOTÃO MIC DO RELÓGIO OU V)' },
-    { start: 48.66, end: 56.15, check: 'visor', wait: 'LIGUE O VISOR ZETA', cmd: VISOR_CMD },
-    { start: 56.15, end: 66.52, check: 'purple', wait: 'ATRAVESSE A PAREDE ROXA DO LOBBY QUANDO ELA ABRIR', reveal: 'purple' },
+    { start: 32.17, end: 39.83, check: 'qlink', wait: 'Pegue o relógio na mesa e dê uma olhada nele', cmd: { vr: 'Pinça pega, pulso no rosto', pc: 'E pega, H mostra' }, reveal: 'qlink' },
+    { start: 39.83, end: 48.66, check: 'qmic', wait: 'Desligue e ligue de novo o microfone', cmd: { vr: 'Botão MIC do relógio', pc: 'Tecla V' } },
+    { start: 48.66, end: 56.15, check: 'visor', wait: 'Ligue o Visor Zeta', cmd: VISOR_CMD },
+    { start: 56.15, end: 66.52, check: 'purple', wait: 'Passe pela parede roxa quando ela abrir', cmd: { vr: 'Ande até ela', pc: 'Ande até ela' }, reveal: 'purple' },
     { start: 66.52, end: 73.88 },
     { start: 73.88, end: 83.29, reveal: 'tv-pool' },
     { start: 83.29, end: 90.03, reveal: 'tv-bacteria' },
@@ -61,17 +65,17 @@ const TAPE_CHAPTERS = {
   // Single player: cada instrumento está na mesa da sua estação; o jogador vai
   // até lá, pega e habilita (o lobby inteiro aparece no fim).
   solo: [
-    { start: 4.5, end: 12.24, check: 'walk', wait: 'ANDE PELA SALA', cmd: { pc: 'WASD', vr: 'ANDE NO LUGAR' } },
-    { start: 12.24, end: 18.98, check: 'look', wait: 'OLHE PARA OS LADOS', cmd: { pc: 'MOUSE', vr: 'VIRE A CABEÇA' } },
-    { start: 18.98, end: 26.06, check: 'read', wait: 'LEIA O ARQUIVO NO COMPUTADOR DO BALCÃO', cmd: { pc: 'E OU CLIQUE NO COMPUTADOR', vr: 'ENCOSTE A MÃO NO COMPUTADOR' }, reveal: 'computer' },
-    { start: 26.06, end: 34.3, check: 'qlink', wait: 'PEGUE O RELÓGIO NA ESTAÇÃO 1 E OLHE PARA ELE', cmd: { pc: 'E PEGA · H MOSTRA', vr: 'PINÇA PEGA · PULSO NO ROSTO' }, reveal: 'qlink' },
-    { start: 34.3, end: 42.08, check: 'visor', wait: 'PEGUE OS ÓCULOS NA ESTAÇÃO 2 E LIGUE O VISOR ZETA', cmd: VISOR_CMD, reveal: 'visor-item' },
-    { start: 42.08, end: 51.41, check: 'cross-purple', wait: 'COM O VISOR LIGADO, ATRAVESSE A PAREDE ROXA QUANDO ELA ABRIR', cmd: { pc: 'Z LIGA · ANDE PELA PAREDE', vr: 'PINÇA NA TESTA LIGA · ANDE PELA PAREDE' }, reveal: 'purple',
-      done: 'Visor desligado e energia cheia para o salto de fase.' },
-    { start: 51.41, end: 59.44, check: 'cross-cyan', wait: 'ATRAVESSE A PAREDE CIANO', cmd: { pc: 'ENCOSTE E APERTE X', vr: 'PALMAS NA PAREDE' }, reveal: 'cyan' },
+    { start: 4.5, end: 12.24, check: 'walk', wait: 'Ande um pouco pela sala', cmd: WALK_CMD },
+    { start: 12.24, end: 18.98, check: 'look', wait: 'Olhe em volta', cmd: LOOK_CMD },
+    { start: 18.98, end: 26.06, check: 'read', wait: 'Leia a missão no computador do balcão', cmd: { vr: 'Encoste a mão no computador', pc: 'E ou clique no computador' }, reveal: 'computer' },
+    { start: 26.06, end: 34.3, check: 'qlink', wait: 'Pegue o relógio na estação 1 e dê uma olhada nele', cmd: { vr: 'Pinça pega, pulso no rosto', pc: 'E pega, H mostra' }, reveal: 'qlink' },
+    { start: 34.3, end: 42.08, check: 'visor', wait: 'Pegue os óculos na estação 2 e ligue o visor', cmd: VISOR_CMD, reveal: 'visor-item' },
+    { start: 42.08, end: 51.41, check: 'cross-purple', wait: 'Com o visor ligado, passe pela parede roxa quando ela abrir', cmd: { vr: 'Pinça na testa liga o visor', pc: 'Z liga o visor' }, reveal: 'purple',
+      done: 'Desliguei o visor e enchi a energia para o próximo salto.' },
+    { start: 51.41, end: 59.44, check: 'cross-cyan', wait: 'Atravesse a parede ciano', cmd: { vr: 'Palmas na parede', pc: 'Encoste e aperte X' }, reveal: 'cyan' },
     { start: 59.44, end: 66.81, reveal: 'water' },
     { start: 66.81, end: 74.8, reveal: 'tv' },
-    { start: 74.8, end: 81.83, check: 'qps', wait: 'PEGUE O QPS NA ESTAÇÃO 3 E ABRA O MAPA', cmd: { pc: 'E PEGA · M ABRE O MAPA', vr: 'PINÇA PEGA · OLHE O PULSO DIREITO' }, reveal: 'qps-item' },
+    { start: 74.8, end: 81.83, check: 'qps', wait: 'Pegue o QPS na estação 3 e abra o mapa', cmd: { vr: 'Pinça pega, olhe o pulso direito', pc: 'E pega, M abre o mapa' }, reveal: 'qps-item' },
     { start: 81.83, end: 90.41, reveal: 'exit' },
     { start: 90.41, end: 95.86 },
   ],
@@ -248,7 +252,7 @@ function crossed(s, rows) {
 // estiver lá dentro (ainda no lobby), repete a pista de ligar o Visor Zeta e
 // sair pela parede roxa. Para quando ele volta ao salão ou a partida começa.
 const ROOM_HINT_MS = 9000;
-const ROOM_HINT_TEXT = 'PARA SAIR DA SALA: ligue o Visor Zeta de novo (pinça na testa ou Z) e passe pela parede roxa para voltar ao salão.';
+const ROOM_HINT_TEXT = 'Para sair da sala, ligue o Visor Zeta (pinça na testa no VR, Z no PC) e passe pela parede roxa.';
 let roomHintTimer = null;
 function explorerRoomCell() {
   const world = window.quantumWorld;
@@ -276,7 +280,7 @@ function watchTrainingRoomExit() {
     lastHint = performance.now();
     const visorOn = Boolean(window.quantumPlayer?.visor);
     const text = visorOn
-      ? 'PARA SAIR DA SALA: com o Visor Zeta ligado, passe pela parede roxa para voltar ao salão.'
+      ? 'Para sair da sala, passe pela parede roxa com o visor ligado.'
       : ROOM_HINT_TEXT;
     document.querySelector('a-scene')?.emit('interaction-hint', { text, tutorial: true });
   }, 1000);
@@ -340,29 +344,31 @@ const TAPE_CHECKS = {
 // single player: os óculos ainda na mesa).
 function waitText(chapter) {
   if (chapter.check === 'desk' && !window.quantumCoop?.slice && !window.quantumPlayer?.qpsLinked) {
-    return 'PEGUE O QPS NA MESA E ENCOSTE NO NOTEBOOK';
+    return 'Pegue o QPS na mesa e encoste no notebook';
   }
-  if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'LIGUE O VISOR ZETA';
+  if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'Agora ligue o Visor Zeta';
   return chapter.wait;
 }
 
 const inVrMode = () => Boolean(document.querySelector('a-scene')?.is('vr-mode'));
 
-// O comando do passo no aparelho em uso (VR ou PC).
-function commandText(chapter) {
-  if (!chapter?.cmd) return '';
-  const vr = inVrMode();
-  // Óculos ainda na mesa: primeiro pegar, depois ligar.
-  if (chapter.check === 'visor' && !window.quantumPlayer?.gear?.visor && window.quantumPlayer?.gear) {
-    return vr ? 'PINÇA NOS ÓCULOS PEGA · PINÇA NA TESTA LIGA' : 'E PEGA · Z LIGA';
+// Como fazer o passo: { vr, pc } (os dois aparecem juntos).
+function commands(chapter) {
+  if (chapter?.check === 'desk' && !window.quantumCoop?.slice && !window.quantumPlayer?.qpsLinked) {
+    return { vr: 'Pinça pega, encoste a mão', pc: 'E pega, E no notebook' };
   }
-  return vr ? chapter.cmd.vr : chapter.cmd.pc;
+  if (!chapter?.cmd) return null;
+  // Óculos ainda na mesa: primeiro pegar, depois ligar.
+  if (chapter.check === 'visor' && window.quantumPlayer?.gear && !window.quantumPlayer.gear.visor) {
+    return { vr: 'Pinça nos óculos, depois na testa', pc: 'E pega, Z liga' };
+  }
+  return chapter.cmd;
 }
 
-// Uma linha só (legenda): o que fazer e o comando.
+// Uma linha só (legenda): o que fazer e como, no VR e no PC.
 function fullWaitText(chapter) {
-  const cmd = commandText(chapter);
-  return cmd ? `${waitText(chapter)} (${cmd})` : waitText(chapter);
+  const cmd = commands(chapter);
+  return cmd ? `${waitText(chapter)}. VR: ${cmd.vr.toLowerCase()} · PC: ${cmd.pc}` : waitText(chapter);
 }
 
 // Single player: o arquivo da missão aberto no computador segura a fita (ela
@@ -898,10 +904,13 @@ AFRAME.registerComponent('training-tape', {
     this.focus = [];
     this.focusTime = 0;
     (REVEAL_TARGETS[key]?.() || []).forEach((item) => {
-      const object3D = objectOf(item);
+      // Parede de treino: contorno e seta só no campo listrado da parede (a
+      // faixa do chão e o letreiro puxavam a caixa para o meio do salão, e a
+      // seta ficava flutuando longe da parede).
+      const object3D = item?.components?.['training-wall']?.field || objectOf(item);
       if (!object3D) return;
       object3D.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(object3D);
+      const bounds = new THREE.Box3().setFromObject(object3D, true);
       if (bounds.isEmpty()) return;
       const size = bounds.getSize(new THREE.Vector3()).addScalar(0.08);
       const center = bounds.getCenter(new THREE.Vector3());
@@ -1097,7 +1106,7 @@ AFRAME.registerComponent('training-tape', {
       // Fim do trecho sem o comando: a fita para e espera.
       this.state = 'waiting';
       this.video.pause();
-      this.el.sceneEl.emit('interaction-hint', { text: `FITA DE TREINAMENTO — ${fullWaitText(chapter)}`, tutorial: true });
+      this.el.sceneEl.emit('interaction-hint', { text: `Sua vez: ${fullWaitText(chapter)}`, tutorial: true });
     }
     if (this.state === 'waiting' && this.passed.has(chapter?.check) && nowMs > this.checkUntil - CHECK_SHOW_MS / 2) {
       this.state = 'playing';
@@ -1128,7 +1137,7 @@ AFRAME.registerComponent('training-tape', {
     const missing = partner ? waitingFor(this.data.role) : null;
     const left = missing === 'ESPECTADOR' ? spectatorSecondsLeft() : 0;
     const reading = briefingOpen(this.data.role) && !checking;
-    const key = `${reading}:${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? `${waitText(this.chapter)}|${commandText(this.chapter)}` : this.checkText}`;
+    const key = `${reading}:${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? `${waitText(this.chapter)}|${JSON.stringify(commands(this.chapter))}` : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -1175,40 +1184,38 @@ AFRAME.registerComponent('training-tape', {
       ctx.fillText(missing === 'ESPECTADOR' ? `A FITA COMEÇA SEM O ESPECTADOR EM ${left} S` : 'A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
     } else if (reading) {
       ctx.fillStyle = '#39ff88';
-      ctx.font = 'bold 44px monospace';
-      ctx.fillText('LEIA COM CALMA', width / 2, 48, width - 40);
-      ctx.fillStyle = '#e8e2c4';
-      ctx.font = 'bold 24px monospace';
-      ctx.fillText('A FITA ESPERA VOCÊ TERMINAR DE LER', width / 2, 98, width - 40);
-      this.drawCommand(ctx, vrMode ? 'FECHAR: TOQUE NO COMPUTADOR' : 'FECHAR: E OU CLIQUE', 146);
+      ctx.font = 'bold 36px monospace';
+      ctx.fillText('Leia com calma', width / 2, 32, width - 40);
+      this.drawWrapped(ctx, 'A fita espera. Quando terminar, feche:', 74, 22);
+      this.drawCommands(ctx, { vr: 'Toque no computador', pc: 'E ou clique' });
     } else if (checking) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 72px monospace';
-      ctx.fillText('✓ FEITO', width / 2, 70);
+      ctx.fillText('✓ Feito!', width / 2, 70);
       ctx.fillStyle = '#e8e2c4';
       ctx.font = 'bold 24px monospace';
       ctx.fillText(this.checkText, width / 2, 136, width - 40);
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
-      ctx.fillText('A FITA CONTINUA...', width / 2, 172);
+      ctx.fillText('A fita continua...', width / 2, 172);
     } else {
-      const command = commandText(this.chapter);
+      const cmd = commands(this.chapter);
       ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
-      if (command) {
-        // O que fazer e, em destaque, o comando do aparelho em uso.
-        ctx.font = 'bold 44px monospace';
-        ctx.fillText('▶ SUA VEZ', width / 2, 40);
-        this.drawWrapped(ctx, waitText(this.chapter), 90, 22);
-        this.drawCommand(ctx, command, 156);
+      if (cmd) {
+        // O que fazer e, embaixo, como fazer no VR e no PC.
+        ctx.font = 'bold 36px monospace';
+        ctx.fillText('▶ Sua vez', width / 2, 32);
+        this.drawWrapped(ctx, waitText(this.chapter), 74, 22);
+        this.drawCommands(ctx, cmd);
       } else {
         ctx.font = 'bold 64px monospace';
-        ctx.fillText('▶ SUA VEZ', width / 2, 62);
+        ctx.fillText('▶ Sua vez', width / 2, 62);
         ctx.fillStyle = '#e8e2c4';
         ctx.font = 'bold 26px monospace';
         ctx.fillText(waitText(this.chapter), width / 2, 128, width - 40);
         ctx.fillStyle = '#7fbf95';
         ctx.font = '18px monospace';
-        ctx.fillText('FAÇA AGORA — A FITA ESPERA VOCÊ', width / 2, 168);
+        ctx.fillText('A fita espera você', width / 2, 168);
       }
     }
     this.overlayTexture.needsUpdate = true;
@@ -1232,16 +1239,35 @@ AFRAME.registerComponent('training-tape', {
     lines.forEach((line, index) => ctx.fillText(line, width / 2, y + (index - (lines.length - 1) / 2) * gap, max));
   },
 
-  // O comando numa tarja verde: é o que o jogador procura na faixa.
-  drawCommand(ctx, text, y) {
+  // Como fazer, no VR e no PC: duas tarjas, uma embaixo da outra.
+  drawCommands(ctx, cmd, label = '') {
     const { width } = this.overlayCanvas;
-    ctx.font = 'bold 28px monospace';
-    const textWidth = Math.min(width - 60, ctx.measureText(text).width);
-    const boxWidth = textWidth + 36;
-    ctx.fillStyle = '#39ff88';
-    ctx.fillRect((width - boxWidth) / 2, y - 22, boxWidth, 44);
-    ctx.fillStyle = '#001a08';
-    ctx.fillText(text, width / 2, y + 1, width - 60);
+    const rows = [['VR', cmd.vr], ['PC', cmd.pc]];
+    const rowHeight = 34;
+    const top = 112;
+    const left = 40;
+    const boxWidth = width - left * 2;
+    if (label) {
+      ctx.fillStyle = '#7fbf95';
+      ctx.font = '16px monospace';
+      ctx.fillText(label, width / 2, top - 8);
+    }
+    rows.forEach(([tag, text], index) => {
+      const y = top + index * (rowHeight + 6);
+      ctx.fillStyle = '#39ff88';
+      ctx.fillRect(left, y, 64, rowHeight);
+      ctx.fillStyle = 'rgba(57, 255, 136, 0.16)';
+      ctx.fillRect(left + 64, y, boxWidth - 64, rowHeight);
+      ctx.strokeStyle = '#39ff88';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left, y, boxWidth, rowHeight);
+      ctx.fillStyle = '#001a08';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(tag, left + 32, y + rowHeight / 2 + 1);
+      ctx.fillStyle = '#e8ffe9';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(text, left + 64 + (boxWidth - 64) / 2, y + rowHeight / 2 + 1, boxWidth - 80);
+    });
   },
 
   setPlaying(on) {

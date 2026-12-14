@@ -703,7 +703,7 @@ function toggleVisor() {
   renderTelemetry();
   setHint(survival.visor
     ? 'VISOR LIGADO — As paredes roxas oscilam. Passe quando estiverem abertas.'
-    : 'VISOR DESLIGADO — Pinça na testa (ou Z) para ligar de novo.');
+    : 'Visor desligado. Para ligar de novo: pinça na testa (VR) ou Z (PC).');
   coop()?.send({ t: 'visor', on: survival.visor, energy: Math.round(survival.energy) });
 }
 
@@ -1236,17 +1236,12 @@ function bindGameEvents() {
     if (!GEAR_LABELS[gear]) return;
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
-    // O comando certo para o aparelho: no VR é gesto (hand-gestures.js), no PC é tecla.
-    const vr = scene.is('vr-mode');
-    const next = (vr ? {
-      qlink: 'Relógio pego. Leve o pulso ao rosto para ver.',
-      visor: 'Visor pego. Pinça na testa liga.',
-      qps: 'QPS pego. Olhe o pulso direito para ver o mapa.',
-    } : {
-      qlink: 'Relógio pego. H mostra.',
-      visor: 'Visor pego. Z liga.',
-      qps: 'QPS pego. M mostra o mapa.',
-    })[gear];
+    // Como usar, no VR (gesto, hand-gestures.js) e no PC (tecla).
+    const next = {
+      qlink: 'Relógio pego! Para ver: pulso no rosto (VR) ou H (PC).',
+      visor: 'Óculos pegos! Para ligar: pinça na testa (VR) ou Z (PC).',
+      qps: 'QPS pego! Para ver o mapa: olhe o pulso direito (VR) ou M (PC).',
+    }[gear];
     const missing = lobbyMissing();
     if (operatorMode() && gear === 'qps') setHint('QPS na mão. Encoste no computador.');
     else if (operatorMode()) setHint(OPERATOR_HINT);
