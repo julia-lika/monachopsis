@@ -62,6 +62,13 @@ const BLOOM_MS = 60000;
 // (OPIA_STARE_MS), bote rápido até o rosto (OPIA_LUNGE_MS, o grito começa
 // junto) e ela tremendo colada na cara até a tela cortar para o preto.
 const OPIA_SCARE_MS = 2100;
+// Partygoer na porta aberta: depois desta folga ele entra, dá o jumpscare no
+// operador (e no explorador, pela rede) e a fase recomeça (game over).
+const PARTY_GRACE_MS = 2500;
+const PARTY_SCARE_MS = 1900;
+const PARTY_STARE_MS = 320;
+const PARTY_LUNGE_MS = 200;
+const PARTY_SCREAM = 'assets/audio/sanity-jumpscare.mp3';
 const OPIA_STARE_MS = 320;
 const OPIA_LUNGE_MS = 190;
 // Grito masculino autoral (Lika), distorcido: Opia pulando no rosto do operador.
@@ -619,6 +626,10 @@ AFRAME.registerComponent('operator-corridor', {
     // Só aparece com a partida em andamento (explorador jogando) e enquanto o
     // repelente não chegou.
     const repelled = this.checkRepellent();
+    if (this.monsterState === 'attack') {
+      this.animatePartyAttack(now);
+      return;
+    }
     if (this.monsterState === 'away' && (repelled || !window.coopOperator?.playing?.())) {
       this.nextVisit = null;
       return;
@@ -672,9 +683,20 @@ AFRAME.registerComponent('operator-corridor', {
       if (this.monsterS >= this.pathLength) {
         this.monsterState = 'door';
         this.stopApproach();
+        this.openAtDoorSince = this.doorClosed ? null : now;
         if (!this.doorClosed) this.scare();
       }
     } else if (this.monsterState === 'door') {
+      // Porta aberta com ele no vão: passou a folga, ele entra (game over).
+      if (!this.doorClosed && !this.data.guest && !this.repelled) {
+        if (this.openAtDoorSince == null) this.openAtDoorSince = now;
+        if (now - this.openAtDoorSince > PARTY_GRACE_MS) {
+          this.startPartyAttack(now);
+          return;
+        }
+      } else {
+        this.openAtDoorSince = null;
+      }
       // Parado no vão: com a porta aberta, o telão pega estática leve.
       this.setThreat(!this.doorClosed);
     } else if (this.monsterState === 'leaving') {
@@ -808,6 +830,71 @@ AFRAME.registerComponent('operator-corridor', {
     later(hit + 120, () => glitchFlash(scene, ['OPIA', 'TE ENCONTROU'], { duration: 1500, distance: 0.45 }));
     later(hit + 650, () => glitchSound(0.35));
     later(OPIA_SCARE_MS - 260, () => scene.emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 }));
+  },
+
+  // Partygoer entrou pela porta aberta: jumpscare no operador e game over
+  // (coop-host.js recomeça a fase e manda o jumpscare para o explorador).
+  startPartyAttack(now) {
+    const scene = this.el.sceneEl;
+    this.monsterState = 'attack';
+    this.attackAt = now;
+    this.attackFrom = this.monster.object3D.position.clone();
+    this.openAtDoorSince = null;
+    this.stopApproach();
+    this.setThreat(true);
+    this.shakeOffset = this.shakeOffset || new THREE.Vector3();
+    window.coopOperator?.partygoerAttack?.();
+    const timers = (this.scareTimers = this.scareTimers || []);
+    timers.splice(0).forEach((id) => window.clearTimeout(id));
+    const later = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+    this.preloadSound('party-scare', PARTY_SCREAM);
+    glitchSound(0.25);
+    scene.emit('screen-effect', { type: 'flash', color: '#000000', duration: PARTY_STARE_MS, peak: 0.5 });
+    later(PARTY_STARE_MS, () => {
+      this.playSound('party-scare', PARTY_SCREAM, 1);
+      glitchSound(0.5);
+      this.lightGlitchUntil = performance.now() + PARTY_SCARE_MS;
+    });
+    const hit = PARTY_STARE_MS + PARTY_LUNGE_MS;
+    [[0, '#ffd23c', 0.85, 150], [160, '#ffffff', 0.5, 90], [260, '#b0001a', 0.85, 240], [540, '#ffffff', 0.4, 80], [640, '#b0001a', 0.7, 600]]
+      .forEach(([at, color, peak, duration]) => later(hit + at, () => scene.emit('screen-effect', { type: 'flash', color, duration, peak })));
+    later(hit + 120, () => glitchFlash(scene, ['OS PARTYGOERS', 'ENTRARAM', 'GAME OVER'], { duration: 1500, distance: 0.45 }));
+    later(PARTY_SCARE_MS - 260, () => scene.emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 }));
+  },
+
+  // Quadro a quadro: parado no vão, bote até o rosto do operador e tremor.
+  animatePartyAttack(now) {
+    const elapsed = now - this.attackAt;
+    const monster = this.monster.object3D;
+    const camera = this.el.sceneEl.camera;
+    const lunge = Math.max(0, Math.min(1, (elapsed - PARTY_STARE_MS) / PARTY_LUNGE_MS));
+    const ease = lunge * lunge * lunge;
+    const atFace = elapsed >= PARTY_STARE_MS + PARTY_LUNGE_MS;
+    if (camera) {
+      camera.getWorldPosition(this.toTarget);
+      camera.getWorldDirection(this.toTargetDir || (this.toTargetDir = new THREE.Vector3()));
+      // Rosto do partygoer (~1,7 m do chão do modelo) na frente dos olhos.
+      const face = this.toTarget.clone().addScaledVector(this.toTargetDir, 0.75);
+      face.y -= 1.7;
+      monster.position.lerpVectors(this.attackFrom, face, ease);
+      const shake = atFace ? 0.05 : 0.02;
+      monster.position.x += (Math.random() - 0.5) * shake;
+      monster.position.y += (Math.random() - 0.5) * shake;
+      monster.rotation.set(0, Math.atan2(this.toTarget.x - monster.position.x, this.toTarget.z - monster.position.z), (Math.random() - 0.5) * (atFace ? 0.3 : 0.08));
+    }
+    monster.visible = elapsed < PARTY_SCARE_MS && !(atFace && Math.random() < 0.08);
+    this.shakeView(atFace && elapsed < PARTY_STARE_MS + PARTY_LUNGE_MS + 700 ? 0.03 : 0);
+    if (elapsed >= PARTY_SCARE_MS) {
+      this.shakeView(0);
+      monster.visible = false;
+      this.monsterState = 'away';
+      this.monsterS = 0;
+      this.closedSince = null;
+      this.setThreat(false);
+      this.scheduleVisit(now);
+      this.drawPanel();
+      this.el.sceneEl.emit('operator-corridor', { monster: 'away' });
+    }
   },
 
   // Quadro a quadro do jumpscare (chamado pelo updateBloom).

@@ -7,7 +7,8 @@ import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import './repellent-spray.js?v=teclar1';
 import './angel-limbo.js?v=guia1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
-import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=semplacas1';
+import { glitchFlash } from './glitch-text.js?v=1';
+import { TUTORIAL_TEXT } from '../content/coop-guide-content.js?v=festa1';
 
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const POS_MS = 100;
@@ -82,6 +83,7 @@ function quantumLayer() {
 // Efeitos sonoros do explorador no duo.
 const SOUNDS = {
   walls: { src: 'assets/audio/walls-closing.mp3', volume: 0.8, gap: 8000 },
+  scream: { src: 'assets/audio/sanity-jumpscare.mp3', volume: 1, gap: 3000 },
 };
 const soundAt = {};
 function playSound(name) {
@@ -281,6 +283,19 @@ function lobbyLocked() {
   document.querySelector('a-scene')?.emit('interaction-hint', { text: TUTORIAL_TEXT.waitOperator(examined), urgent: true });
 }
 
+// O operador deixou a porta aberta e os partygoers entraram: game over para
+// os dois (operator-corridor.js). O host manda o andar de novo logo depois.
+function partygoerAttack() {
+  const sc = scene();
+  if (!sc) return;
+  playSound('scream');
+  [[0, '#000000', 0.6, 260], [300, '#ffd23c', 0.85, 150], [460, '#ffffff', 0.5, 90], [560, '#b0001a', 0.85, 240], [840, '#ffffff', 0.4, 80], [940, '#b0001a', 0.75, 700]]
+    .forEach(([at, color, peak, duration]) => window.setTimeout(() => sc.emit('screen-effect', { type: 'flash', color, duration, peak }), at));
+  window.setTimeout(() => glitchFlash(sc, ['OS PARTYGOERS', 'ENTRARAM', 'GAME OVER'], { duration: 1500, distance: 0.45 }), 420);
+  window.setTimeout(() => sc.emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 }), 1700);
+  sc.emit('interaction-hint', { text: 'GAME OVER — O operador deixou a porta aberta e os partygoers entraram. A fase recomeça.', urgent: true });
+}
+
 function handleMessage(message) {
   if (!message || typeof message !== 'object') return;
   switch (message.t) {
@@ -318,6 +333,9 @@ function handleMessage(message) {
       // O operador apertou PRONTO na fita de treinamento (training-tape.js).
       window.quantumCoop.partnerTapeReady = true;
       if (message.skipped) window.quantumCoop.partnerTapeSkipped = true;
+      break;
+    case 'partygoer-attack':
+      partygoerAttack();
       break;
     case 'ending':
       // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).

@@ -1649,7 +1649,7 @@ function enterCoopFloor(message) {
       game.current = { ...createGameState(message.bits, renderFloor), sanity: keepSanity };
       state.current = createPhaseState(message.bits);
       // Perder a sanidade apaga o visor, mas os óculos continuam com você.
-      if (message.reason === 'sanity' || message.reason === 'join') setVisor(createSurvivalState());
+      if (message.reason === 'sanity' || message.reason === 'partygoer' || message.reason === 'join') setVisor(createSurvivalState());
       const arrivalSpawn = message.kind === 'arrival' && !coop()?.sprayed ? coopArrivalSpawn() : null;
       if (arrivalSpawn) elements['backrooms-scene'].emit('player-teleport', arrivalSpawn);
       else resetPlayerPosition();
@@ -1680,7 +1680,8 @@ function enterCoopFloor(message) {
     apply();
     return;
   }
-  const sanity = message.reason === 'sanity';
+  // Perdeu a sanidade ou os partygoers entraram (game over): volta ao começo da fase.
+  const sanity = message.reason === 'sanity' || message.reason === 'partygoer';
   // Saindo do lobby pela porta: entra na fase na hora, sem o fade.
   if (!sanity && message.reason === 'stairs' && coop()?.kind === 'lobby') {
     apply();
@@ -1705,7 +1706,9 @@ function enterCoopFloor(message) {
       window.quantumPlayer.active = isActive();
     }
     document.body.classList.remove(className);
-    setHint(sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
+    setHint(message.reason === 'partygoer'
+      ? `GAME OVER — Os partygoers pegaram vocês. De volta ao começo da ${coopPhaseName(message)}.`
+      : sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();

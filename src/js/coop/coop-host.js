@@ -415,6 +415,26 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     return { ok: true };
   };
 
+  // Partygoer entrou pela porta aberta do corredor (operator-corridor.js):
+  // game over para os dois — jumpscare no explorador e a fase recomeça.
+  host.partygoerAttack = () => {
+    const now = performance.now();
+    if (host.over || world.state.kind !== 'phase') return false;
+    if (now - (host.partyAttackAt ?? -1e9) < 6000) return false;
+    host.partyAttackAt = now;
+    host.limbo = null;
+    endPhase('partygoer');
+    world.restart(now);
+    if (host.repellent) world.flag('repellent');
+    host.explorerActive = false;
+    record('partygoer-attack', {});
+    log(`GAME OVER — os partygoers entraram pela porta aberta: o explorador volta ao começo da ${nameOf(world.state.floor)}`);
+    send({ t: 'partygoer-attack' });
+    // Espera o jumpscare do explorador acabar antes de mandar o andar de novo.
+    window.setTimeout(() => sendFloor('partygoer'), 2200);
+    return true;
+  };
+
   // Fim de jogo de vez: os dois se encontraram e os créditos acabaram.
   host.gameOver = () => {
     if (host.over) return;

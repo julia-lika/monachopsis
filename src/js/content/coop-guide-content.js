@@ -66,7 +66,7 @@ export const OBJECTIVE_TEXT = {
   phase: ({ floor, phases }) => `FASE ${floor} DE ${phases} — Leve o explorador até a saída pela voz. A IA vai tentar prender ele: fique perto da varredura.`,
   limbo: ({ left }) => `ELE CAIU NO LIMBO — A Opia está vindo e a porta não fecha. Olhe o telão e ajude ele a levar a Waldosia até a flor. Faltam ${left} s.`,
   monsterOpen: ({ energy }) => (energy
-    ? 'TEM UM PARTYGOER VINDO — Corra até o painel e feche a porta no vermelho!'
+    ? 'TEM UM PARTYGOER VINDO — Feche a porta no vermelho, ou ele entra e é game over!'
     : 'TEM UM PARTYGOER VINDO — Acabou a energia. Feche a porta no vermelho assim que ela voltar.'),
   monsterHold: ({ left }) => `SEGURA A PORTA — Mais ${left} s e ele vai embora.`,
   caged: ({ label, cooldown, vr }) => (cooldown > 0
