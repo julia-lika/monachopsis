@@ -193,6 +193,11 @@
 
     active(object) {
       if (object.intensity <= 0) return false;
+      // Fita de treinamento (lobby no escuro): só valem as luzes que ela acende
+      // (a de cima de cada peça revelada e o brilho do item revelado). As
+      // outras podem voltar a ficar visíveis entre uma varredura e outra da
+      // fita (luzes que piscam), e o lobby inteiro acendia de repente.
+      if (window.trainingBlackout?.active() && !object.userData.training && !object.userData.trainingLit) return false;
       let node = object;
       while (node) {
         if (!node.visible) return false;
@@ -229,6 +234,9 @@
       const step = elapsed / 250;
       for (const [source, weight] of this.state) {
         const target = wanted.has(source) && this.active(source) ? 1 : 0;
+        // Já no alvo, fica (antes uma luz acesa caía um passo a cada quadro e
+        // voltava no seguinte: piscava, e apagava de vez num quadro lento).
+        if (target === weight) continue;
         this.state.set(source, target > weight ? Math.min(1, weight + step) : Math.max(0, weight - step));
       }
 

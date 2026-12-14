@@ -277,7 +277,7 @@ AFRAME.registerComponent('lobby-computer', {
         '',
         'Sua missão: descer os andares e encontrá-la.',
       ].join('\\n'),
-      footer: '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR',
+      footer: '> LEIA COM CALMA · FECHAR: E, CLIQUE OU TOQUE',
       image: IMAGES.agent,
       width: 1.4,
       height: 0.9,
@@ -313,7 +313,7 @@ AFRAME.registerComponent('lobby-computer', {
     const last = index >= files.length - 1;
     const footer = files.length > 1
       ? `> ARQUIVO ${index + 1}/${files.length} — ${last ? 'TOQUE OU CLIQUE PARA FECHAR' : 'TOQUE OU CLIQUE PARA O PRÓXIMO ARQUIVO'}`
-      : '> TOQUE OU CLIQUE NO COMPUTADOR PARA FECHAR';
+      : '> LEIA COM CALMA · FECHAR: E, CLIQUE OU TOQUE';
     const title = files.length > 1 ? `[${index + 1}/${files.length}] ${file.title}` : file.title;
     return { ...file, title, footer };
   },

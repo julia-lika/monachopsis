@@ -21,7 +21,10 @@ const TRAINING_TAPES = {
   explorer: 'assets/video/tutorial-explorador.mp4?v=pc1',
   solo: 'assets/video/tutorial-solo.mp4?v=pc1',
 };
-// Trechos da fita (segundos; gerados junto com os vídeos). `check`: comando que
+// Como ligar o Visor Zeta: pinça na testa no VR (hand-gestures.js), Z no desktop.
+const VISOR_CMD = { pc: 'APERTE Z', vr: 'PINÇA NA TESTA' };
+// Trechos da fita (segundos; gerados junto com os vídeos). `wait`: o que fazer;
+// `cmd`: o comando, um para o PC e outro para o VR (a faixa mostra o do aparelho). `check`: comando que
 // o jogador precisa fazer; `reveal`: o que acende no escuro nesse trecho.
 const TAPE_CHAPTERS = {
   operator: [
@@ -46,7 +49,7 @@ const TAPE_CHAPTERS = {
     { start: 25.14, end: 32.17 },
     { start: 32.17, end: 39.83, check: 'qlink', wait: 'PEGUE O RELÓGIO NA MESA E OLHE PARA ELE (PULSO NO ROSTO OU H)', reveal: 'qlink' },
     { start: 39.83, end: 48.66, check: 'qmic', wait: 'MUTE E ABRA DE NOVO O MICROFONE (BOTÃO MIC DO RELÓGIO OU V)' },
-    { start: 48.66, end: 56.15, check: 'visor', wait: 'LIGUE O VISOR (PINÇA NA TESTA OU Z)' },
+    { start: 48.66, end: 56.15, check: 'visor', wait: 'LIGUE O VISOR ZETA', cmd: VISOR_CMD },
     { start: 56.15, end: 66.52, check: 'purple', wait: 'ATRAVESSE A PAREDE ROXA DO LOBBY QUANDO ELA ABRIR', reveal: 'purple' },
     { start: 66.52, end: 73.88 },
     { start: 73.88, end: 83.29, reveal: 'tv-pool' },
@@ -58,16 +61,17 @@ const TAPE_CHAPTERS = {
   // Single player: cada instrumento está na mesa da sua estação; o jogador vai
   // até lá, pega e habilita (o lobby inteiro aparece no fim).
   solo: [
-    { start: 4.5, end: 12.24, check: 'walk', wait: 'ANDE NO LUGAR (NO PC: WASD)' },
-    { start: 12.24, end: 18.98, check: 'look', wait: 'OLHE PARA OS LADOS (NO PC: MOUSE)' },
-    { start: 18.98, end: 26.06, check: 'read', wait: 'LEIA O COMPUTADOR NO BALCÃO', reveal: 'computer' },
-    { start: 26.06, end: 34.3, check: 'qlink', wait: 'PEGUE O RELÓGIO NA ESTAÇÃO 1 E OLHE PARA ELE (PULSO NO ROSTO OU H)', reveal: 'qlink' },
-    { start: 34.3, end: 42.08, check: 'visor', wait: 'PEGUE OS ÓCULOS NA ESTAÇÃO 2 E LIGUE O VISOR (PINÇA NA TESTA OU Z)', reveal: 'visor-item' },
-    { start: 42.08, end: 51.41, check: 'cross-purple', wait: 'ATRAVESSE A PAREDE ROXA QUANDO ELA ABRIR', reveal: 'purple' },
-    { start: 51.41, end: 59.44, check: 'cross-cyan', wait: 'ATRAVESSE A PAREDE CIANO (PALMAS NA PAREDE OU X)', reveal: 'cyan' },
+    { start: 4.5, end: 12.24, check: 'walk', wait: 'ANDE PELA SALA', cmd: { pc: 'WASD', vr: 'ANDE NO LUGAR' } },
+    { start: 12.24, end: 18.98, check: 'look', wait: 'OLHE PARA OS LADOS', cmd: { pc: 'MOUSE', vr: 'VIRE A CABEÇA' } },
+    { start: 18.98, end: 26.06, check: 'read', wait: 'LEIA O ARQUIVO NO COMPUTADOR DO BALCÃO', cmd: { pc: 'E OU CLIQUE NO COMPUTADOR', vr: 'ENCOSTE A MÃO NO COMPUTADOR' }, reveal: 'computer' },
+    { start: 26.06, end: 34.3, check: 'qlink', wait: 'PEGUE O RELÓGIO NA ESTAÇÃO 1 E OLHE PARA ELE', cmd: { pc: 'E PEGA · H MOSTRA', vr: 'PINÇA PEGA · PULSO NO ROSTO' }, reveal: 'qlink' },
+    { start: 34.3, end: 42.08, check: 'visor', wait: 'PEGUE OS ÓCULOS NA ESTAÇÃO 2 E LIGUE O VISOR ZETA', cmd: VISOR_CMD, reveal: 'visor-item' },
+    { start: 42.08, end: 51.41, check: 'cross-purple', wait: 'COM O VISOR LIGADO, ATRAVESSE A PAREDE ROXA QUANDO ELA ABRIR', cmd: { pc: 'Z LIGA · ANDE PELA PAREDE', vr: 'PINÇA NA TESTA LIGA · ANDE PELA PAREDE' }, reveal: 'purple',
+      done: 'Visor desligado e energia cheia para o salto de fase.' },
+    { start: 51.41, end: 59.44, check: 'cross-cyan', wait: 'ATRAVESSE A PAREDE CIANO', cmd: { pc: 'ENCOSTE E APERTE X', vr: 'PALMAS NA PAREDE' }, reveal: 'cyan' },
     { start: 59.44, end: 66.81, reveal: 'water' },
     { start: 66.81, end: 74.8, reveal: 'tv' },
-    { start: 74.8, end: 81.83, check: 'qps', wait: 'PEGUE O QPS NA ESTAÇÃO 3 E ABRA O MAPA (M OU OLHE O PULSO DIREITO)', reveal: 'qps-item' },
+    { start: 74.8, end: 81.83, check: 'qps', wait: 'PEGUE O QPS NA ESTAÇÃO 3 E ABRA O MAPA', cmd: { pc: 'E PEGA · M ABRE O MAPA', vr: 'PINÇA PEGA · OLHE O PULSO DIREITO' }, reveal: 'qps-item' },
     { start: 81.83, end: 90.41, reveal: 'exit' },
     { start: 90.41, end: 95.86 },
   ],
@@ -299,11 +303,14 @@ const TAPE_CHECKS = {
   // Visor Zeta ligado (pinça na testa no VR, Z no desktop; phase-zero.js).
   visor: () => Boolean(window.quantumPlayer?.visor),
   // Single player: leu o computador do briefing (phase-zero.js).
-  read: () => Boolean(window.quantumPlayer?.missionRead),
+  // (só conta depois de fechar o arquivo: o jogador lê no tempo dele).
+  read: () => Boolean(window.quantumPlayer?.missionRead) && !window.quantumPlayer?.briefingOpen,
   // Pegou o QPS e abriu o mapa (M no desktop, pulso direito no VR).
   qps: () => {
     const map = document.querySelector('[qps-map]')?.components['qps-map'];
-    return Boolean(window.quantumPlayer?.gear?.qps && map && (map.desktopOpen || map.opacity > 0.3));
+    // No VR, com o Visor Zeta ligado, o mapa já aparece no visor (visor-hud.js).
+    const visorMap = inVrMode() && Boolean(window.quantumPlayer?.visor);
+    return Boolean(window.quantumPlayer?.gear?.qps && map && (map.desktopOpen || map.opacity > 0.3 || visorMap));
   },
   // Atravessou a parede roxa (linha 10) ou a ciano (linhas 6 e 7) da sala de
   // treino: passou do lado do salão para o da sala, ou o contrário.
@@ -329,13 +336,38 @@ const TAPE_CHECKS = {
     || Boolean(document.querySelector('.hud-screen-left')?.classList.contains('open'))),
 };
 
-// Texto de espera que muda com o estado (duo completo: o mapa só liga com o QPS).
+// Texto de espera que muda com o estado (duo completo: o mapa só liga com o QPS;
+// single player: os óculos ainda na mesa).
 function waitText(chapter) {
   if (chapter.check === 'desk' && !window.quantumCoop?.slice && !window.quantumPlayer?.qpsLinked) {
     return 'PEGUE O QPS NA MESA E ENCOSTE NO NOTEBOOK';
   }
+  if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'LIGUE O VISOR ZETA';
   return chapter.wait;
 }
+
+const inVrMode = () => Boolean(document.querySelector('a-scene')?.is('vr-mode'));
+
+// O comando do passo no aparelho em uso (VR ou PC).
+function commandText(chapter) {
+  if (!chapter?.cmd) return '';
+  const vr = inVrMode();
+  // Óculos ainda na mesa: primeiro pegar, depois ligar.
+  if (chapter.check === 'visor' && !window.quantumPlayer?.gear?.visor && window.quantumPlayer?.gear) {
+    return vr ? 'PINÇA NOS ÓCULOS PEGA · PINÇA NA TESTA LIGA' : 'E PEGA · Z LIGA';
+  }
+  return vr ? chapter.cmd.vr : chapter.cmd.pc;
+}
+
+// Uma linha só (legenda): o que fazer e o comando.
+function fullWaitText(chapter) {
+  const cmd = commandText(chapter);
+  return cmd ? `${waitText(chapter)} (${cmd})` : waitText(chapter);
+}
+
+// Single player: o arquivo da missão aberto no computador segura a fita (ela
+// não volta por cima do texto). Quem fecha é o jogador, quando terminar de ler.
+const briefingOpen = (role) => role === 'solo' && Boolean(window.quantumPlayer?.briefingOpen);
 
 
 const $one = (selector) => document.querySelector(selector);
@@ -637,12 +669,24 @@ AFRAME.registerComponent('training-tape', {
     if (now - this.lastLightScan > 500) {
       this.lastLightScan = now;
       scene.traverse((object) => {
-        if (!object.isLight || object.userData.training || this.lights.has(object)) return;
+        // As luzes do orçamento (vr-performance.js) são as que de fato acendem:
+        // elas copiam as fontes visíveis (as luzes da revelação, abaixo). Se
+        // fossem apagadas, os itens revelados ficavam soltos no preto, sem a
+        // mesa e sem luz nenhuma.
+        if (!object.isLight || object.userData.training || object.userData.lightBudget || this.lights.has(object)) return;
         this.lights.add(object);
         object.userData.trainingWasVisible = object.visible;
         object.visible = false;
       });
       this.lights.forEach((light) => { light.visible = false; });
+      // O brilho colorido do próprio item revelado (quantum-map.js) volta a acender.
+      this.revealed.forEach((key) => (REVEAL_TARGETS[key]?.() || []).forEach((item) => {
+        objectOf(item)?.traverse((child) => {
+          if (!child.isLight || !this.lights.has(child)) return;
+          child.userData.trainingLit = true;
+          child.visible = child.userData.trainingWasVisible !== false;
+        });
+      }));
       // O que brilha sem luz (luminárias do teto, telas, halos) também some.
       const camera = this.el.sceneEl.camera?.el?.object3D;
       scene.traverse((object) => {
@@ -677,9 +721,10 @@ AFRAME.registerComponent('training-tape', {
       if (!object3D) return;
       setLayerDeep(object3D, this.layerStore, false);
       object3D.getWorldPosition(position);
-      const light = new THREE.PointLight('#ffe8b0', 2.4, 4.5, 1.2);
+      // Poça de luz quente só sobre a peça (e a mesa dela): o resto segue no escuro.
+      const light = new THREE.PointLight('#ffe8b0', 2.6, 2.9, 1.4);
       light.userData.training = true;
-      light.position.set(position.x, 2.45, position.z);
+      light.position.set(position.x, 2.2, position.z);
       scene.add(light);
       this.spots.push(light);
     });
@@ -719,7 +764,10 @@ AFRAME.registerComponent('training-tape', {
     if (!this.blackout) return;
     this.blackout = false;
     const scene = this.el.sceneEl.object3D;
-    this.lights.forEach((light) => { light.visible = light.userData.trainingWasVisible !== false; });
+    this.lights.forEach((light) => {
+      light.visible = light.userData.trainingWasVisible !== false;
+      delete light.userData.trainingLit;
+    });
     this.lights.clear();
     if (scene.fog && this.savedFog) scene.fog.color.copy(this.savedFog);
     scene.background = this.savedBackground ?? null;
@@ -772,7 +820,8 @@ AFRAME.registerComponent('training-tape', {
     if (tapeDone[this.data.role]) return;
     const vr = this.el.sceneEl.is('vr-mode');
     const dt = Math.min(0.1, (delta || 16) / 1000);
-    const turn = this.state === 'waiting' || this.state === 'partner' || this.state === 'ready';
+    const reading = briefingOpen(this.data.role);
+    const turn = this.state === 'waiting' || this.state === 'partner' || this.state === 'ready' || reading;
     const bannerOn = turn || performance.now() < this.checkUntil;
     this.updateFocus(turn && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
 
@@ -938,9 +987,13 @@ AFRAME.registerComponent('training-tape', {
   pass(chapter) {
     this.passed.add(chapter.check);
     this.checkUntil = performance.now() + CHECK_SHOW_MS;
-    this.checkText = chapter.wait;
+    this.checkText = waitText(chapter);
     window.tutorialSfx('done');
-    this.el.sceneEl.emit('interaction-hint', { text: `✓ ${chapter.wait}`, tutorial: true });
+    // Avisa o jogo (phase-zero.js): depois da parede roxa o visor desliga e a
+    // energia enche, para o salto da parede ciano e o QPS no escuro.
+    this.el.sceneEl.emit('training-step-passed', { role: this.data.role, check: chapter.check });
+    const text = chapter.done ? `✓ ${waitText(chapter)} — ${chapter.done}` : `✓ ${waitText(chapter)}`;
+    this.el.sceneEl.emit('interaction-hint', { text, tutorial: true });
   },
 
   // Este jogador apertou PRONTO: avisa o parceiro (e repete até a fita começar).
@@ -1044,7 +1097,7 @@ AFRAME.registerComponent('training-tape', {
       // Fim do trecho sem o comando: a fita para e espera.
       this.state = 'waiting';
       this.video.pause();
-      this.el.sceneEl.emit('interaction-hint', { text: `FITA DE TREINAMENTO — ${waitText(chapter)}`, tutorial: true });
+      this.el.sceneEl.emit('interaction-hint', { text: `FITA DE TREINAMENTO — ${fullWaitText(chapter)}`, tutorial: true });
     }
     if (this.state === 'waiting' && this.passed.has(chapter?.check) && nowMs > this.checkUntil - CHECK_SHOW_MS / 2) {
       this.state = 'playing';
@@ -1053,9 +1106,11 @@ AFRAME.registerComponent('training-tape', {
       this.finish('tape');
       return;
     }
-    if (this.state === 'waiting') this.bed.play().catch(() => {});
+    // Arquivo da missão aberto: a fita espera o jogador fechar.
+    const reading = briefingOpen(this.data.role);
+    if (this.state === 'waiting' || reading) this.bed.play().catch(() => {});
     else this.bed.pause();
-    this.setPlaying(this.state === 'playing');
+    this.setPlaying(this.state === 'playing' && !reading);
     this.drawOverlay(time);
   },
 
@@ -1072,7 +1127,8 @@ AFRAME.registerComponent('training-tape', {
     const code = window.quantumCoop?.code || '';
     const missing = partner ? waitingFor(this.data.role) : null;
     const left = missing === 'ESPECTADOR' ? spectatorSecondsLeft() : 0;
-    const key = `${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? waitText(this.chapter) : this.checkText}`;
+    const reading = briefingOpen(this.data.role) && !checking;
+    const key = `${reading}:${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? `${waitText(this.chapter)}|${commandText(this.chapter)}` : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -1080,7 +1136,7 @@ AFRAME.registerComponent('training-tape', {
     ctx.clearRect(0, 0, width, height);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (!waiting && !checking && !partner && !ready) {
+    if (!waiting && !checking && !partner && !ready && !reading) {
       this.overlayTexture.needsUpdate = true;
       return;
     }
@@ -1117,6 +1173,14 @@ AFRAME.registerComponent('training-tape', {
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
       ctx.fillText(missing === 'ESPECTADOR' ? `A FITA COMEÇA SEM O ESPECTADOR EM ${left} S` : 'A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
+    } else if (reading) {
+      ctx.fillStyle = '#39ff88';
+      ctx.font = 'bold 44px monospace';
+      ctx.fillText('LEIA COM CALMA', width / 2, 48, width - 40);
+      ctx.fillStyle = '#e8e2c4';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('A FITA ESPERA VOCÊ TERMINAR DE LER', width / 2, 98, width - 40);
+      this.drawCommand(ctx, vrMode ? 'FECHAR: TOQUE NO COMPUTADOR' : 'FECHAR: E OU CLIQUE', 146);
     } else if (checking) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 72px monospace';
@@ -1128,17 +1192,56 @@ AFRAME.registerComponent('training-tape', {
       ctx.font = '18px monospace';
       ctx.fillText('A FITA CONTINUA...', width / 2, 172);
     } else {
+      const command = commandText(this.chapter);
       ctx.fillStyle = blinkOn ? '#39ff88' : '#1f8f4c';
-      ctx.font = 'bold 64px monospace';
-      ctx.fillText('▶ SUA VEZ', width / 2, 62);
-      ctx.fillStyle = '#e8e2c4';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText(waitText(this.chapter), width / 2, 128, width - 40);
-      ctx.fillStyle = '#7fbf95';
-      ctx.font = '18px monospace';
-      ctx.fillText('FAÇA AGORA — A FITA ESPERA VOCÊ', width / 2, 168);
+      if (command) {
+        // O que fazer e, em destaque, o comando do aparelho em uso.
+        ctx.font = 'bold 44px monospace';
+        ctx.fillText('▶ SUA VEZ', width / 2, 40);
+        this.drawWrapped(ctx, waitText(this.chapter), 90, 22);
+        this.drawCommand(ctx, command, 156);
+      } else {
+        ctx.font = 'bold 64px monospace';
+        ctx.fillText('▶ SUA VEZ', width / 2, 62);
+        ctx.fillStyle = '#e8e2c4';
+        ctx.font = 'bold 26px monospace';
+        ctx.fillText(waitText(this.chapter), width / 2, 128, width - 40);
+        ctx.fillStyle = '#7fbf95';
+        ctx.font = '18px monospace';
+        ctx.fillText('FAÇA AGORA — A FITA ESPERA VOCÊ', width / 2, 168);
+      }
     }
     this.overlayTexture.needsUpdate = true;
+  },
+
+  // Texto em até duas linhas centradas em y (sem espremer frases longas).
+  drawWrapped(ctx, text, y, size) {
+    const { width } = this.overlayCanvas;
+    ctx.fillStyle = '#e8e2c4';
+    ctx.font = `bold ${size}px monospace`;
+    const max = width - 48;
+    const words = text.split(' ');
+    const lines = [''];
+    words.forEach((word) => {
+      const line = lines[lines.length - 1];
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > max && line && lines.length < 2) lines.push(word);
+      else lines[lines.length - 1] = next;
+    });
+    const gap = size + 4;
+    lines.forEach((line, index) => ctx.fillText(line, width / 2, y + (index - (lines.length - 1) / 2) * gap, max));
+  },
+
+  // O comando numa tarja verde: é o que o jogador procura na faixa.
+  drawCommand(ctx, text, y) {
+    const { width } = this.overlayCanvas;
+    ctx.font = 'bold 28px monospace';
+    const textWidth = Math.min(width - 60, ctx.measureText(text).width);
+    const boxWidth = textWidth + 36;
+    ctx.fillStyle = '#39ff88';
+    ctx.fillRect((width - boxWidth) / 2, y - 22, boxWidth, 44);
+    ctx.fillStyle = '#001a08';
+    ctx.fillText(text, width / 2, y + 1, width - 60);
   },
 
   setPlaying(on) {

@@ -726,7 +726,11 @@ function resolvePhaseShift({ detail }) {
     return;
   }
 
-  const attempt = attemptPhaseShift(survival, game.current.sanity);
+  // Lobby de treino: o salto sempre dá certo e não falta energia (o tutorial
+  // não pode travar o jogador na sala de treino por azar).
+  const lobby = game.current.floor === LOBBY_FLOOR && !exploring();
+  const source = lobby ? { ...survival, energy: Math.max(survival.energy, SURVIVAL.phaseEnergyCost) } : survival;
+  const attempt = attemptPhaseShift(source, game.current.sanity, lobby ? () => 0 : Math.random);
   if (!attempt.allowed) {
     setHint('SALTO DE FASE — Falta energia ou sanidade.');
     return;
@@ -1232,11 +1236,17 @@ function bindGameEvents() {
     if (!GEAR_LABELS[gear]) return;
     setGear({ ...window.quantumPlayer.gear, [gear]: true });
     scene.emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.3 });
-    const next = {
+    // O comando certo para o aparelho: no VR é gesto (hand-gestures.js), no PC é tecla.
+    const vr = scene.is('vr-mode');
+    const next = (vr ? {
+      qlink: 'Relógio pego. Leve o pulso ao rosto para ver.',
+      visor: 'Visor pego. Pinça na testa liga.',
+      qps: 'QPS pego. Olhe o pulso direito para ver o mapa.',
+    } : {
       qlink: 'Relógio pego. H mostra.',
       visor: 'Visor pego. Z liga.',
       qps: 'QPS pego. M mostra o mapa.',
-    }[gear];
+    })[gear];
     const missing = lobbyMissing();
     if (operatorMode() && gear === 'qps') setHint('QPS na mão. Encoste no computador.');
     else if (operatorMode()) setHint(OPERATOR_HINT);
@@ -1246,6 +1256,14 @@ function bindGameEvents() {
     renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
+  // Fita do single player: passou pela parede roxa. O visor desliga (no escuro
+  // ele gastava a energia toda e o HUD dele cobria a vista) e a energia enche,
+  // para o salto da parede ciano e o passo do QPS logo depois.
+  scene.addEventListener('training-step-passed', ({ detail }) => {
+    if (detail?.role !== 'solo' || detail.check !== 'cross-purple' || game.current.floor !== LOBBY_FLOOR) return;
+    setVisor({ ...survival, visor: false, energy: 100 });
+    renderTelemetry();
+  });
   scene.addEventListener('lobby-briefing-opened', () => {
     if (exploring()) return;
     if (coop()) {
