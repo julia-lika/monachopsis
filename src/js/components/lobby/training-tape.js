@@ -442,6 +442,9 @@ const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 's
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
 
+// Luz da peça em destaque no passo (pisca entre min e max).
+const FOCUS_LIGHT = { color: '#fff2c8', min: 0.8, max: 4.2, distance: 3.4 };
+
 function setLayerDeep(object3D, store, hide) {
   object3D.traverse((child) => {
     if (hide) {
@@ -645,6 +648,7 @@ AFRAME.registerComponent('training-tape', {
   },
 
   remove() {
+    this.pointer?.parent?.remove(this.pointer);
     ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.removeEventListener(type, this.unlock));
     this.el.sceneEl.removeEventListener('enter-vr', this.unlock);
     this.endBlackout();
@@ -675,8 +679,9 @@ AFRAME.registerComponent('training-tape', {
     this.savedFog = scene.fog ? scene.fog.color.clone() : null;
     this.savedBackground = scene.background;
     scene.background = new THREE.Color('#000000');
-    // Um fio de luz, só para dar a forma das coisas mais perto.
-    this.ambient = new THREE.AmbientLight('#4a5a4a', 0.05);
+    // Escuro, mas legível: dá para ver a sala e o caminho; o que importa no
+    // passo é a peça iluminada (reveal) e a que pisca (foco).
+    this.ambient = new THREE.AmbientLight('#9aa39a', 0.26);
     this.ambient.userData.training = true;
     scene.add(this.ambient);
     this.applyBlackout(performance.now());
@@ -749,6 +754,7 @@ AFRAME.registerComponent('training-tape', {
       scene.add(light);
       this.spots.push(light);
     });
+    window.vrPerf?.lightBudget?.resize?.();
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 260, peak: 0.18 });
   },
 
@@ -908,14 +914,56 @@ AFRAME.registerComponent('training-tape', {
       this.focusKey = full;
       if (key) this.buildFocus(key);
     }
-    if (!this.focus) return;
+    if (!this.focus) {
+      if (this.pointer) this.pointer.visible = false;
+      return;
+    }
     this.focusTime += dt;
     const pulse = 0.55 + 0.45 * Math.sin(this.focusTime * 6);
-    this.focus.forEach(({ box, arrow, top }) => {
+    this.focus.forEach(({ box, arrow, top, light }) => {
       box.material.opacity = pulse;
       arrow.material.opacity = 0.4 + 0.6 * pulse;
       arrow.position.y = top + 0.32 + 0.08 * Math.sin(this.focusTime * 4);
+      // A luz da peça do passo pisca junto com o contorno.
+      light.intensity = FOCUS_LIGHT.min + (FOCUS_LIGHT.max - FOCUS_LIGHT.min) * pulse;
     });
+    this.updatePointer(pulse);
+  },
+
+  // Seta presa na visão: aponta para a peça do passo quando ela está fora da
+  // tela (no escuro, o jogador nasce sem ver a mesa ao lado).
+  updatePointer(pulse) {
+    const camera = this.el.sceneEl.camera;
+    if (!camera) return;
+    if (!this.pointer) {
+      // Seta chata no plano da visão (a ponta é o +Y do cone), presa na câmera.
+      this.pointer = new THREE.Mesh(
+        new THREE.ConeGeometry(0.035, 0.09, 3),
+        new THREE.MeshBasicMaterial({ color: '#39ff88', transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
+      );
+      this.pointer.renderOrder = 990;
+      this.pointer.frustumCulled = false;
+      this.pointer.userData.training = true;
+    }
+    if (this.pointer.parent !== camera) camera.add(this.pointer);
+    const target = this.focus[0]?.box.position;
+    if (!target) {
+      this.pointer.visible = false;
+      return;
+    }
+    // Direção da peça no espaço da câmera (-Z é a frente).
+    camera.updateMatrixWorld();
+    const local = camera.worldToLocal(target.clone()).normalize();
+    const ahead = -local.z > Math.cos(THREE.MathUtils.degToRad(28));
+    this.pointer.visible = !ahead;
+    if (ahead) return;
+    // Na borda da visão, do lado da peça (atrás: pelo lado mais perto).
+    const side = new THREE.Vector2(local.x, local.y);
+    if (side.lengthSq() < 1e-6) side.set(1, 0);
+    side.normalize();
+    this.pointer.position.set(side.x * 0.2, side.y * 0.12 - 0.03, -0.7);
+    this.pointer.rotation.set(0, 0, Math.atan2(side.y, side.x) - Math.PI / 2);
+    this.pointer.material.opacity = 0.5 + 0.5 * pulse;
   },
 
   buildFocus(key) {
@@ -963,17 +1011,29 @@ AFRAME.registerComponent('training-tape', {
         mesh.frustumCulled = false;
         scene.add(mesh);
       });
-      this.focus.push({ box, arrow, top: bounds.max.y });
+      // Luz que pisca sobre a peça do passo (escuro ou não, em todos os modos).
+      const light = new THREE.PointLight(FOCUS_LIGHT.color, FOCUS_LIGHT.max, FOCUS_LIGHT.distance, 1.4);
+      light.userData.training = true;
+      light.position.set(center.x, Math.max(bounds.max.y + 0.9, 2.1), center.z);
+      scene.add(light);
+      this.focus.push({ box, arrow, top: bounds.max.y, light });
     });
+    // O orçamento de luzes do VR cresce para caber a luz nova (no escuro ele
+    // começa com 3).
+    window.vrPerf?.lightBudget?.resize?.();
   },
 
   clearFocus() {
-    (this.focus || []).forEach(({ box, arrow }) => [box, arrow].forEach((mesh) => {
-      mesh.parent?.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-    }));
+    (this.focus || []).forEach(({ box, arrow, light }) => {
+      [box, arrow].forEach((mesh) => {
+        mesh.parent?.remove(mesh);
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      });
+      light.parent?.remove(light);
+    });
     this.focus = null;
+    if (this.pointer) this.pointer.visible = false;
   },
 
   // ---------- passos da fita ----------
