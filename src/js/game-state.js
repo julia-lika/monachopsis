@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, normalizeMapId } from './map-themes.js?v=luz1';
+import { DEFAULT_MAP, normalizeMapId } from './map-themes.js?v=luz2';
 
 // v2: o jogo novo começa no lobby (andar 0); saves antigos são descartados.
 const SAVE_VERSION = 2;

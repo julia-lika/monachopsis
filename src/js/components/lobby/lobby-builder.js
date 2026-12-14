@@ -8,7 +8,7 @@ import {
   LOBBY_SLIDES,
   LOBBY_TRAINING_WALLS,
   LOBBY_TV,
-} from '../../content/lobby-content.js?v=luz1';
+} from '../../content/lobby-content.js?v=luz2';
 
 // Tamanho do salão (map-generator.js publica o layout em window.LOBBY_LAYOUT).
 const LOBBY_SIZE = () => window.LOBBY_LAYOUT || { maxX: 7, maxZ: 11 };
@@ -52,6 +52,7 @@ function append(parent, attributes) {
 function addFurniture(parent, frame) {
   const furniture = document.createElement('a-entity');
   furniture.lobbyLayout = LOBBY_FURNITURE.filter(frame.fits).map((item) => ({ ...item, ...place(frame, item) }));
+  furniture.lobbyMetal = frame.metal;
   furniture.setAttribute('lobby-furniture', '');
   parent.appendChild(furniture);
 }
@@ -84,7 +85,7 @@ function addTv(parent, frame) {
   append(parent, {
     position: `${x} ${LOBBY_TV.y} ${z}`,
     rotation: `0 ${WALL_ROTATION[LOBBY_TV.wall]} 0`,
-    'entity-tv': '',
+    'entity-tv': frame.metal ? 'metal: true' : '',
   });
 }
 
@@ -230,14 +231,19 @@ function addFeatureLights(parent, frame) {
   holder.setObject3D('mesh', panels);
 }
 
-export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
+// `metal`: lobby do solo, a sala de metal do Project KV31 (teto em grade,
+// armários, canos, peças de metal e luz só nas partes importantes). No duo e
+// no vertical slice o lobby fica como antes, nas Backrooms.
+export function buildLobby(parent, origin, cellSize, { maxZ, metal = false } = {}) {
   const frame = lobbyFrame(origin, cellSize, maxZ);
+  frame.metal = metal;
   addFurniture(parent, frame);
   addComputer(parent, frame);
   addSlides(parent, frame);
   addTv(parent, frame);
   addTrainingWalls(parent, frame);
   addSigns(parent, frame);
+  if (!metal) return;
   addCeilingGrid(parent, frame);
   addLockers(parent, frame);
   addPipes(parent, frame);

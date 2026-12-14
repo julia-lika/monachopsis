@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz1';
-import { buildLobby } from './lobby/lobby-builder.js?v=luz1';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
+import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
 import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
@@ -332,7 +332,7 @@ AFRAME.registerComponent('quantum-map', {
     // Paredes em superposição continuam separadas porque mudam de material.
     superposed.forEach((wall) => this.addSuperposedWall(wall));
 
-    if (lobby) buildLobby(this.el, origin, cellSize, { maxZ: map.lobbyMaxZ });
+    if (lobby) buildLobby(this.el, origin, cellSize, { maxZ: map.lobbyMaxZ, metal: this.theme.id === 'lobby' });
 
     // Lobby do operador no duo: sem porta amarela (a porta do corredor fica no lugar).
     if ((this.data.stairsVisible || lobby) && !map.corridor) {
@@ -780,7 +780,7 @@ AFRAME.registerComponent('quantum-map', {
     door.setAttribute('class', 'door-yellow');
     // No lobby, o batente da porta de saída é de metal (lobby-metal.js); a
     // folha amarela continua a mesma.
-    if (this.mapInfo?.lobby) {
+    if (this.mapInfo?.lobby && this.theme.id === 'lobby') {
       door.addEventListener('model-loaded', () => {
         window.lobbyMetal?.applyToObject(door.getObject3D('mesh'), { filter: (node) => LOBBY_DOOR_CASING.has(node.name) });
       }, { once: true });

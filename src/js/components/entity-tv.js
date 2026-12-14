@@ -43,6 +43,8 @@ AFRAME.registerComponent('entity-tv', {
     // auto: segue o mapa/duo. pool: sempre o umibozu (CAM 07). bacteria: sempre
     // a Bactéria (CAM 03). O lobby do explorador no vertical slice tem uma de cada.
     feed: { type: 'string', default: 'auto' },
+    // Lobby do solo (sala de metal): gabinete no metal do lobby (lobby-metal.js).
+    metal: { type: 'boolean', default: false },
   },
 
   init() {
@@ -346,8 +348,7 @@ AFRAME.registerComponent('entity-tv', {
     cabinet.setAttribute('height', 0.74);
     cabinet.setAttribute('depth', 0.34);
     cabinet.setAttribute('position', '0 0 -0.17');
-    // Gabinete de metal, com o metal do lobby (lobby-metal.js).
-    cabinet.setAttribute('material', window.lobbyMetal?.ATTRIBUTE || 'color: #1a1a17; roughness: 0.6');
+    cabinet.setAttribute('material', (this.data.metal && window.lobbyMetal?.ATTRIBUTE) || 'color: #1a1a17; roughness: 0.6');
     this.el.appendChild(cabinet);
 
     const screen = document.createElement('a-plane');

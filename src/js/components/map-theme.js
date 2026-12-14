@@ -2,7 +2,7 @@
 // teto, luzes, céu e quais objetos aparecem. Fica na própria a-scene; o
 // phase-zero muda `name` a cada andar (o lobby é a sala de metal, LOBBY_THEME).
 // As paredes e a água são do quantum-map (atributo `theme`).
-import { mapTheme } from '../map-themes.js?v=luz1';
+import { mapTheme } from '../map-themes.js?v=luz2';
 
 AFRAME.registerComponent('map-theme', {
   schema: {

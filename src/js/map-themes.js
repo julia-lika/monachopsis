@@ -5,8 +5,8 @@
 // - poolrooms: Level 37, azulejo branco, luz fria e água rasa nas salas abertas
 //   (pacote "Backrooms Level 37 Poolrooms", Cenji).
 //
-// O lobby (andar 0, solo e duo) é a sala de metal do Project KV31 (LOBBY_THEME);
-// os andares do duo continuam no visual das Backrooms.
+// O lobby do solo é a sala de metal do Project KV31 (LOBBY_THEME); os lobbies
+// e os andares do duo e do vertical slice continuam no visual das Backrooms.
 
 export const DEFAULT_MAP = 'backrooms';
 
@@ -111,10 +111,12 @@ export function mapTheme(id) {
   return MAP_THEMES[normalizeMapId(id)];
 }
 
-// Qual visual o andar usa: o lobby é sempre a sala de metal; só o modo solo,
+// Qual visual o andar usa: o lobby do solo é a sala de metal; só o modo solo,
 // fora do lobby, troca de mapa.
 export function themeForFloor({ map, floor, solo }) {
-  if (floor === 0) return LOBBY_THEME.id;
+  // A sala de metal é só do lobby do solo; no duo e no vertical slice, os
+  // lobbies do operador e do explorador seguem nas Backrooms.
+  if (floor === 0) return solo ? LOBBY_THEME.id : DEFAULT_MAP;
   return solo && floor > 0 ? normalizeMapId(map) : DEFAULT_MAP;
 }
 

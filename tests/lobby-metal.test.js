@@ -25,16 +25,14 @@ test('lobby-metal.js carrega antes das peças que usam o metal', () => {
     .forEach((name) => assert.ok(at('lobby/lobby-metal.js') < at(name), name));
 });
 
-test('mesa do terminal, batente da saída, TV e postes do operador usam o metal', () => {
-  assert.match(read('src/js/components/lobby/lobby-furniture.js'), /piece === 'metalTable'\) window\.lobbyMetal\?\.applyToObject/);
-  assert.match(read('src/js/components/entity-tv.js'), /cabinet\.setAttribute\('material', window\.lobbyMetal\?\.ATTRIBUTE/);
+test('no solo, mesa do terminal, batente da saída e TV usam o metal', () => {
+  assert.match(read('src/js/components/lobby/lobby-furniture.js'), /piece === 'metalTable' && this\.el\.lobbyMetal\) window\.lobbyMetal\?\.applyToObject/);
+  assert.match(read('src/js/components/entity-tv.js'), /cabinet\.setAttribute\('material', \(this\.data\.metal && window\.lobbyMetal\?\.ATTRIBUTE\)/);
   const map = read('src/js/components/quantum-map.js');
   assert.match(map, /door_yellow_casing_r/);
   assert.doesNotMatch(map, /LOBBY_DOOR_CASING = new Set\([^)]*door_yellow_leaf/);
-  const operator = read('src/js/coop/operator-lobby.js');
-  ['post', 'plate', 'frame', 'stand', 'pedestal'].forEach((part) => {
-    assert.match(operator, new RegExp(`${part}\\.setAttribute\\('material', metal\\(`), part);
-  });
+  // No duo e no vertical slice, o lobby segue nas Backrooms: nada de metal no operador.
+  assert.doesNotMatch(read('src/js/coop/operator-lobby.js'), /lobbyMetal/);
 });
 
 test('o lobby inteiro é a sala de metal: tudo no cinza do modelo, sem textura', async () => {
@@ -55,7 +53,7 @@ test('o lobby inteiro é a sala de metal: tudo no cinza do modelo, sem textura',
 
 test('teto em grade, armários e canos de metal no lobby', () => {
   const builder = read('src/js/components/lobby/lobby-builder.js');
-  assert.match(builder, /addCeilingGrid\(parent, frame\);\n  addLockers\(parent, frame\);\n  addPipes\(parent, frame\);\n  addFeatureLights\(parent, frame\);\n\}/);
+  assert.match(builder, /if \(!metal\) return;\n  addCeilingGrid\(parent, frame\);\n  addLockers\(parent, frame\);\n  addPipes\(parent, frame\);\n  addFeatureLights\(parent, frame\);\n\}/);
   assert.match(builder, /window\.lobbyMetal\?\.ATTRIBUTE/);
 });
 
@@ -70,4 +68,12 @@ test('lobby na penumbra, com luz só nas partes importantes', async () => {
     .forEach((name) => assert.ok(names.includes(name), name));
   // Fita no escuro: as luzes do lobby não são da fita, então ela as apaga.
   assert.doesNotMatch(read('src/js/components/lobby/lobby-builder.js'), /userData\.training/);
+});
+
+test('só o lobby do solo é a sala de metal; duo e vertical slice seguem nas Backrooms', async () => {
+  const { themeForFloor } = await import('../src/js/map-themes.js');
+  assert.equal(themeForFloor({ map: 'backrooms', floor: 0, solo: true }), 'lobby');
+  assert.equal(themeForFloor({ map: 'backrooms', floor: 0, solo: false }), 'backrooms');
+  assert.match(read('src/js/components/quantum-map.js'), /metal: this\.theme\.id === 'lobby'/);
+  assert.match(read('src/js/components/quantum-map.js'), /this\.mapInfo\?\.lobby && this\.theme\.id === 'lobby'/);
 });
