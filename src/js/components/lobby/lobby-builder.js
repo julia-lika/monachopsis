@@ -3,11 +3,12 @@
 import {
   LOBBY_COMPUTER,
   LOBBY_FURNITURE,
+  LOBBY_LIGHTS,
   LOBBY_SIGNS,
   LOBBY_SLIDES,
   LOBBY_TRAINING_WALLS,
   LOBBY_TV,
-} from '../../content/lobby-content.js?v=20261214-ciano1';
+} from '../../content/lobby-content.js?v=luz1';
 
 // Tamanho do salão (map-generator.js publica o layout em window.LOBBY_LAYOUT).
 const LOBBY_SIZE = () => window.LOBBY_LAYOUT || { maxX: 7, maxZ: 11 };
@@ -199,6 +200,36 @@ function addPipes(parent, frame) {
   }));
 }
 
+// Luz baixa no lobby: a luz geral do tema é fraca (LOBBY_THEME) e só as partes
+// importantes acendem (LOBBY_LIGHTS). Cada uma é uma luz pontual curta (o
+// orçamento de luzes do vr-performance.js acende só as mais próximas) e uma
+// luminária acesa no teto; todas as luminárias são uma InstancedMesh só.
+// Na fita de treinamento no escuro, a fita apaga estas luzes e as luminárias
+// e acende as dela, peça por peça; no fim da fita, estas voltam.
+const SPOT = { color: '#fff3dc', intensity: 2.2, distance: 3.2, decay: 1.4, height: 2.45, panel: 0.62 };
+
+function addFeatureLights(parent, frame) {
+  const lights = LOBBY_LIGHTS
+    .filter((light) => frame.fits(light) && (!light.training || frame.maxZ >= 10))
+    .map((light) => ({ ...light, ...(light.wall || light.cellX == null ? place(frame, light) : { x: frame.at(light.cellX), z: frame.at(light.cellZ) }) }));
+  const holder = append(parent, { class: 'lobby-feature-lights' });
+  lights.forEach(({ x, z, color, name }) => {
+    const light = new THREE.PointLight(color || SPOT.color, SPOT.intensity, SPOT.distance, SPOT.decay);
+    light.position.set(x, SPOT.height, z);
+    light.name = `lobby-luz-${name}`;
+    holder.object3D.add(light);
+  });
+  const panels = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(SPOT.panel, SPOT.panel).rotateX(Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#fffaf0', side: THREE.DoubleSide }),
+    lights.length,
+  );
+  const matrix = new THREE.Matrix4();
+  lights.forEach(({ x, z }, i) => panels.setMatrixAt(i, matrix.makeTranslation(x, ROOM_HEIGHT - GRID.depth - 0.005, z)));
+  panels.name = 'lobby-luminarias';
+  holder.setObject3D('mesh', panels);
+}
+
 export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
   const frame = lobbyFrame(origin, cellSize, maxZ);
   addFurniture(parent, frame);
@@ -210,4 +241,5 @@ export function buildLobby(parent, origin, cellSize, { maxZ } = {}) {
   addCeilingGrid(parent, frame);
   addLockers(parent, frame);
   addPipes(parent, frame);
+  addFeatureLights(parent, frame);
 }

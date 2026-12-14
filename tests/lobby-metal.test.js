@@ -55,6 +55,19 @@ test('o lobby inteiro é a sala de metal: tudo no cinza do modelo, sem textura',
 
 test('teto em grade, armários e canos de metal no lobby', () => {
   const builder = read('src/js/components/lobby/lobby-builder.js');
-  assert.match(builder, /addCeilingGrid\(parent, frame\);\n  addLockers\(parent, frame\);\n  addPipes\(parent, frame\);\n\}/);
+  assert.match(builder, /addCeilingGrid\(parent, frame\);\n  addLockers\(parent, frame\);\n  addPipes\(parent, frame\);\n  addFeatureLights\(parent, frame\);\n\}/);
   assert.match(builder, /window\.lobbyMetal\?\.ATTRIBUTE/);
+});
+
+test('lobby na penumbra, com luz só nas partes importantes', async () => {
+  const { LOBBY_THEME } = await import('../src/js/map-themes.js');
+  const { LOBBY_LIGHTS } = await import('../src/js/content/lobby-content.js');
+  assert.ok(LOBBY_THEME.ambient.intensity <= 0.1);
+  assert.ok(LOBBY_THEME.hemisphere.intensity <= 0.1);
+  assert.equal(LOBBY_THEME.fixtures.intensity, 0);
+  const names = LOBBY_LIGHTS.map((light) => light.name);
+  ['computador', 'estacao-qlink', 'estacao-visor', 'estacao-qps', 'parede-ciano', 'parede-roxa', 'saida', 'tv-entidade']
+    .forEach((name) => assert.ok(names.includes(name), name));
+  // Fita no escuro: as luzes do lobby não são da fita, então ela as apaga.
+  assert.doesNotMatch(read('src/js/components/lobby/lobby-builder.js'), /userData\.training/);
 });

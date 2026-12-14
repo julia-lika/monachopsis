@@ -79,7 +79,8 @@ export const LOBBY_THEME = {
   wallColor: KV31_GREY,
   wallTile: 1,
   baseboardColor: KV31_GREY,
-  lightPanel: { texture: null, color: '#ffffff' },
+  // Luminárias do teto apagadas: só as das partes importantes acendem.
+  lightPanel: { texture: null, color: '#3c3c3c' },
   floor: {
     src: '', repeat: '1 1', normalMap: '', normalTextureRepeat: '1 1',
     normalScale: '1 1', roughness: 1, metalness: 0, color: KV31_GREY,
@@ -88,14 +89,17 @@ export const LOBBY_THEME = {
   superposedTexture: '',
   wallRoughness: 1,
   wallMetalness: 0,
-  ambient: { color: '#ffffff', intensity: 0.42 },
-  hemisphere: { color: '#ffffff', groundColor: '#3a3a3a', intensity: 0.3 },
+  // Penumbra: dá para ver a sala, mas a luz está nas partes importantes
+  // (LOBBY_LIGHTS, lobby-builder.js).
+  ambient: { color: '#d8dde2', intensity: 0.09 },
+  hemisphere: { color: '#ffffff', groundColor: '#202020', intensity: 0.07 },
   fixtureColor: '#ffffff',
   fogColor: '#0b0b0b',
   skyColor: '#0b0b0b',
   water: false,
   wallHeight: 2.8,
-  fixtures: { height: 2.6, distance: 6, intensity: 1.1 },
+  // As luzes que seguem o jogador ficam apagadas no lobby.
+  fixtures: { height: 2.6, distance: 6, intensity: 0 },
 };
 
 export function normalizeMapId(id) {

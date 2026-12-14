@@ -88,3 +88,22 @@ export const LOBBY_TRAINING_WALLS = [
     hint: 'Ligue o visor (pinça na testa no VR, Z no PC) e passe quando ela ficar transparente.',
   },
 ];
+
+// Luz do lobby: a sala fica na penumbra e só as partes importantes têm uma poça
+// de luz, cada uma com a sua luminária acesa no teto (lobby-builder.js). A cor
+// das paredes de treino puxa para a cor delas. `cellX` sem `wall` = no salão;
+// `training: true` = dentro da sala de treino (só existe no lobby inteiro).
+export const LOBBY_LIGHTS = [
+  { name: 'computador', cellX: 2.9, cellZ: 1.35 },
+  { name: 'terminal', wall: 'right', inset: 0.6, cellZ: 1.66 },
+  { name: 'estacao-qlink', wall: 'left', inset: 0.62, cellZ: 4.2 },
+  { name: 'agua-de-amendoa', wall: 'right', inset: 0.55, cellZ: 4.2 },
+  { name: 'estacao-visor', wall: 'left', inset: 0.62, cellZ: 6.7 },
+  { name: 'parede-ciano', wall: 'right', inset: 0.9, cellZ: 6.5, color: '#a8fff0' },
+  { name: 'tv-entidade', wall: 'right', inset: 0.7, cellZ: 8.6 },
+  { name: 'estacao-qps', wall: 'left', inset: 0.62, cellZ: 9.2 },
+  { name: 'parede-roxa', wall: 'right', inset: 0.9, cellZ: 10, color: '#dcbcff' },
+  { name: 'telao', wall: 'far', inset: 0.9, cellX: 2.5 },
+  { name: 'saida', wall: 'far', inset: 0.8, cellX: 5 },
+  { name: 'sala-de-treino', cellX: 10, cellZ: 8, training: true },
+];

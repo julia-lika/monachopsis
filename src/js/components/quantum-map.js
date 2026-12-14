@@ -1,6 +1,6 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=sala-metal2';
-import { buildLobby } from './lobby/lobby-builder.js?v=sala-metal2';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz1';
+import { buildLobby } from './lobby/lobby-builder.js?v=luz1';
 import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
