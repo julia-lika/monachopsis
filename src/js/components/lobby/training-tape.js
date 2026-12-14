@@ -1184,7 +1184,7 @@ AFRAME.registerComponent('training-tape', {
       if (partnerOk && !this.partnerNoticed) {
         this.partnerNoticed = true;
         if (!this.readySelf) {
-          window.tutorialSfx('done');
+          window.tutorialSfx('step');
           const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
           this.el.sceneEl.emit('interaction-hint', { text: `O ${other} ESTÁ PRONTO — Aperte PRONTO para começar a fita.`, tutorial: true });
         }

@@ -392,7 +392,8 @@ AFRAME.registerComponent('coop-tutorial', {
     const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
     this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
     // Passo novo do tutorial: o som atari (training-tape.js), só na primeira vez.
-    if (firstTime) window.tutorialSfx?.('step');
+    // Com a fita na tela (ou esperando começar) quem toca os sons é ela.
+    if (firstTime && !document.querySelector('[training-tape]')) window.tutorialSfx?.('step');
   },
 
   // Manda ao host quantas peças o operador já examinou. Ao completar, avisa.
@@ -408,8 +409,8 @@ AFRAME.registerComponent('coop-tutorial', {
     if (host?.setExamined && key !== this.examinedSent) {
       const first = this.examinedSent === '';
       this.examinedSent = key;
-      // Mais uma peça examinada: o som de passo cumprido.
-      if (!first && done > (this.doneCount ?? 0)) window.tutorialSfx?.('done');
+      // Sem som aqui: o som de passo cumprido é só da fita de treinamento
+      // (training-tape.js), quando o passo atual dela é concluído.
       this.doneCount = done;
       host.setExamined(done, total, missing);
       if (done >= total) {
