@@ -9,6 +9,8 @@ const POOL_WATER_LEVEL = 0.15;
 const POOL_DEPTH = 8;
 
 const LOBBY_RESPAWN_MS = 10000;
+// Peças do door-yellow.glb que formam o batente (a folha fica de fora).
+const LOBBY_DOOR_CASING = new Set(['door_yellow', 'door_yellow_casing_r', 'door_yellow_casing_top']);
 
 // ---------- água das Poolrooms: ondas e ondulações que se espalham ----------
 // Tudo no shader (sem geometria extra, leve para o Quest): umas ondas fracas
@@ -753,6 +755,13 @@ AFRAME.registerComponent('quantum-map', {
     door.setAttribute('gltf-model', '#door-yellow-model');
     door.setAttribute('door-proximity-animation', 'target: #player-head; radius: 2.5');
     door.setAttribute('class', 'door-yellow');
+    // No lobby, o batente da porta de saída é de metal (lobby-metal.js); a
+    // folha amarela continua a mesma.
+    if (this.mapInfo?.lobby) {
+      door.addEventListener('model-loaded', () => {
+        window.lobbyMetal?.applyToObject(door.getObject3D('mesh'), { filter: (node) => LOBBY_DOOR_CASING.has(node.name) });
+      }, { once: true });
+    }
     stairs.appendChild(door);
 
     // Escuridão: uma caixa preta por dentro, no vão da parede atrás da porta.

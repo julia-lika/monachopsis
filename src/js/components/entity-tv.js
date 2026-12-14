@@ -346,7 +346,8 @@ AFRAME.registerComponent('entity-tv', {
     cabinet.setAttribute('height', 0.74);
     cabinet.setAttribute('depth', 0.34);
     cabinet.setAttribute('position', '0 0 -0.17');
-    cabinet.setAttribute('material', 'color: #1a1a17; roughness: 0.6');
+    // Gabinete de metal, com o metal do lobby (lobby-metal.js).
+    cabinet.setAttribute('material', window.lobbyMetal?.ATTRIBUTE || 'color: #1a1a17; roughness: 0.6');
     this.el.appendChild(cabinet);
 
     const screen = document.createElement('a-plane');

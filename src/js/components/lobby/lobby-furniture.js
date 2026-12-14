@@ -71,6 +71,8 @@ AFRAME.registerComponent('lobby-furniture', {
       // Mesas das estações de equipamento (o duo esconde as que ficam vazias).
       if (wall === 'left' && piece === 'desk') group.userData.stationZ = cellZ;
       this.el.object3D.add(group);
+      // A mesa de metal do terminal usa o metal do lobby (lobby-metal.js).
+      if (piece === 'metalTable') window.lobbyMetal?.applyToObject(group);
     });
   },
 });

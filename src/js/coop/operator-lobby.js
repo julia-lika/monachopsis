@@ -31,6 +31,9 @@ const SLIDES_CELL_Z = 4.4;
 // nasce olhando para o telão, para ver o partygoer chegando sem sair do lugar.
 const TV = { cellX: 1.85, y: 1.42 };
 const SLIDES_Y = 1.6;
+// Postes, pedestal e moldura do monitor com o metal do lobby (lobby-metal.js);
+// sem ele, ficam com o cinza escuro de antes.
+const metal = (fallback) => window.lobbyMetal?.ATTRIBUTE || fallback;
 // Tamanho lógico do desenho; a textura tem 1,6x mais pixels para ficar nítida
 // no headset.
 const CANVAS_W = 1280;
@@ -211,13 +214,13 @@ AFRAME.registerComponent('operator-lobby', {
     post.setAttribute('radius', 0.035);
     post.setAttribute('height', 1.0);
     post.setAttribute('position', '0 0.5 0');
-    post.setAttribute('material', 'color: #23262a; metalness: 0.55; roughness: 0.4');
+    post.setAttribute('material', metal('color: #23262a; metalness: 0.55; roughness: 0.4'));
     mic.appendChild(post);
     const plate = document.createElement('a-cylinder');
     plate.setAttribute('radius', 0.13);
     plate.setAttribute('height', 0.03);
     plate.setAttribute('position', '0 1.01 0');
-    plate.setAttribute('material', 'color: #15171a; metalness: 0.5; roughness: 0.45');
+    plate.setAttribute('material', metal('color: #15171a; metalness: 0.5; roughness: 0.45'));
     mic.appendChild(plate);
     const button = document.createElement('a-cylinder');
     button.classList.add('clickable');
@@ -292,13 +295,13 @@ AFRAME.registerComponent('operator-lobby', {
     frame.setAttribute('height', height + 0.08);
     frame.setAttribute('depth', 0.05);
     frame.setAttribute('position', '0 0 -0.03');
-    frame.setAttribute('material', 'color: #15171a; metalness: 0.5; roughness: 0.45');
+    frame.setAttribute('material', metal('color: #15171a; metalness: 0.5; roughness: 0.45'));
     monitor.appendChild(frame);
     const stand = document.createElement('a-cylinder');
     stand.setAttribute('radius', 0.035);
     stand.setAttribute('height', 0.62);
     stand.setAttribute('position', `0 ${-height / 2 - 0.3} -0.05`);
-    stand.setAttribute('material', 'color: #15171a; metalness: 0.6; roughness: 0.4');
+    stand.setAttribute('material', metal('color: #15171a; metalness: 0.6; roughness: 0.4'));
     monitor.appendChild(stand);
     this.texture = new THREE.CanvasTexture(this.canvas);
     if ('colorSpace' in this.texture) this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -321,7 +324,7 @@ AFRAME.registerComponent('operator-lobby', {
     pedestal.setAttribute('radius', 0.26);
     pedestal.setAttribute('height', 0.96);
     pedestal.setAttribute('position', '0 0.48 0');
-    pedestal.setAttribute('material', 'color: #23262a; metalness: 0.55; roughness: 0.4');
+    pedestal.setAttribute('material', metal('color: #23262a; metalness: 0.55; roughness: 0.4'));
     station.appendChild(pedestal);
     const rim = document.createElement('a-cylinder');
     rim.setAttribute('radius', 0.2);

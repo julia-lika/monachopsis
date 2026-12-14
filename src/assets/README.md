@@ -19,6 +19,22 @@ resized from the 4K originals so they load fast and fit in the Quest's memory:
 Attribution: Yasu / @mvyasu
 Source: https://mvyasu.itch.io/backrooms-material-pack
 
+## Project KV31 (The Backrooms): lobby metal
+
+`textures/metal/lobby-metal.jpg` uses the metal colours of "Project KV31 (The
+Backrooms)" by LC_3D, licensed CC BY 4.0. The model only has flat colours (no
+image textures, no UVs), so `tools/gen-lobby-metal.py` turns its matte grey
+(`color_12568524`) and shiny light grey (`color_14541540`) into a tileable
+brushed metal: 256 px, 7 KB, one shared material (`js/components/lobby/lobby-metal.js`).
+The 3 MB model itself is not shipped.
+
+Used on: the metal table under the lobby terminal, the casing of the lobby exit
+door, the CRT cabinet of the entity TVs and, in the operator's lobby, the mic
+post, the monitor frame and stand, and the equipment pedestal.
+
+Attribution: LC_3D
+Source: https://sketchfab.com/3d-models/project-kv31-the-backrooms-8a0e067e92f941a0905863f12f0f7ee1
+
 ## Game Ready Backrooms Asset Pack Vol. 2
 
 `models/backrooms-vol2.glb` comes from Oxygen's pack. The itch.io page lists
