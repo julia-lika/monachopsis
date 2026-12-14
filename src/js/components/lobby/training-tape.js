@@ -90,6 +90,10 @@ const WALK_METERS = 1.5;
 // Olhar ao redor: quanto a cabeça precisa girar no total (rad, ~85°).
 const LOOK_SPAN = 1.5;
 const CHECK_SHOW_MS = 1600;
+// Quanto tempo um aviso do jogo fica na faixa de cima antes de ela voltar ao passo.
+const NOTICE_MS = 4000;
+// Tempo mínimo de um aviso antes de o próximo tomar o lugar dele.
+const NOTICE_MIN_MS = 2500;
 // Faixa "SUA VEZ" (o mesmo canvas no desktop, em cima da tela, e no VR).
 const OVERLAY = { width: 640, height: 200 };
 // VR: a fita fica no mundo, a uma distância confortável, ocupando a maior
@@ -380,11 +384,6 @@ function commands(chapter) {
   return chapter.cmd;
 }
 
-// Uma linha só (legenda): o que fazer e como, no VR e no PC.
-function fullWaitText(chapter) {
-  const cmd = commands(chapter);
-  return cmd ? `${waitText(chapter)}. VR: ${cmd.vr.toLowerCase()} · PC: ${cmd.pc}` : waitText(chapter);
-}
 
 // Single player: o arquivo da missão aberto no computador segura a fita (ela
 // não volta por cima do texto). Quem fecha é o jogador, quando terminar de ler.
@@ -628,6 +627,7 @@ AFRAME.registerComponent('training-tape', {
     this.snapTape = true;
 
     this.startBlackout();
+    window.trainingTapeNotice = (message) => this.showNotice(message);
     window.trainingBlackout = {
       active: () => this.blackout,
       // Peça da trava do operador ainda escondida no escuro (sem seta para ela).
@@ -843,7 +843,7 @@ AFRAME.registerComponent('training-tape', {
     const dt = Math.min(0.1, (delta || 16) / 1000);
     const reading = briefingOpen(this.data.role);
     const turn = this.state === 'waiting' || this.state === 'partner' || this.state === 'ready' || reading;
-    const bannerOn = turn || performance.now() < this.checkUntil;
+    const bannerOn = turn || performance.now() < this.checkUntil || this.noticeActive();
     this.updateFocus(turn && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
 
     this.dom.style.display = vr ? 'none' : 'block';
@@ -1035,8 +1035,31 @@ AFRAME.registerComponent('training-tape', {
     // Avisa o jogo (phase-zero.js): depois da parede roxa o visor desliga e a
     // energia enche, para o salto da parede ciano e o QPS no escuro.
     this.el.sceneEl.emit('training-step-passed', { role: this.data.role, check: chapter.check });
-    const text = chapter.done ? `✓ ${label} — ${chapter.done}` : `✓ ${label}`;
-    this.el.sceneEl.emit('interaction-hint', { text, tutorial: true });
+    // O ✓ já aparece na faixa de cima; a nota extra (done) vem logo depois dele.
+    if (chapter.done) window.setTimeout(() => this.showNotice(`FEITO — ${chapter.done}`), CHECK_SHOW_MS);
+  },
+
+  // Aviso do jogo (setHint em phase-zero.js) na faixa de cima, no lugar da
+  // legenda de baixo. "TÍTULO — texto" vira título e texto.
+  showNotice(message) {
+    if (tapeDone[this.data.role]) return false;
+    const text = String(message || '').trim();
+    if (!text) return true;
+    // Com o arquivo da missão aberto, a faixa fica no "Leia com calma".
+    if (briefingOpen(this.data.role)) return true;
+    const split = text.match(/^(.{2,40}?)\s+—\s+(.+)$/s);
+    const notice = { title: split ? split[1] : '', body: split ? split[2] : text };
+    // Dois avisos quase juntos (o salto e a placa da parede ao chegar): o
+    // segundo espera o primeiro ser lido, em vez de apagá-lo na hora.
+    const now = performance.now();
+    if (this.noticeActive() && now - this.notice.shownAt < NOTICE_MIN_MS) {
+      this.nextNotice = notice;
+      this.notice.until = Math.min(this.notice.until, this.notice.shownAt + NOTICE_MIN_MS);
+      return true;
+    }
+    this.nextNotice = null;
+    this.notice = { ...notice, shownAt: now, until: now + NOTICE_MS };
+    return true;
   },
 
   // Este jogador apertou PRONTO: avisa o parceiro (e repete até a fita começar).
@@ -1140,7 +1163,6 @@ AFRAME.registerComponent('training-tape', {
       // Fim do trecho sem o comando: a fita para e espera.
       this.state = 'waiting';
       this.video.pause();
-      this.el.sceneEl.emit('interaction-hint', { text: `Sua vez: ${fullWaitText(chapter)}`, tutorial: true });
     }
     if (this.state === 'waiting' && this.passed.has(chapter?.check) && nowMs > this.checkUntil - CHECK_SHOW_MS / 2) {
       this.state = 'playing';
@@ -1171,7 +1193,8 @@ AFRAME.registerComponent('training-tape', {
     const missing = partner ? waitingFor(this.data.role) : null;
     const left = missing === 'ESPECTADOR' ? spectatorSecondsLeft() : 0;
     const reading = briefingOpen(this.data.role) && !checking;
-    const key = `${reading}:${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? `${waitText(this.chapter)}|${JSON.stringify(commands(this.chapter))}` : this.checkText}`;
+    const notice = this.noticeActive() && !reading && !ready && !partner ? this.notice : null;
+    const key = `${notice ? `${notice.title}|${notice.body}` : ''}:${reading}:${ready}:${this.readySelf}:${partnerOk}:${vrMode}:${partner}:${missing}:${left}:${code}:${checking}:${waiting}:${(waiting || partner) && blinkOn}:${waiting ? `${waitText(this.chapter)}|${JSON.stringify(commands(this.chapter))}` : this.checkText}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const ctx = this.overlayCanvas.getContext('2d');
@@ -1179,7 +1202,7 @@ AFRAME.registerComponent('training-tape', {
     ctx.clearRect(0, 0, width, height);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (!waiting && !checking && !partner && !ready && !reading) {
+    if (!waiting && !checking && !partner && !ready && !reading && !notice) {
       this.overlayTexture.needsUpdate = true;
       return;
     }
@@ -1216,6 +1239,11 @@ AFRAME.registerComponent('training-tape', {
       ctx.fillStyle = '#7fbf95';
       ctx.font = '18px monospace';
       ctx.fillText(missing === 'ESPECTADOR' ? `A FITA COMEÇA SEM O ESPECTADOR EM ${left} S` : 'A FITA COMEÇA COM OS DOIS JOGADORES E O ESPECTADOR NA SALA', width / 2, 166, width - 40);
+    } else if (notice) {
+      ctx.fillStyle = '#39ff88';
+      ctx.font = 'bold 34px monospace';
+      ctx.fillText(notice.title ? this.humanize(notice.title) : 'Aviso', width / 2, 40, width - 40);
+      this.drawWrapped(ctx, notice.body, 118, 26, 3);
     } else if (reading) {
       ctx.fillStyle = '#39ff88';
       ctx.font = 'bold 36px monospace';
@@ -1256,7 +1284,22 @@ AFRAME.registerComponent('training-tape', {
   },
 
   // Texto em até duas linhas centradas em y (sem espremer frases longas).
-  drawWrapped(ctx, text, y, size) {
+  noticeActive() {
+    const now = performance.now();
+    if (this.nextNotice && (!this.notice || now >= this.notice.until)) {
+      this.notice = { ...this.nextNotice, shownAt: now, until: now + NOTICE_MS };
+      this.nextNotice = null;
+    }
+    return Boolean(this.notice && now < this.notice.until);
+  },
+
+  // "SALTO DE FASE" vira "Salto de fase" (o título dos avisos vem em caixa alta).
+  humanize(title) {
+    const lower = title.toLocaleLowerCase('pt-BR');
+    return lower.charAt(0).toLocaleUpperCase('pt-BR') + lower.slice(1);
+  },
+
+  drawWrapped(ctx, text, y, size, maxLines = 2) {
     const { width } = this.overlayCanvas;
     ctx.fillStyle = '#e8e2c4';
     ctx.font = `bold ${size}px monospace`;
@@ -1266,7 +1309,7 @@ AFRAME.registerComponent('training-tape', {
     words.forEach((word) => {
       const line = lines[lines.length - 1];
       const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width > max && line && lines.length < 2) lines.push(word);
+      if (ctx.measureText(next).width > max && line && lines.length < maxLines) lines.push(word);
       else lines[lines.length - 1] = next;
     });
     const gap = size + 4;

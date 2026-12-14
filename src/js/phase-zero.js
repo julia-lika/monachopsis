@@ -272,6 +272,13 @@ const lobbyHint = () => {
 const TUTORIAL_HOLD_MS = 7000;
 
 function setHint(message) {
+  // Durante a fita de treinamento a legenda de baixo some: o aviso vai para a
+  // faixa de cima ("Sua vez", training-tape.js).
+  if (window.trainingTapeNotice?.(message)) {
+    window.clearTimeout(elements['desktop-hint'].components['auto-hide']?.timer);
+    elements['desktop-hint'].object3D.visible = false;
+    return;
+  }
   // Objeto (não string): o texto pode conter ";" sem quebrar o atributo.
   elements['desktop-hint'].setAttribute('canvas-text', {
     value: message, align: 'center', color: '#39ff88', width: 1.2, style: 'subtitle',
