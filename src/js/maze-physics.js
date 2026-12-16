@@ -148,6 +148,14 @@ export function observeSuperposedWalls(world, x, z, radius = PLAYER_RADIUS, time
   const measured = [];
   touching.forEach((key) => {
     if (world.collapsed.has(key) || world.measuredClosed.has(key)) return;
+    // Saída garantida (training-tape.js): o explorador do duo dentro da sala de
+    // treino, com o visor ligado, sempre consegue voltar pela parede roxa.
+    if (world.forceOpen?.has(key)) {
+      world.collapsed.add(key);
+      const [cx, cz] = key.split(',').map(Number);
+      measured.push({ x: cx, z: cz, open: true, probability: 1, partner: partnerOf(system, key) });
+      return;
+    }
     const probability = openProbability(system, key);
     const bit = measureWall(system, key);
     if (bit === 1) world.collapsed.add(key);

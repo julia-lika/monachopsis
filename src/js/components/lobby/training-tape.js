@@ -63,7 +63,7 @@ const TAPE_CHAPTERS = {
     { start: 39.83, end: 48.66, check: 'qmic', wait: 'Desligue e ligue de novo o microfone', cmd: { vr: 'Botão MIC do relógio', pc: 'Tecla V' } },
     { start: 48.66, end: 56.15, check: 'visor', wait: 'Ligue o Visor Zeta', cmd: VISOR_CMD },
     { start: 56.15, end: 66.52, check: 'purple', wait: 'Passe pela parede roxa quando ela abrir', cmd: { vr: 'Ande até ela', pc: 'Ande até ela' }, reveal: 'purple' },
-    { start: 66.52, end: 73.88 },
+    { start: 66.52, end: 73.88, check: 'purple-back', wait: 'Agora volte para o salão pela parede roxa', cmd: { vr: 'Visor ligado, ande até ela', pc: 'Z liga o visor, ande até ela' }, reveal: 'purple' },
     { start: 73.88, end: 83.29, reveal: 'tv-pool' },
     { start: 83.29, end: 90.03, reveal: 'tv-bacteria' },
     { start: 90.03, end: 96.11, reveal: 'repellent' },
@@ -289,11 +289,26 @@ function explorerRoomCell() {
     z: Math.round((rig.position.z - world.origin) / world.cellSize),
   };
 }
+// Dentro da sala de treino com o Visor Zeta ligado, a parede roxa sempre dá
+// passagem (maze-physics.js world.forceOpen): ninguém fica preso lá, nem
+// durante a fita nem depois. Fora da sala ela volta a ser sorteada.
+function syncTrainingRoomExit() {
+  const world = window.quantumWorld;
+  if (!world?.superposed) return;
+  const coop = window.quantumCoop;
+  const inLobby = coop?.active && coop.role === 'explorer' && coop.kind === 'lobby' && (window.quantumPlayer?.floor ?? 0) === 0;
+  const keys = inLobby && playerSide() === 'room' && window.quantumPlayer?.visor
+    ? [...world.superposed.keys()].filter((key) => Number(key.split(',')[0]) === 8)
+    : [];
+  world.forceOpen = keys.length ? new Set(keys) : null;
+}
+
 function watchTrainingRoomExit() {
   if (roomHintTimer) return;
   // A primeira pista vem uns segundos depois do "FIM DA FITA".
   let lastHint = performance.now() - ROOM_HINT_MS + 3500;
   roomHintTimer = window.setInterval(() => {
+    syncTrainingRoomExit();
     const coop = window.quantumCoop;
     const cell = explorerRoomCell();
     const inLobby = coop?.active && coop.kind === 'lobby' && (window.quantumPlayer?.floor ?? 0) === 0;
@@ -365,6 +380,8 @@ const TAPE_CHECKS = {
     const z = Math.round((rig.position.z - world.origin) / world.cellSize);
     return x >= 9 && x <= 11 && z >= 6 && z <= 10;
   },
+  // Voltou da sala de treino para o salão (a fita segue com ele do lado de fora).
+  'purple-back': () => playerSide() === 'hall',
   // Pegou o relógio na mesa e olhou para ele (pulso no rosto no VR, H no
   // desktop). Sem o relógio, o botão MIC do passo seguinte não aparece no VR.
   qlink: (s) => Boolean(window.quantumPlayer?.gear?.qlink) && (
@@ -460,7 +477,7 @@ const CONCEALED = {
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
 // Recurso em destaque enquanto a fita espera cada comando.
-const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple',
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple', 'purple-back': 'purple',
   read: 'computer', visor: 'visor-item', qps: 'qps-item', 'cross-purple': 'purple', 'cross-cyan': 'cyan' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
@@ -1202,6 +1219,7 @@ AFRAME.registerComponent('training-tape', {
     this.seenLobby = true;
     const nowMs = performance.now();
     this.applyBlackout(nowMs);
+    if (this.data.role === 'explorer') syncTrainingRoomExit();
     if (partnerSkipped(this.data.role) && !this.partnerSkipNoticed) {
       this.partnerSkipNoticed = true;
       const other = this.data.role === 'operator' ? 'O EXPLORADOR' : 'O OPERADOR';
