@@ -160,6 +160,8 @@ AFRAME.registerComponent('swim-controller', {
     const player = window.quantumPlayer || {};
     const rig = this.el.object3D;
     const dt = Math.min(0.1, (delta || 16) / 1000);
+    // Noclip entre andares (noclip-fall.js): a altura do rig é da animação.
+    if (this.el.components['noclip-fall']?.running) return;
     const deep = this.inDeepWater();
     // Menu aberto ou transição: congela onde está (não afunda nem se afoga).
     if (deep && !player.active) return;

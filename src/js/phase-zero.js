@@ -779,6 +779,27 @@ function bindControls() {
   });
 }
 
+// Passagem de um andar para o outro: o jogador "noclipa" (noclip-fall.js):
+// atravessa o chão, fica no escuro enquanto `swap` monta o andar novo e cai do
+// teto dele. Sem o componente, volta ao fade preto com letreiro.
+function floorPassage(swap, done) {
+  const noclip = document.getElementById('player')?.components['noclip-fall'];
+  if (noclip) {
+    noclip.noclip(swap).then(done);
+    return;
+  }
+  document.body.classList.add('floor-transition');
+  elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 });
+  window.setTimeout(() => {
+    try {
+      swap();
+    } finally {
+      document.body.classList.remove('floor-transition');
+      done();
+    }
+  }, 900);
+}
+
 function transitionToNextFloor() {
   if (operatorMode()) {
     setHint('Você fica aqui. Quem desce é o explorador.');
@@ -791,19 +812,12 @@ function transitionToNextFloor() {
     if (transitioning) return;
     transitioning = true;
     window.quantumPlayer.active = false;
-    setHint('DESCENDO — Preparando o próximo andar...');
-    document.body.classList.add('floor-transition');
-    elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 });
-    window.setTimeout(() => {
-      try {
-        enterFreeRoamFloor(nextFreeRoamFloor(freeRoam, game.current.floor));
-      } finally {
-        document.body.classList.remove('floor-transition');
-        transitioning = false;
-        window.quantumPlayer.active = isActive();
-        document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
-      }
-    }, 900);
+    setHint('NOCLIP — O chão cedeu...');
+    floorPassage(() => enterFreeRoamFloor(nextFreeRoamFloor(freeRoam, game.current.floor)), () => {
+      transitioning = false;
+      window.quantumPlayer.active = isActive();
+      document.querySelector('[floor-transition]')?.components['floor-transition']?.reset();
+    });
     return;
   }
   // Cooperativo: o operador confere a porta e manda a próxima fase.
@@ -858,11 +872,9 @@ function transitionToNextFloor() {
   window.quantumPlayer.active = false;
   game.current = markStairsReached(game.current);
   persistProgress();
-  setHint('DESCENDO — Preparando o próximo andar...');
-  document.body.classList.add('floor-transition');
-  elements['backrooms-scene'].emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 });
+  setHint('NOCLIP — O chão cedeu...');
 
-  window.setTimeout(() => {
+  floorPassage(() => {
     // O andar novo nasce de uma medição tirada do banco gravado.
     const nextBits = window.drawFloorBitstring?.(game.current.floor + 1) || initialBits;
     game.current = advanceFloor(game.current, nextBits);
@@ -870,14 +882,15 @@ function transitionToNextFloor() {
     resetPlayerPosition();
     syncMap();
     persistProgress();
-    document.body.classList.remove('floor-transition');
     syncAtmosphere();
     setHint(enterFloorHint());
-    transitioning = false;
     revealFinalExit();
+    renderTelemetry();
+  }, () => {
+    transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();
-  }, 900);
+  });
 }
 
 // A entrada depende do tamanho da célula do mapa (as Poolrooms são mais amplas).
@@ -1694,6 +1707,18 @@ function enterCoopFloor(message) {
   }
   transitioning = true;
   window.quantumPlayer.active = false;
+  // Passou pela porta da fase: noclip até a próxima (cai do teto dela).
+  if (!sanity) {
+    floorPassage(() => {
+      apply();
+      setHint(coopEnterHint(message));
+    }, () => {
+      transitioning = false;
+      window.quantumPlayer.active = isActive();
+      renderTelemetry();
+    });
+    return;
+  }
   const className = sanity ? 'sanity-lost' : 'floor-transition';
   const duration = sanity ? 2400 : 900;
   document.body.classList.add(className);

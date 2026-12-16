@@ -6,6 +6,7 @@
 // Leitura contínua: window.quantumPlayer.effects = { contact, visor, madness }
 //   e window.quantumPlayer.difficulty.enraged (andares difíceis: tela avermelhada)
 //   contact 0..1 (proximidade da entidade), visor boolean, madness 0..1 (1 - sanidade)
+// Noclip entre andares: window.quantumPlayer.noclip = { dark, blur } (noclip-fall.js)
 // Eventos pontuais na cena: 'screen-effect' { type: 'flash' | 'fade' | 'blink', color, duration, peak }
 // O Quest tem ~50° de meio-campo por olho. Com o plano a 0,35 m, 1,1 de lado cobre
 // ~58°, então a borda opaca da vinheta cai dentro do que o jogador realmente vê.
@@ -123,6 +124,14 @@ AFRAME.registerComponent('vr-effects', {
     const heartbeat = 0.88 + 0.12 * Math.sin(time * 0.0063);
     this.setOpacity(this.enragedTint, this.levels.enraged * 0.26 * heartbeat);
     this.setOpacity(this.enragedVignette, this.levels.enraged * 0.75 * heartbeat);
+    // Noclip entre andares (noclip-fall.js): escurece e fecha a visão nas bordas.
+    const noclip = inVr ? window.quantumPlayer?.noclip : null;
+    if (noclip) {
+      this.veil.material.color.set('#000000');
+      this.setOpacity(this.veil, Math.max(this.timedOpacity(), noclip.dark));
+      this.setOpacity(this.vignettes.madness, Math.max(this.levels.madness * 0.7, noclip.blur * 0.9));
+      return;
+    }
     this.setOpacity(this.veil, inVr ? this.timedOpacity() : 0);
   },
 

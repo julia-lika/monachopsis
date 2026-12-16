@@ -78,5 +78,5 @@
   ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, unlock, { passive: true }));
 
   PRELOAD.forEach(load);
-  window.quantumSfx = { play, load };
+  window.quantumSfx = { play, load, context };
 }());
