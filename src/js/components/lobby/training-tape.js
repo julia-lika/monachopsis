@@ -62,7 +62,7 @@ const TAPE_CHAPTERS = {
     { start: 32.17, end: 39.83, check: 'qlink', wait: 'Pegue o relógio na mesa e dê uma olhada nele', cmd: { vr: 'Pinça pega, pulso no rosto', pc: 'E pega, H mostra' }, reveal: 'qlink' },
     { start: 39.83, end: 48.66, check: 'qmic', wait: 'Desligue e ligue de novo o microfone', cmd: { vr: 'Botão MIC do relógio', pc: 'Tecla V' } },
     { start: 48.66, end: 56.15, check: 'visor', wait: 'Ligue o Visor Zeta', cmd: VISOR_CMD, reveal: 'visor-item' },
-    { start: 56.15, end: 66.52, check: 'purple', wait: 'Passe pela parede roxa quando ela abrir', cmd: { vr: 'Ande até ela', pc: 'Ande até ela' }, reveal: 'purple' },
+    { start: 56.15, end: 66.52, check: 'purple', wait: 'Passe pela parede roxa quando ela abrir', cmd: { vr: 'Ande até ela', pc: 'Ande até ela' }, reveal: ['purple', 'water'] },
     { start: 66.52, end: 73.88, check: 'purple-back', wait: 'Agora volte para o salão pela parede roxa', cmd: { vr: 'Visor ligado, ande até ela', pc: 'Z liga o visor, ande até ela' }, reveal: 'water' },
     { start: 73.88, end: 83.29, reveal: 'tv-pool' },
     { start: 83.29, end: 90.03, reveal: 'tv-bacteria' },
@@ -1310,7 +1310,7 @@ AFRAME.registerComponent('training-tape', {
       this.chapter = chapter;
       if (chapter) this.startMeasure();
       // Tudo o que a fita já mostrou até aqui fica aceso (mesmo pulando trechos).
-      this.chapters.forEach((c) => { if (c.start <= now + 0.05) this.reveal(c.reveal); });
+      this.chapters.forEach((c) => { if (c.start <= now + 0.05) [].concat(c.reveal || []).forEach((key) => this.reveal(key)); });
     }
     this.showRepellent(chapter?.reveal === 'repellent' && this.state !== 'done');
     if (this.state === 'playing' && chapter?.check && !this.passed.has(chapter.check) && now >= chapter.end - PAUSE_EARLY_S) {
