@@ -97,6 +97,10 @@ const exploring = () => Boolean(freeRoam) && !coop() && !operatorMode();
 let inLimbo = false;
 const LIMBO_SANITY = 40;
 let coopBlocks = 0;
+// Vertical slice: checkpoint gravado no interfone da fase ({ phase, bits, x,
+// z, face, slot }) e o tempo de jogo do explorador. Fica só nesta página.
+let sliceCheckpoint = null;
+let sliceSeconds = 0;
 // Duo: sanidade perdida por segundo dentro de uma jaula da IA.
 const COOP_CAGE_DRAIN = 2.2;
 const SURVIVAL_TICK_MS = 100;
@@ -358,7 +362,9 @@ function syncCampaign() {
   // A porta do último andar vira a SAÍDA (placa e luz branca, quantum-map.js).
   window.quantumPlayer.finalExit = solo && isFinalFloor(floor);
   // Ponto de save (o homem das cavernas com o interfone): andares 1 a 10 do solo.
-  window.quantumPlayer.savePoints = solo && floor > LOBBY_FLOOR;
+  // No vertical slice do duo ele também aparece, nas fases, como checkpoint
+  // (o explorador volta para o lado dele quando a sanidade zera).
+  window.quantumPlayer.savePoints = (solo && floor > LOBBY_FLOOR) || Boolean(slice() && coop().kind === 'phase');
 }
 
 // "DAS BACKROOMS" / "DAS POOLROOMS": para onde a porta do lobby leva.
@@ -1056,6 +1062,7 @@ function updateSurvival() {
   }
   // Tempo de jogo da partida solo (aparece na fita do interfone).
   if (soloCampaign()) game.current.playSeconds = (game.current.playSeconds || 0) + SURVIVAL_TICK_MS / 1000;
+  else if (slice()) sliceSeconds += SURVIVAL_TICK_MS / 1000;
 
   checkDoorMeasurement();
   const ghost = window.quantumPlayer.ghost;
@@ -1461,7 +1468,24 @@ function bindGameEvents() {
   // Ponto de save: o interfone do homem das cavernas (save-point.js) abre a
   // caixa de gravação (save-hud.js). Com a caixa aberta o jogo fica parado.
   const tapeSummary = (record) => (record ? describeState(record.state, mapLabel(record.state.map)) : null);
+  // Vertical slice: o interfone é um checkpoint da fase. O duo não pausa (o
+  // operador continua jogando): a caixa abre com o jogo correndo.
+  const sliceState = () => ({
+    floor: coop().phase,
+    place: `${mapLabel(currentTheme())} · FASE ${coop().phase}`,
+    sanity: Math.round(game.current.sanity),
+    time: formatPlayTime(sliceSeconds),
+  });
   scene.addEventListener('save-point-open', () => {
+    if (slice() && coop().kind === 'phase' && isActive()) {
+      scene.emit('save-hud-open', {
+        current: sliceState(),
+        slot: sliceCheckpoint?.slot || null,
+        line: 'O interfone chia. O jogo não para: grave rápido e, se você se perder, volta para o lado dele.',
+        savedLine: 'Gravado. Se você se perder nesta fase, volta para cá em vez do começo.',
+      });
+      return;
+    }
     const floor = game.current.floor;
     if (!isActive() || !soloCampaign() || floor === LOBBY_FLOOR) return;
     paused = true;
@@ -1473,6 +1497,22 @@ function bindGameEvents() {
     });
   });
   scene.addEventListener('save-hud-save', () => {
+    if (slice() && coop().kind === 'phase') {
+      const point = document.getElementById('save-point')?.object3D;
+      if (!point) return;
+      const at = point.getWorldPosition(new THREE.Vector3());
+      const yaw = point.rotation.y;
+      sliceCheckpoint = {
+        phase: coop().phase,
+        bits: game.current.currentBitstring,
+        x: at.x + Math.sin(yaw) * 0.9,
+        z: at.z + Math.cos(yaw) * 0.9,
+        face: { x: at.x, z: at.z },
+        slot: sliceState(),
+      };
+      scene.emit('save-hud-saved', { slot: sliceCheckpoint.slot });
+      return;
+    }
     if (!paused || !soloCampaign() || game.current.floor === LOBBY_FLOOR) return;
     const record = createSaveRecord(game.current, { gear: window.quantumPlayer.gear });
     try {
@@ -1680,6 +1720,8 @@ function enterCoopFloor(message) {
         setGear({ ...window.quantumPlayer.gear, visor: true });
       }
     }
+    // Saiu das fases (lobby ou sala do operador): o checkpoint do slice acaba.
+    if (message.kind && message.kind !== 'phase') sliceCheckpoint = null;
     // No lobby e na sala do operador a porta já está aberta.
     if (message.kind && message.kind !== 'phase') game.current = { ...game.current, measured: true };
     else if (message.door >= 0 && !game.current.measured) coopDoorState(message.door, message.doorBits);
@@ -1727,6 +1769,12 @@ function enterCoopFloor(message) {
     setHint(message.reason === 'partygoer'
       ? `GAME OVER — Os partygoers pegaram vocês. De volta ao começo da ${coopPhaseName(message)}.`
       : sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
+    // Vertical slice: gravou no interfone desta fase, volta para o lado dele.
+    const checkpoint = sliceCheckpoint;
+    if (message.reason === 'sanity' && checkpoint && checkpoint.phase === message.floor && checkpoint.bits === message.bits) {
+      elements['backrooms-scene'].emit('player-teleport', { x: checkpoint.x, z: checkpoint.z, face: checkpoint.face });
+      setHint('VOCÊ SE PERDEU — Você volta para o lado do homem das cavernas, onde gravou.');
+    }
     transitioning = false;
     window.quantumPlayer.active = isActive();
     renderTelemetry();

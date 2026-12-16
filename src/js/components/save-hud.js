@@ -173,7 +173,7 @@
       if (!root || !info) return;
       root.hidden = !this.isOpen || this.inVr();
       root.classList.toggle('saved', this.saved);
-      this.typeHtml(`“${this.saved ? SAVED_LINE : info.line}”`);
+      this.typeHtml(`“${this.saved ? (info.savedLine || SAVED_LINE) : info.line}”`);
       root.querySelector('.save-place').textContent = info.current.place;
       root.querySelector('.save-sanity').textContent = `SANIDADE ${info.current.sanity}%`;
       root.querySelector('.save-time').textContent = info.current.time;
@@ -273,7 +273,7 @@
       ctx.font = ui.font(44);
       // A fala do interfone, entre aspas, digitada aos poucos (como uma caixa
       // de diálogo de jogo antigo), terminando no cursor de bloco.
-      const words = `“${this.saved ? SAVED_LINE : info.line}” ▮`.split(/\s+/);
+      const words = `“${this.saved ? (info.savedLine || SAVED_LINE) : info.line}” ▮`.split(/\s+/);
       const lines = [];
       let line = '';
       words.forEach((word) => {

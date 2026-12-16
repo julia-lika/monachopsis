@@ -1,7 +1,7 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
 import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
-import { slicePathCells } from '../coop/slice-path.js?v=20261208-slice1';
+import { slicePathCells } from '../coop/slice-path.js?v=fita1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
@@ -623,6 +623,12 @@ AFRAME.registerComponent('quantum-map', {
     if (window.quantumPlayer?.savePoints && !coop?.active && cells[0]) {
       this.addSavePoint(map.maze, cells[0], origin, cellSize);
       this.itemCells.push(cells[0]);
+    }
+    // Vertical slice: o ponto de save fica no caminho até a porta (a ~20%),
+    // para todo mundo passar por ele nos 3 min 30.
+    if (window.quantumPlayer?.savePoints && onPath?.save) {
+      this.addSavePoint(map.maze, onPath.save, origin, cellSize);
+      this.itemCells.push(onPath.save);
     }
 
     items.forEach(({ type, cell }, index) => {

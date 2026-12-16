@@ -55,16 +55,21 @@
         if (this.near && this.tracker()?.inVr) this.open();
       };
       this.onClosed = () => { this.closedAt = performance.now(); };
+      // Voltou para o lado dele (checkpoint do slice): o aviso de chegada manda, não o do interfone.
+      this.onTeleport = () => { this.quietUntil = performance.now() + 5000; };
+      this.quietUntil = 0;
       window.addEventListener('keydown', this.onKey);
       this.rig = document.getElementById('player');
       this.rig?.addEventListener('hand-pinchstart', this.onPinch);
       this.el.sceneEl.addEventListener('save-hud-closed', this.onClosed);
+      this.el.sceneEl.addEventListener('player-teleport', this.onTeleport);
     },
 
     remove() {
       window.removeEventListener('keydown', this.onKey);
       this.rig?.removeEventListener('hand-pinchstart', this.onPinch);
       this.el.sceneEl.removeEventListener('save-hud-closed', this.onClosed);
+      this.el.sceneEl.removeEventListener('player-teleport', this.onTeleport);
       this.led.geometry.dispose();
       this.led.material.dispose();
     },
@@ -136,7 +141,7 @@
       const near = usable && distance < NEAR_RADIUS;
       const tracker = this.tracker();
 
-      if (near && !this.near) {
+      if (near && !this.near && performance.now() > this.quietUntil) {
         this.el.sceneEl.emit('interaction-hint', {
           text: tracker?.inVr
             ? 'INTERFONE — Encoste a mão no peito do homem das cavernas (ou faça a pinça) para gravar a fita.'

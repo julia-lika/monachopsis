@@ -182,3 +182,17 @@ test('slice: a IA com aprendizado escolhe onde cortar e aprende com a jogada', (
   assert.ok([...events, ...later].some((e) => e.type === 'learned'));
   assert.ok(Object.keys(agent.table()).length > 0);
 });
+
+test('slice: o ponto de save fica no começo do caminho, protegido da IA, nas duas fases', () => {
+  [1, 2].forEach((phase) => {
+    const world = sliceWorld(phase);
+    const { maze, doorCandidates, door, itemCells } = world.state;
+    const cells = slicePathCells(maze, doorCandidates[door]);
+    assert.ok(cells.save);
+    const path = shortestPath(maze, { x: 1, z: 1 }, doorCandidates[door]);
+    const index = path.findIndex((step) => step.x === cells.save.x && step.z === cells.save.z);
+    assert.ok(index > 0 && index < path.length / 2);
+    assert.ok(itemCells.some((item) => item.x === cells.save.x && item.z === cells.save.z));
+    [cells.repellent, cells.water].forEach((cell) => assert.ok(cell.x !== cells.save.x || cell.z !== cells.save.z));
+  });
+});

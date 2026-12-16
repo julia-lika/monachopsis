@@ -18,7 +18,7 @@ import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=ia3';
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
-import { slicePathCells } from './slice-path.js?v=20261208-slice1';
+import { slicePathCells } from './slice-path.js?v=fita1';
 
 export const COOP = {
   // Fases do labirinto (depois da última vem a sala do operador).
@@ -343,7 +343,7 @@ export function createCoopWorld({
     world.door = kind === 'phase' ? sideDoor(world.doorCandidates, nextFloor, world.size) : 0;
     if (slice && kind === 'phase') {
       const onPath = slicePathCells(world.maze, world.doorCandidates[world.door]);
-      if (onPath) world.itemCells.push(onPath.repellent, onPath.water);
+      if (onPath) world.itemCells.push(...[onPath.repellent, onPath.water, onPath.save].filter(Boolean));
     }
     world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
     world.script = slice && kind === 'phase' ? (SLICE.script[nextFloor] || []) : [];

@@ -1,7 +1,8 @@
 // Vertical slice do duo (coop-world.js SLICE): células do caminho mais curto
 // da entrada da fase (1,1) até a porta, em frações do caminho. A lata do
-// repelente fica a ~45% e uma garrafa de Água de Amêndoa a ~75% (quantum-map.js),
-// e a IA não corta em cima delas (coop-world.js). Sem dependências: roda no
+// repelente fica a ~45%, uma garrafa de Água de Amêndoa a ~75% e o ponto de
+// save (homem das cavernas) a ~20% (quantum-map.js), e a IA não corta em cima
+// deles (coop-world.js). Sem dependências: roda no
 // operador, no explorador e nos testes, com a mesma busca nos dois lados.
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -31,5 +32,9 @@ export function slicePathCells(maze, door) {
   }
   if (path.length < 6) return null;
   const pick = (t) => path[Math.max(2, Math.min(path.length - 3, Math.round(t * (path.length - 1))))];
-  return { repellent: pick(0.45), water: pick(0.75) };
+  const repellent = pick(0.45);
+  const water = pick(0.75);
+  const save = pick(0.2);
+  const taken = [repellent, water].some((cell) => cell.x === save.x && cell.z === save.z);
+  return { repellent, water, save: taken ? null : save };
 }
