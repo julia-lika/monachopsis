@@ -34,8 +34,11 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Histórico inteiro: o commit no fim faz pull --rebase de uma main que pode ter andado.
+          fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -81,8 +84,12 @@ jobs:
           if git diff --cached --quiet; then echo "nada mudou"; exit 0; fi
           backend=$(python3 -c "import json;print(json.load(open('src/data/quantum-bank.json'))['backend'])")
           git commit -m "Banco quântico medido em hardware real ($backend)"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # A main anda rápido: tenta de novo se alguém empurrou no meio.
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
 
       - name: Republicar o site
         env:
