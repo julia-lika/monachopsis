@@ -169,6 +169,13 @@ licensed CC BY 4.0. Textures were resized to 1024 px with gltf-transform
 Attribution: FilinMinv (https://sketchfab.com/FilinMinv)
 Source: https://sketchfab.com/3d-models/partygoer-from-backrooms-updated-472b932845a447a788712a81305526c6
 
+`models/partygoer-espreita.glb` is the partygoer with the red balloon and
+animations (Source engine `partygoer.mdl`, exported with Blender), provided by
+the project owner as `partygoer.zip`; the original author and license were not
+included in the zip. Textures were resized to 1024 px and converted to WebP
+with gltf-transform (15.8 MB → 2.0 MB). It waits behind the corner at the end
+of the operator's corridor with only the balloon showing (operator-corridor.js).
+
 ## Duo sounds
 
 Provided by the project owner (original file names kept as reference):

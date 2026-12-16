@@ -19,6 +19,10 @@
 // do lado de fora, e um bando de partygoers bloqueia a porta (as luzes do
 // corredor acendem). Ele borrifa o repelente de sorrisos (repellent-spray.js),
 // os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
+//
+// Enquanto ninguém vem, um partygoer fica esperando escondido atrás da quina
+// da curva, no fim do corredor: só o balão vermelho aparece para fora da
+// parede. Quando uma visita começa ele some (é ele quem vem) e volta depois.
 import { SeamlessLoop } from '../seamless-loop.js?v=20261216-umi2';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
@@ -51,6 +55,14 @@ const BLINK_DANGER_MS = 220;
 // Cor do halo do painel (amarelo quente, como as luzes das Backrooms).
 const GLOW_COLOR = '#ffd56a';
 const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
+// Partygoer que espera atrás da quina da curva (modelo com animações; o balão
+// é um osso, e o fio também). Só o balão passa da quina, para o corredor.
+const LURKER_MODEL = 'url(assets/models/partygoer-espreita.glb)';
+const LURKER_CLIP = 'partygoer.mdl/@Idle';
+// Quanto o centro do balão passa da quina, para dentro do corredor (m), e
+// quanto o corpo fica afastado da quina, para o fundo da curva (m).
+const LURKER_BALLOON_OUT = 0.3;
+const LURKER_BACK = 0.25;
 // Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar Waldosia
 // (o anjo) até Opia (a flor), Opia vem enorme pelo corredor até a porta do
 // operador, no mesmo minuto do relógio do explorador. A porta não fecha
@@ -307,6 +319,16 @@ AFRAME.registerComponent('operator-corridor', {
     this.monster.object3D.visible = false;
     root.appendChild(this.monster);
 
+    // O partygoer escondido atrás da quina, esperando (balão para fora).
+    this.lurker = document.createElement('a-entity');
+    this.lurkerBody = document.createElement('a-entity');
+    this.lurkerBody.setAttribute('gltf-model', LURKER_MODEL);
+    this.lurkerBody.setAttribute('animation-mixer', `clip: ${LURKER_CLIP}; loop: repeat`);
+    this.lurkerBody.addEventListener('model-loaded', () => this.fitLurker());
+    this.lurker.appendChild(this.lurkerBody);
+    this.lurker.object3D.visible = false;
+    root.appendChild(this.lurker);
+
     // A flor do limbo (o modelo só carrega na primeira vez que ela aparece).
     this.bloom = document.createElement('a-entity');
     this.bloomBody = document.createElement('a-entity');
@@ -495,6 +517,82 @@ AFRAME.registerComponent('operator-corridor', {
     const center = box.getCenter(new THREE.Vector3());
     body.object3D.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
     if (body === this.monsterBody) window.coopCorridorMonster = { height: size.y, width: size.x, depth: size.z, scale };
+  },
+
+  // Mede o partygoer escondido (malhas com esqueleto: a caixa vem dos ossos),
+  // escala para a altura dos outros e guarda onde fica o balão no modelo.
+  fitLurker() {
+    const mesh = this.lurkerBody.getObject3D('mesh');
+    if (!mesh) return;
+    const holder = this.lurker.object3D;
+    const saved = { p: holder.position.clone(), q: holder.quaternion.clone() };
+    holder.position.set(0, 0, 0);
+    holder.quaternion.identity();
+    this.lurkerBody.object3D.scale.setScalar(1);
+    this.lurkerBody.object3D.position.set(0, 0, 0);
+    holder.updateMatrixWorld(true);
+    const parentInverse = holder.parent ? holder.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
+    const body = new THREE.Box3();
+    const balloon = new THREE.Box3();
+    mesh.traverse((node) => {
+      if (!node.isMesh) return;
+      node.frustumCulled = false;
+      // Com esqueleto, a caixa sai da pose dos ossos (no espaço da malha).
+      if (node.isSkinnedMesh) node.computeBoundingBox();
+      else if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+      const box = (node.isSkinnedMesh ? node.boundingBox : node.geometry.boundingBox).clone()
+        .applyMatrix4(node.matrixWorld).applyMatrix4(parentInverse);
+      // O balão escapa da escuridão do corredor (js/corridor-dark.js vive no
+      // pedaço de névoa do shader): o vermelho aparece mesmo com a luz apagada.
+      if (/baloon|balloon/i.test(node.material?.name || '')) {
+        balloon.union(box);
+        node.material.fog = false;
+        // Um brilho vermelho fraco: no escuro do fundo ele ainda se destaca.
+        node.material.emissive?.set('#a0141a');
+        node.material.emissiveIntensity = 0.55;
+        node.material.needsUpdate = true;
+      } else {
+        body.union(box);
+      }
+    });
+    holder.position.copy(saved.p);
+    holder.quaternion.copy(saved.q);
+    if (body.isEmpty()) return;
+    const scale = MONSTER_HEIGHT / Math.max(body.max.y - body.min.y, 0.01);
+    this.lurkerBody.object3D.scale.setScalar(scale);
+    this.lurkerBody.object3D.position.y = -body.min.y * scale;
+    const center = (balloon.isEmpty() ? body : balloon).getCenter(new THREE.Vector3());
+    this.lurkerBalloon = { x: center.x * scale, z: center.z * scale };
+    this.placeLurker();
+  },
+
+  // Atrás da quina da curva: o corpo fica no começo da curva, longe da linha
+  // de visão da sala e da câmera do corredor, e o balão (que flutua atrás
+  // dele) passa da quina para dentro do corredor.
+  placeLurker() {
+    const spot = this.lurkerSpot;
+    if (!spot || !this.lurkerBalloon) return;
+    // De costas para o corredor (o modelo olha para -X): o balão, que fica
+    // atrás dele, aponta para o corredor.
+    const yaw = Math.PI / 2;
+    const { x, z } = this.lurkerBalloon;
+    const balloonX = x * Math.cos(yaw) + z * Math.sin(yaw);
+    const balloonZ = -x * Math.sin(yaw) + z * Math.cos(yaw);
+    this.lurker.object3D.rotation.set(0, yaw, 0);
+    this.lurker.object3D.position.set(
+      spot.x + LURKER_BACK - balloonX,
+      0,
+      spot.cornerZ - LURKER_BALLOON_OUT - balloonZ,
+    );
+    this.updateLurker();
+  },
+
+  // Some enquanto um partygoer vem pelo corredor ou a flor do limbo passa (é
+  // o mesmo caminho); volta quando o corredor fica vazio de novo.
+  updateLurker() {
+    const show = Boolean(this.placed && this.lurkerSpot && this.lurkerBalloon)
+      && this.monsterState === 'away' && !this.bloom.object3D.visible;
+    if (this.lurker.object3D.visible !== show) this.lurker.object3D.visible = show;
   },
 
   scheduleVisit(now = performance.now()) {
@@ -1160,6 +1258,10 @@ AFRAME.registerComponent('operator-corridor', {
     this.pathLength = this.path.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - this.path[i].x, b.z - this.path[i].z), 0);
     if (this.monsterState !== 'away') this.placeMonster();
 
+    // Partygoer escondido: no começo da curva, atrás da quina (a parede da
+    // célula ao lado da curva cobre o corpo, o balão passa para o corredor).
+    this.lurkerSpot = { x: at(turn[0] - 0.5), cornerZ: at(corridor.turn?.[0]?.[1] ?? corridor.hallZ + 1) - size / 2 };
+
     // Câmera de segurança do corredor (a TV do lobby do operador mostra ao vivo):
     // no alto, ao lado da porta, olhando o corredor até a curva por onde ele vem.
     this.feedCamera = this.feedCamera || new THREE.PerspectiveCamera(52, 4 / 3, 0.1, 20);
@@ -1170,6 +1272,7 @@ AFRAME.registerComponent('operator-corridor', {
 
     this.el.object3D.visible = true;
     this.placed = true;
+    this.placeLurker();
     this.applyDark();
     this.applyDoor(true);
     this.applyLights();
@@ -1551,6 +1654,7 @@ AFRAME.registerComponent('operator-corridor', {
     }
     this.updateFinale(now, dt);
     this.updateAlarm(now);
+    this.updateLurker();
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
     const glitch = now < (this.lightGlitchUntil || 0);
