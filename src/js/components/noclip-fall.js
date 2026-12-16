@@ -10,31 +10,70 @@
 //
 // O rig sobe e desce por `rig.position.y`. Enquanto a animação roda o
 // swim-controller (que também mexe nessa altura) fica parado.
-// Desktop: véu preto, pálpebras (#eyelid-top/#eyelid-bottom) e blur no canvas.
-// VR: o vr-effects lê window.quantumPlayer.noclip = { dark, blur }.
+// Desktop: véu preto, pálpebras (canvas por cima da tela) e blur no canvas.
+// VR: pálpebras num plano preso à cabeça; o vr-effects lê
+// window.quantumPlayer.noclip = { dark, blur } para o véu e a vinheta.
 
 const SINK_MS = 1300; // afundando no chão do andar atual
 const VOID_MS = 550; // escuro entre os andares (o andar novo é montado aqui)
 const SINK_DEPTH = 2.4; // m abaixo do chão ao fim da descida
 const GRAVITY = 7.4; // m/s² (um pouco mais lento que a real: dá tempo de ver o teto)
 const ABOVE_CEILING = 0.55; // olhos começam esse tanto acima do teto
-const LAND_MS = 2800; // bater no chão, piscar e levantar
+const LAND_MS = 2900; // bater no chão, piscar e levantar
 const KNEE_DIP = 0.8; // m que a cabeça desce no impacto
 const MAX_FALL_MS = 3000; // segurança: não cai para sempre
 
 const smooth = (v) => v * v * (3 - 2 * v);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-// Mesma curva do piscar lento (CSS eyelid-blink e vr-effects 'blink'):
-// 0 = olho aberto, 1 = fechado.
-function blinkCurve(t) {
-  if (t < 0.12) return 1;
-  if (t < 0.3) return 1 - 0.75 * smooth((t - 0.12) / 0.18);
-  if (t < 0.42) return 0.25 + 0.75 * smooth((t - 0.3) / 0.12);
-  if (t < 0.5) return 1;
-  if (t < 0.68) return 1 - 0.8 * smooth((t - 0.5) / 0.18);
-  if (t < 0.74) return 0.2 + 0.4 * smooth((t - 0.68) / 0.06);
-  return 0.6 * (1 - smooth((t - 0.74) / 0.26));
+// Piscadas no estilo da referência da Lika (vídeo "Eye Blink Green Screen
+// Transition"): as pálpebras fecham em formato de olho (a abertura é uma lente
+// larga, mais estreita nos cantos), com borda macia, e reabrem tremendo: abrem
+// pela metade, fecham de novo um pouco e só então abrem de vez.
+// Quadros-chave [ms, fechamento]: 0 = olho aberto, 1 = fechado.
+const SINK_EYES = [[0, 0], [90, 0.38], [230, 0.38], [380, 0.03], [520, 0.03], [640, 0.3], [760, 0.7], [900, 0.78], [1080, 0.86], [1250, 1]];
+const FALL_EYES = [[0, 1], [140, 0.48], [210, 0.62], [380, 0]];
+const LAND_EYES = [
+  [0, 0], [70, 1], // o impacto fecha os olhos na hora
+  [420, 1], [620, 0.5], [720, 0.8], [900, 0.35], [1000, 0.42], [1250, 0.1], // abre tremendo
+  [1500, 0.1], [1650, 0.65], [1780, 0.85], [1880, 1], // pisca de novo, pesado
+  [2150, 1], [2300, 0.45], [2400, 0.6], [2700, 0], // e reabre
+];
+
+function keyframes(frames, ms) {
+  if (ms <= frames[0][0]) return frames[0][1];
+  for (let i = 1; i < frames.length; i += 1) {
+    const [t1, v1] = frames[i];
+    if (ms <= t1) {
+      const [t0, v0] = frames[i - 1];
+      return v0 + (v1 - v0) * smooth((ms - t0) / (t1 - t0));
+    }
+  }
+  return frames[frames.length - 1][1];
+}
+
+// Desenha as pálpebras num canvas 2D: preto com um buraco em forma de olho.
+function drawEyes(context, width, height, closed) {
+  context.clearRect(0, 0, width, height);
+  if (closed <= 0.002) return;
+  context.globalCompositeOperation = 'source-over';
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, width, height);
+  const open = 1 - clamp01(closed);
+  if (open <= 0.01) return;
+  context.save();
+  context.globalCompositeOperation = 'destination-out';
+  context.translate(width / 2, height / 2);
+  // Bem mais larga que a tela: no meio a abertura vai de ponta a ponta e
+  // estreita nos cantos, como na referência.
+  context.scale(width * 0.98, Math.max(1, height * 0.9 * open));
+  const hole = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+  hole.addColorStop(0, 'rgba(0,0,0,1)');
+  hole.addColorStop(0.8, 'rgba(0,0,0,1)');
+  hole.addColorStop(1, 'rgba(0,0,0,0)');
+  context.fillStyle = hole;
+  context.fillRect(-1, -1, 2, 2);
+  context.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +202,13 @@ AFRAME.registerComponent('noclip-fall', {
 
   remove() {
     this.cleanupDesktop();
+    if (this.vrEyesPlane) {
+      this.vrEyesPlane.parent?.remove(this.vrEyesPlane);
+      this.vrEyesPlane.material.map.dispose();
+      this.vrEyesPlane.material.dispose();
+      this.vrEyesPlane.geometry.dispose();
+      this.vrEyesPlane = null;
+    }
     if (window.quantumPlayer) window.quantumPlayer.noclip = null;
   },
 
@@ -214,7 +260,7 @@ AFRAME.registerComponent('noclip-fall', {
       rig.position.y = -SINK_DEPTH * t * t;
       blur = 10 * smooth(t);
       dark = smooth(clamp01((t - 0.35) / 0.6));
-      eyes = 0.35 * Math.sin(Math.PI * clamp01(t / 0.5)); // um meio piscar assustado
+      eyes = keyframes(SINK_EYES, elapsed);
       if (t >= 1) this.enterVoid();
     } else if (this.stage === 'void') {
       dark = 1;
@@ -223,8 +269,8 @@ AFRAME.registerComponent('noclip-fall', {
     } else if (this.stage === 'fall') {
       const s = elapsed / 1000;
       rig.position.y = this.fallFrom - 0.5 * GRAVITY * s * s;
-      // Abre o escuro rápido: dá para ver o teto passando.
-      dark = 1 - smooth(clamp01(elapsed / 260));
+      // Os olhos abrem rápido (tremendo): dá para ver o teto passando.
+      eyes = keyframes(FALL_EYES, elapsed);
       blur = 6 - 3 * clamp01(elapsed / 400);
       if (rig.position.y <= 0 || elapsed > MAX_FALL_MS) this.land();
     } else if (this.stage === 'land') {
@@ -233,9 +279,8 @@ AFRAME.registerComponent('noclip-fall', {
       const down = clamp01(elapsed / 110);
       const up = smooth(clamp01((elapsed - 350) / 1500));
       rig.position.y = -KNEE_DIP * smooth(down) * (1 - up);
-      eyes = blinkCurve(t);
+      eyes = keyframes(LAND_EYES, elapsed);
       blur = 9 * (1 - smooth(t));
-      dark = 0.25 * (1 - smooth(clamp01(t / 0.3)));
       shake = Math.max(0, 1 - elapsed / 380);
       if (t >= 1) this.finish();
     }
@@ -293,7 +338,8 @@ AFRAME.registerComponent('noclip-fall', {
   render({ dark, blur, eyes, shake }) {
     window.quantumPlayer = window.quantumPlayer || {};
     // VR: o vr-effects usa o véu e a vinheta (blur não existe no headset).
-    window.quantumPlayer.noclip = { dark: Math.max(dark, eyes), blur: clamp01(blur / 10) };
+    window.quantumPlayer.noclip = { dark, blur: clamp01(blur / 10) };
+    this.renderEyes(eyes);
     if (this.el.sceneEl.is('vr-mode')) return;
 
     const veil = this.desktopVeil();
@@ -310,10 +356,66 @@ AFRAME.registerComponent('noclip-fall', {
         canvas.style.transform = '';
       }
     }
-    const top = document.getElementById('eyelid-top');
-    const bottom = document.getElementById('eyelid-bottom');
-    if (top) top.style.transform = eyes > 0.001 ? `translateY(${(-100 * (1 - eyes)).toFixed(1)}%)` : '';
-    if (bottom) bottom.style.transform = eyes > 0.001 ? `translateY(${(100 * (1 - eyes)).toFixed(1)}%)` : '';
+  },
+
+  // Pálpebras: no desktop, um canvas por cima da tela; no VR, o mesmo desenho
+  // num plano preso à cabeça (cobre o campo de visão do Quest).
+  renderEyes(closed) {
+    const inVr = this.el.sceneEl.is('vr-mode');
+    if (inVr) {
+      if (this.eyesCanvas) this.eyesCanvas.style.display = 'none';
+      const plane = this.vrEyes();
+      if (!plane) return;
+      plane.visible = closed > 0.002;
+      if (plane.visible && Math.abs(closed - (this.lastVrEyes ?? -1)) > 0.004) {
+        drawEyes(this.vrEyesContext, 256, 256, closed);
+        plane.material.map.needsUpdate = true;
+        this.lastVrEyes = closed;
+      }
+      return;
+    }
+    if (this.vrEyesPlane) this.vrEyesPlane.visible = false;
+    const canvas = this.desktopEyes();
+    canvas.style.display = closed > 0.002 ? 'block' : 'none';
+    if (closed > 0.002 && Math.abs(closed - (this.lastEyes ?? -1)) > 0.004) {
+      drawEyes(canvas.getContext('2d'), canvas.width, canvas.height, closed);
+      this.lastEyes = closed;
+    }
+  },
+
+  desktopEyes() {
+    if (!this.eyesCanvas) {
+      // Resolução baixa de propósito: esticado, o desenho fica com a borda macia.
+      this.eyesCanvas = document.createElement('canvas');
+      this.eyesCanvas.width = 320;
+      this.eyesCanvas.height = 180;
+      this.eyesCanvas.id = 'noclip-eyes';
+      Object.assign(this.eyesCanvas.style, {
+        position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '44', pointerEvents: 'none', display: 'none',
+      });
+      document.body.appendChild(this.eyesCanvas);
+    }
+    return this.eyesCanvas;
+  },
+
+  vrEyes() {
+    if (this.vrEyesPlane) return this.vrEyesPlane;
+    const head = this.headEl?.object3D;
+    if (!head) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    this.vrEyesContext = canvas.getContext('2d');
+    const material = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, depthWrite: false, fog: false,
+    });
+    this.vrEyesPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), material);
+    this.vrEyesPlane.position.z = -0.3;
+    this.vrEyesPlane.renderOrder = 1001;
+    this.vrEyesPlane.frustumCulled = false;
+    this.vrEyesPlane.visible = false;
+    head.add(this.vrEyesPlane);
+    return this.vrEyesPlane;
   },
 
   desktopVeil() {
@@ -321,7 +423,7 @@ AFRAME.registerComponent('noclip-fall', {
       this.veil = document.createElement('div');
       this.veil.id = 'noclip-veil';
       Object.assign(this.veil.style, {
-        position: 'fixed', inset: '0', zIndex: '31', pointerEvents: 'none', background: '#000', opacity: '0',
+        position: 'fixed', inset: '0', zIndex: '43', pointerEvents: 'none', background: '#000', opacity: '0',
       });
       document.body.appendChild(this.veil);
     }
@@ -336,9 +438,9 @@ AFRAME.registerComponent('noclip-fall', {
       canvas.style.filter = '';
       canvas.style.transform = '';
     }
-    ['eyelid-top', 'eyelid-bottom'].forEach((id) => {
-      const lid = document.getElementById(id);
-      if (lid) lid.style.transform = '';
-    });
+    this.eyesCanvas?.remove();
+    this.eyesCanvas = null;
+    this.lastEyes = null;
+    if (this.vrEyesPlane) this.vrEyesPlane.visible = false;
   },
 });
