@@ -1186,8 +1186,12 @@ AFRAME.registerComponent('training-tape', {
     // Avisa o jogo (phase-zero.js): depois da parede roxa o visor desliga e a
     // energia enche, para o salto da parede ciano e o QPS no escuro.
     this.el.sceneEl.emit('training-step-passed', { role: this.data.role, check: chapter.check });
-    // O ✓ já aparece na faixa de cima; a nota extra (done) vem logo depois dele.
-    if (chapter.done) window.setTimeout(() => this.showNotice(`FEITO — ${chapter.done}`), CHECK_SHOW_MS);
+    // O ✓ já aparece na faixa de cima; a nota extra (done) vem logo depois dele,
+    // ainda com a fita parada (o vídeo só volta depois de ela ser lida).
+    if (chapter.done) {
+      this.holdUntil = performance.now() + CHECK_SHOW_MS + NOTICE_MIN_MS;
+      window.setTimeout(() => this.showNotice(`FEITO — ${chapter.done}`), CHECK_SHOW_MS);
+    }
   },
 
   // Aviso do jogo (setHint em phase-zero.js) na faixa de cima, no lugar da
@@ -1198,6 +1202,8 @@ AFRAME.registerComponent('training-tape', {
     if (!text) return true;
     // Com o arquivo da missão aberto, a faixa fica no "Leia com calma".
     if (briefingOpen(this.data.role)) return true;
+    // Vídeo rodando: nenhum balão por cima dele (a faixa só aparece na vez do jogador).
+    if (this.state === 'playing') return true;
     const split = text.match(/^(.{2,40}?)\s+—\s+(.+)$/s);
     const notice = { title: split ? split[1] : '', body: split ? split[2] : text };
     // Dois avisos quase juntos (o salto e a placa da parede ao chegar): o
@@ -1307,18 +1313,22 @@ AFRAME.registerComponent('training-tape', {
       this.chapters.forEach((c) => { if (c.start <= now + 0.05) this.reveal(c.reveal); });
     }
     this.showRepellent(chapter?.reveal === 'repellent' && this.state !== 'done');
-    if (chapter?.check && !this.passed.has(chapter.check)) {
+    if (this.state === 'playing' && chapter?.check && !this.passed.has(chapter.check) && now >= chapter.end - PAUSE_EARLY_S) {
+      // Fim do trecho: a fita para e é a vez do jogador. A medição começa
+      // aqui, então nada do que ele fez com o vídeo rodando conta.
+      this.state = 'waiting';
+      this.video.pause();
+      this.startMeasure();
+    }
+    // O comando só vale na vez do jogador (fita parada, faixa "SUA VEZ").
+    if (this.state === 'waiting' && chapter?.check && !this.passed.has(chapter.check)) {
       this.updateMeasure();
       const done = Boolean(TAPE_CHECKS[chapter.check]?.(this.measure));
       if (!done) this.measure.armed = true;
       else if (this.measure.armed || !ARMED_CHECKS.has(chapter.check)) this.pass(chapter);
     }
-    if (this.state === 'playing' && chapter?.check && !this.passed.has(chapter.check) && now >= chapter.end - PAUSE_EARLY_S) {
-      // Fim do trecho sem o comando: a fita para e espera.
-      this.state = 'waiting';
-      this.video.pause();
-    }
-    if (this.state === 'waiting' && this.passed.has(chapter?.check) && nowMs > this.checkUntil - CHECK_SHOW_MS / 2) {
+    if (this.state === 'waiting' && this.passed.has(chapter?.check) && nowMs > this.checkUntil
+      && nowMs > (this.holdUntil || 0)) {
       this.state = 'playing';
     }
     if (this.state === 'done') {
@@ -1438,6 +1448,12 @@ AFRAME.registerComponent('training-tape', {
   // Texto em até duas linhas centradas em y (sem espremer frases longas).
   noticeActive() {
     const now = performance.now();
+    // Com o vídeo rodando a faixa fica vazia: aviso antigo não volta depois.
+    if (this.state === 'playing') {
+      this.notice = null;
+      this.nextNotice = null;
+      return false;
+    }
     if (this.nextNotice && (!this.notice || now >= this.notice.until)) {
       this.notice = { ...this.nextNotice, shownAt: now, until: now + NOTICE_MS };
       this.nextNotice = null;
