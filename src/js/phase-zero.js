@@ -28,7 +28,7 @@ import {
   tickSurvival,
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
-import { SeamlessLoop } from './seamless-loop.js?v=20261210-umi1';
+import { SeamlessLoop } from './seamless-loop.js?v=20261216-umi2';
 import { glitchFlash } from './coop/glitch-text.js?v=1';
 import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=sair1';
 import {
@@ -1959,10 +1959,10 @@ window.setInterval(syncMusic, 500);
 const POOL_AMBIENCE_VOLUME = 0.45;
 const POOL_SWIM_VOLUME = 0.6;
 let poolSwimSound = null;
-function fadeLoop(loop, target, full) {
+function fadeLoop(loop, target, full, ceiling = 1) {
   const step = full / 8;
   const volume = loop.volume + Math.max(-step, Math.min(step, target - loop.volume));
-  loop.volume = Math.max(0, Math.min(1, volume));
+  loop.volume = Math.max(0, Math.min(ceiling, volume));
   if (loop.volume > 0 && loop.paused) loop.play().catch(() => {});
   else if (loop.volume === 0 && !loop.paused) loop.pause();
 }
@@ -1976,11 +1976,13 @@ function syncPoolSound() {
 }
 window.setInterval(syncPoolSound, 100);
 
-// Poolrooms: o som do umibozu (assets/audio/umibozu.mp3) vem de onde ele está
-// (som 3D, HRTF) e cresce quanto mais perto: começa baixinho a ~22 m e fica no
-// máximo encostado. Afundado (mergulhando para sumir) ele fica abafado.
-const UMIBOZU_HEAR_METERS = 22;
-const UMIBOZU_MAX_VOLUME = 0.9;
+// Poolrooms: os grunhidos do umibozu (assets/audio/umibozu.mp3) vêm de onde
+// ele está (som 3D, HRTF) e crescem bem mais quanto mais perto: a ~30 m é um
+// fio abafado, a ~10 m já domina e encostado passa do volume normal (até 2,4x,
+// com um limitador para não estourar). Longe, um passa-baixa deixa o som
+// abafado; perto ele fica cheio. Mergulhando para sumir, fica mais baixo.
+const UMIBOZU_HEAR_METERS = 30;
+const UMIBOZU_MAX_VOLUME = 2.4;
 let umibozuSound = null;
 let umibozuHeadQuaternion = null;
 let umibozuOffset = null;
@@ -2009,9 +2011,10 @@ function syncUmibozuSound() {
       umibozuSound.setPosition(umibozuOffset.x, umibozuOffset.y, umibozuOffset.z);
     }
     const t = 1 - monster.distance / UMIBOZU_HEAR_METERS;
-    const muffled = 0.35 + 0.65 * Math.min(1, monster.risen + 0.4);
-    target = UMIBOZU_MAX_VOLUME * (0.08 + 0.92 * t * t) * muffled;
+    const muffled = 0.5 + 0.5 * Math.min(1, monster.risen + 0.4);
+    target = UMIBOZU_MAX_VOLUME * (0.02 + 0.98 * t ** 2.5) * muffled;
+    umibozuSound.setTone(500 + 19500 * t ** 2);
   }
-  fadeLoop(umibozuSound, target, UMIBOZU_MAX_VOLUME);
+  fadeLoop(umibozuSound, target, UMIBOZU_MAX_VOLUME, UMIBOZU_MAX_VOLUME);
 }
 window.setInterval(syncUmibozuSound, 100);

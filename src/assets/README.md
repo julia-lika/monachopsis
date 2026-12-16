@@ -154,11 +154,9 @@ original eye glow as a 2048 PNG. Positions are quantized with gltf-transform
 
 ## Operator corridor door and buttons (duo)
 
-`models/operator-doorframe.glb` is "fnaf 3 windows from and door of help wanted"
-by manielp68, licensed CC BY 4.0. Only the door frame is shown; the window
-pieces are hidden in code.
-Attribution: manielp68 (https://sketchfab.com/manielp68)
-Source: https://sketchfab.com/3d-models/fnaf-3-windows-from-and-door-of-help-wanted-700cd729195944d6b643659e3c4d963f
+The door and window frames of the operator room are not a model file: they
+are built in code (`js/coop/operator-frame.js`), an original design made for
+this project.
 
 `models/retro-button.glb` is "Retro Style Button" by MatthewGrantJohnson,
 licensed CC BY 4.0.
@@ -195,12 +193,14 @@ Provided by the project owner (original file names kept as reference):
 - `audio/poolrooms-swimming.mp3`: "swimming sounds" (dragon-studio, 331502),
   re-encoded to 128 kbps. Loops while the player swims in the deep water of the
   Poolrooms (fades in and out).
-- `audio/umibozu.mp3`: "Umibōzu sounds" by Mazellmi
-  (https://www.youtube.com/watch?v=wajz2d1MuSo), sent by the project owner
-  (Lika). Re-encoded to 96 kbps mono and loudness-normalised (-16 LUFS). Loops
-  as 3D (HRTF) sound coming from the umibozu in the Poolrooms, louder the closer
-  he is (audible from ~22 m) and muffled while he dives. Check the creator's
-  usage terms before publishing or distributing the project.
+- `audio/umibozu.mp3`: "Umibōzu sounds" by Mazellmi, taken from a YouTube video
+  (https://www.youtube.com/watch?v=wajz2d1MuSo) by the project owner (Lika).
+  Re-encoded to 96 kbps mono and loudness-normalised (-16 LUFS). Loops as 3D
+  (HRTF) sound coming from the umibozu in the Poolrooms: a faint, muffled growl
+  from ~30 m that grows steeply as he gets closer, up to 2.4x volume when he
+  touches the player (with a limiter), quieter while he dives. The YouTube video
+  has no stated license: check the creator's usage terms, or swap in a
+  CC0 sound, before publishing or distributing the project.
 - `audio/solo-floors-6-10.mp3`: "voltage element" (moodmode, 217820). Loops on
   floors 6 to 10 of the single-player campaign.
 - `audio/door-opening.mp3`: "door opening" (dragon-studio, 454242). Plays when

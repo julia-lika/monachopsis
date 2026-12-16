@@ -288,7 +288,6 @@
     'assets/models/oculos-zeta.glb',
     'assets/models/chip-qps.glb',
     'assets/models/retro-button.glb',
-    'assets/models/operator-doorframe.glb',
   ];
 
   const idle = () => new Promise((resolve) => {
