@@ -7,12 +7,17 @@ const R = new URL('../src/js/coop/', import.meta.url).href;
 const { SLICE, createCoopWorld, shortestPath } = await import(R + 'coop-world.js');
 const { seededRandom } = await import(R + 'coop-rl.js');
 const { slicePathCells } = await import(R + 'slice-path.js');
+const { bankBitsDrawer } = await import(R + 'coop-host.js');
+const { parseBank, measureFromBank } = await import(new URL('../src/js/quantum-bank.js', import.meta.url).href);
+const { readFileSync } = await import('node:fs');
+// Labirintos do banco quântico gravado (como no jogo; ver coop-host.js).
+const BANK = parseBank(JSON.parse(readFileSync(new URL('../src/data/quantum-bank.json', import.meta.url), 'utf8')));
 const NAV = Number(process.argv[2] || 2);
 const SPEED = { poolrooms: 2.0 / 1.8, backrooms: 2.2 / 1.05 }; // células/s
 const REACT = Number(process.argv[3] || 6000); // operador: ms até varrer depois do aviso
 function run(seed) {
-  const draw = seededRandom(SLICE.seed);
-  const drawBits = () => Array.from({ length: 12 }, () => (draw() < 0.5 ? '0' : '1')).join('');
+  const draw = bankBitsDrawer(BANK, seededRandom(SLICE.seed ^ 0x5bd1e995), measureFromBank);
+  const drawBits = (floor) => draw(floor).bitstring;
   const world = createCoopWorld({ drawBits, random: seededRandom(seed), now: 0, floor: 0, slice: true });
   const times = [];
   let t = 0;
@@ -54,7 +59,7 @@ function run(seed) {
   }
   return times;
 }
-for (const seed of [SLICE.seed]) {
+for (const seed of [SLICE.seed, ...(process.argv[4] ? [1, 2, 3, 4, 5] : [])]) {
   const r = run(seed);
   console.log(seed, r.map((x) => `${x.floor}${x.theme[0]}:${x.cells}c ${x.s}s w${x.walls} j${x.cages}`).join(' | '), 'total', r.reduce((a, x) => a + x.s, 0) + 15, 's');
 }

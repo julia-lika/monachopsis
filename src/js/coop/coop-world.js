@@ -4,7 +4,8 @@
 // História: o explorador sai do lobby dele (FASE 0, só com o Visor Zeta para
 // pegar), atravessa 5 FASES e chega à SALA DO OPERADOR. Em cada fase o
 // labirinto o encurrala: uma IA com aprendizado por reforço (coop-rl.js)
-// escolhe as jogadas, e cada jogada é QUÂNTICA: as paredes ficam em
+// escolhe as jogadas, e cada jogada é QUÂNTICA. O labirinto de cada fase nasce
+// de uma medição gravada num computador quântico da IBM (drawBits, coop-host.js): as paredes ficam em
 // superposição (às vezes entre dois lugares) e colapsam pela regra de Born em
 // parede ou passagem. O operador vê as jogadas antes e pode gastar a VARREDURA,
 // que mede antes da hora (colapsa em passagem) e desfaz a jaula. Sempre sobra
@@ -196,8 +197,10 @@ export function phaseKind(floor, phases = COOP.phases) {
 }
 
 // VERTICAL SLICE (para quem joga o duo pela primeira vez; tempo em tools/slice-time.mjs):
-// 2 fases, uma de cada mapa, e o final, com a IA ROTEIRIZADA (sem aprender)
-// para cada momento cair na hora:
+// 2 fases, uma de cada mapa, e o final. O roteiro marca o tempo de cada
+// momento (para cair na hora) e a IA com aprendizado por reforço escolhe onde
+// cortar em cada corte comum (scriptedMove); o corte da varredura e a jaula
+// ficam fixos:
 //   fase 1 (Poolrooms): um corte que sempre colapsa em parede (o labirinto fecha) e, logo
 //           depois, um corte com aviso longo para o operador aprender a VARREDURA;
 //   fase 2 (Backrooms): o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
@@ -516,11 +519,8 @@ export function createCoopWorld({
     found.sort((a, b) => score(b) - score(a));
   }
 
-  // Próxima jogada: a IA aprende com a anterior e escolhe outra.
-  function planMove(at, events) {
-    const here = explorerCell();
-    if (!here || !doorCell()) return;
-    const state = currentState(at);
+  // A IA aprende com a jogada anterior (recompensa de rlReward) antes de escolher outra.
+  function learnFromLast(state, at, events) {
     const last = world.lastDecision;
     if (last) {
       const reward = rlReward({
@@ -537,6 +537,15 @@ export function createCoopWorld({
       world.stats.rewards += reward;
       events.push({ type: 'learned', action: RL_ACTIONS[last.action].id, state: last.state, reward, value });
     }
+    world.lastDecision = null;
+  }
+
+  // Próxima jogada: a IA aprende com a anterior e escolhe outra.
+  function planMove(at, events) {
+    const here = explorerCell();
+    if (!here || !doorCell()) return;
+    const state = currentState(at);
+    learnFromLast(state, at, events);
     const { allowed, plans } = options(at);
     const action = agent.choose(state, allowed);
     const def = RL_ACTIONS[action];
@@ -569,7 +578,23 @@ export function createCoopWorld({
     bump();
   }
 
-  // Slice: a próxima jogada do roteiro (sem aprendizado; a tabela fica intacta).
+  // Slice: o roteiro diz QUANDO e QUE TIPO de jogada vem (o tempo de cada
+  // momento não muda), e a IA com aprendizado por reforço escolhe ONDE cortar:
+  // perto ou longe, num lugar só ou em superposição entre dois. Ela aprende com
+  // a jogada anterior como no duo (tabela própria do slice, coop-host.js).
+  // Só jogadas que cortam pelo menos tão à frente quanto o roteiro pede.
+  function sliceChoices(step, here, door) {
+    const plans = new Map();
+    RL_ACTIONS.forEach((action, index) => {
+      if (!action.band || action.band[1] <= step.band[0]) return;
+      const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: action.band, all: true });
+      if (!found.length) return;
+      aheadFirst(found, here);
+      plans.set(index, action.split ? found.slice(0, 2) : [found[0]]);
+    });
+    return plans;
+  }
+
   function scriptedMove(at, events) {
     const here = explorerCell();
     const door = doorCell();
@@ -584,8 +609,33 @@ export function createCoopWorld({
     world.scriptIndex += 1;
     world.moves += 1;
     world.stats.moves += 1;
+    const state = currentState(at);
+    learnFromLast(state, at, events);
+    const learning = { state, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
+    if (step.kind === 'block' && !step.tutorial) {
+      const plans = sliceChoices(step, here, door);
+      const allowed = [...plans.keys()];
+      if (allowed.length) {
+        const action = agent.choose(state, allowed);
+        const def = RL_ACTIONS[action];
+        const chosen = plans.get(action);
+        const share = def.split && chosen.length > 1 ? step.p / chosen.length : step.p;
+        const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
+        const label = opts.map((o) => o.label).join(' ou ');
+        world.lastDecision = { ...learning, action };
+        events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id), scripted: true });
+        world.pending.push({
+          kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + step.warnMs, since: at,
+        });
+        events.push({ type: 'warn', kind: 'block', label, ms: step.warnMs, split: opts.length > 1, p: step.p });
+        bump();
+        return;
+      }
+    }
     events.push({ type: 'decision', action: step.kind, scripted: true });
     if (step.kind === 'cage') {
+      // A jaula também ensina a IA (a recompensa do cerco vem na próxima jogada).
+      world.lastDecision = { ...learning, action: RL_ACTIONS.findIndex((a) => a.id === 'cage') };
       world.pending.push({ kind: 'cage', action: 'cage', p: step.p, label: labelAt(here), at: at + step.warnMs, since: at, options: [], cells: [] });
       events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: step.warnMs, p: step.p });
       bump();

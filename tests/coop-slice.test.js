@@ -2,15 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SLICE, createCoopWorld, doorSide, phaseKind, shortestPath, sideDoor } from '../src/js/coop/coop-world.js';
 import { seededRandom } from '../src/js/coop/coop-rl.js';
-import { sliceSummary } from '../src/js/coop/coop-host.js';
+import { bankBitsDrawer, sliceSummary } from '../src/js/coop/coop-host.js';
 import { slicePathCells } from '../src/js/coop/slice-path.js';
+import { RL_ACTIONS, createAgent } from '../src/js/coop/coop-rl.js';
+import { measureFromBank, parseBank } from '../src/js/quantum-bank.js';
+import { readFileSync } from 'node:fs';
 
-// Vertical slice: 2 fases (uma de cada mapa), IA roteirizada, sempre a mesma semente.
-function sliceWorld(floor = 1, roll = null) {
+const BANK = parseBank(JSON.parse(readFileSync(new URL('../src/data/quantum-bank.json', import.meta.url), 'utf8')));
+
+// Vertical slice: 2 fases (uma de cada mapa), roteiro com IA que aprende, sempre
+// a mesma semente, e labirintos das medições quânticas gravadas (como no jogo).
+function sliceWorld(floor = 1, roll = null, agent = undefined) {
   const random = roll == null ? seededRandom(SLICE.seed) : () => roll;
-  const draw = seededRandom(SLICE.seed);
-  const drawBits = () => Array.from({ length: 12 }, () => (draw() < 0.5 ? '0' : '1')).join('');
-  return createCoopWorld({ drawBits, random, now: 0, floor, slice: true });
+  const draw = bankBitsDrawer(BANK, seededRandom(SLICE.seed ^ 0x5bd1e995), measureFromBank);
+  const drawBits = (n) => draw(n).bitstring;
+  return createCoopWorld({ drawBits, random, now: 0, floor, slice: true, ...(agent ? { agent } : {}) });
 }
 
 function enter(world, at = 0) {
@@ -140,4 +146,36 @@ test('a porta do lobby do explorador passa na hora ou mostra o que falta', async
   assert.match(phaseZero, /if \(lobbyLocked\) elements\['backrooms-scene'\]\.emit\('coop-lobby-locked'\)/);
   assert.match(phaseZero, /coop\(\)\.sendPosition\?\.\(\);\s*coop\(\)\.send\(\{ t: 'stairs' \}\)/);
   assert.match(phaseZero, /message\.reason === 'stairs' && coop\(\)\?\.kind === 'lobby'\) \{\s*apply\(\);/);
+});
+
+// Quântico + aprendizado por reforço ao mesmo tempo (duo e vertical slice).
+test('labirintos do duo e do slice vêm do banco quântico gravado, com a semente', () => {
+  const a = bankBitsDrawer(BANK, seededRandom(7), measureFromBank);
+  const b = bankBitsDrawer(BANK, seededRandom(7), measureFromBank);
+  const first = a(1);
+  assert.equal(first.recorded, true);
+  assert.ok(first.bitstring in BANK.entries[0].counts, 'bitstring medido de verdade no andar 1');
+  assert.equal(b(1).bitstring, first.bitstring, 'mesma semente, mesmo labirinto');
+  // Sem banco: plano B clássico, ainda 12 bits.
+  const fallback = bankBitsDrawer(null, seededRandom(7))(1);
+  assert.equal(fallback.recorded, false);
+  assert.match(fallback.bitstring, /^[01]{12}$/);
+});
+
+test('slice: a IA com aprendizado escolhe onde cortar e aprende com a jogada', () => {
+  const agent = createAgent({ random: seededRandom(3), epsilon: 0 });
+  const world = sliceWorld(2, null, agent);
+  enter(world);
+  const events = run(world, 0, 40000);
+  const choices = events.filter((e) => e.type === 'decision' && e.allowed);
+  assert.ok(choices.length >= 1, 'pelo menos um corte escolhido pela IA');
+  choices.forEach((e) => {
+    const def = RL_ACTIONS.find((a) => a.id === e.action);
+    assert.ok(def?.band, e.action);
+  });
+  // A jaula continua no roteiro e a IA aprende com a jogada anterior.
+  world.flag('repellent');
+  const later = run(world, 40200, 90000);
+  assert.ok([...events, ...later].some((e) => e.type === 'learned'));
+  assert.ok(Object.keys(agent.table()).length > 0);
 });

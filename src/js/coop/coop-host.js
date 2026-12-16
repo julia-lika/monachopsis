@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=umcada1';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=rlquantico1';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador3';
@@ -12,6 +12,18 @@ const TICK_MS = 200;
 const OP_POS_MS = 200;
 // v2: a IA ficou mais agressiva (jogadas e valores iniciais novos); a tabela antiga não vale mais.
 const RL_STORAGE_KEY = 'quantum-backrooms-duo-rl-v2';
+// O vertical slice aprende numa tabela à parte (as jogadas dele são outras e o
+// tempo é roteirizado): continua de uma apresentação para a outra.
+const SLICE_RL_STORAGE_KEY = 'quantum-backrooms-slice-rl-v1';
+
+// Labirinto de cada fase: uma medição do banco gravado na IBM (quantum-bank.js),
+// sorteada com a semente da partida. Sem banco, o plano B clássico (moeda).
+export function bankBitsDrawer(bank, random, measure) {
+  return (floor) => {
+    if (bank && measure) return measure(bank, floor, random);
+    return { bitstring: Array.from({ length: 12 }, () => (random() < 0.5 ? '0' : '1')).join(''), recorded: false };
+  };
+}
 export const STUDY_STORAGE_KEY = 'quantum-backrooms-duo-estudo-v1';
 
 function readJson(key) {
@@ -84,10 +96,20 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   const seed = Number(params.get('semente')) || (slice ? SLICE.seed : Math.floor(Math.random() * 1e9));
   const random = seededRandom(seed);
   // ?rl=novo começa a IA do zero; senão ela continua aprendendo de partidas anteriores.
-  // No slice a IA é roteirizada: não lê nem grava a tabela.
-  const savedTable = slice || params.get('rl') === 'novo' ? null : readJson(RL_STORAGE_KEY);
+  const rlKey = slice ? SLICE_RL_STORAGE_KEY : RL_STORAGE_KEY;
+  const savedTable = params.get('rl') === 'novo' ? null : readJson(rlKey);
   const agent = createAgent({ random, table: savedTable || {} });
-  const drawBits = () => Array.from({ length: 12 }, () => (random() < 0.5 ? '0' : '1')).join('');
+  // Os labirintos vêm de medições quânticas reais (banco gravado na IBM), com um
+  // sorteio próprio da semente: mesma semente, mesmos labirintos.
+  const bank = await (window.quantumBank?.ready || Promise.resolve(null)).catch(() => null);
+  const measure = window.quantumBank?.measureFromBank;
+  const drawMeasurement = bankBitsDrawer(bank, seededRandom(seed ^ 0x5bd1e995), measure);
+  // Cada fase guarda no registro do estudo de onde veio a medição.
+  const drawBits = (floor) => {
+    const result = drawMeasurement(floor);
+    record('quantum-floor', { floor, bits: result.bitstring, recorded: result.recorded, backend: result.backend ?? null, job: result.job_id ?? null });
+    return result.bitstring;
+  };
   const sessionStart = performance.now();
   const world = createCoopWorld({ drawBits, random, agent, now: sessionStart, slice });
   const nameOf = (floor) => phaseName(floor, world.state.phases);
@@ -199,7 +221,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       if (type === 'collapsed') fx.push(event.outcome === 'wall' ? 'collapse-wall' : 'collapse-passage');
       if (type === 'released') fx.push(event.reason === 'scan' ? 'released' : 'escaped');
     });
-    if (!slice && events.some((event) => event.type === 'learned')) writeJson(RL_STORAGE_KEY, agent.table());
+    if (events.some((event) => event.type === 'learned')) writeJson(rlKey, agent.table());
     sendWorld(fx);
   }
 
@@ -494,8 +516,11 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   record('session-start', { seed, code, rlFromPrevious: host.study.rlFromPrevious });
   openRoom(code);
   log(slice
-    ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases roteirizadas e o final`
+    ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases com roteiro e IA que aprende, e o final`
     : `Sala aberta (semente ${seed}). O explorador começa no lobby dele; a IA joga nas ${COOP.phases} fases`);
+  log(bank && measure
+    ? `Labirintos medidos no computador quântico (${String(bank.backend || 'IBM').toUpperCase()}); a IA aprende onde fechar o caminho`
+    : 'Banco quântico indisponível: labirintos sorteados no plano B clássico');
   window.setInterval(() => {
     if (host.playing()) handleEvents(world.update(performance.now()));
   }, TICK_MS);
