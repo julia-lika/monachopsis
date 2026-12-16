@@ -6,7 +6,7 @@ const TV_FRAME_MS = 66;
 // Câmera ao vivo do corredor do operador (duo): desenha a cena inteira, mais devagar.
 const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
-const TV_WALK_SPEED = 0.9;
+const TV_WALK_SPEED = 1.17; // 0,9 m/s x 1,3 (Backrooms mais rápidas)
 // Ela some passando por baixo da câmera e reaparece no fundo, dentro da névoa,
 // para a volta do loop não aparecer como um salto.
 const TV_CORRIDOR = { near: 1.2, far: -13.5 };
@@ -324,7 +324,7 @@ AFRAME.registerComponent('entity-tv', {
         object.frustumCulled = false;
       });
       // Skin Stealer: 1,77 m com a origem nos pés (mesma escala do labirinto).
-      root.scale.setScalar(1.1);
+      root.scale.setScalar(1.22);
       const clip = gltf.animations?.[0];
       if (clip) {
         this.mixer = new THREE.AnimationMixer(root);

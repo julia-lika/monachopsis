@@ -21,6 +21,15 @@ const TURN_KEYS = {};
 // Placa de boas-vindas do lobby (painel solto à frente do spawn, em lobby-content.js).
 const LOBBY_WELCOME_CELL = { x: 3.15, z: 1.35 };
 
+// Andares das Backrooms (fora do lobby e das Poolrooms): jogador e Skin
+// Stealer andam 30% mais rápido, no ritmo da corrida do Skin Stealer. O mesmo
+// fator está em quantum-ghost.js.
+const BACKROOMS_SPEED = 1.3;
+function landSpeedFactor() {
+  const shared = window.quantumPlayer;
+  return shared && shared.floor > 0 && shared.mapTheme !== 'poolrooms' && !shared.swimming ? BACKROOMS_SPEED : 1;
+}
+
 // Velocidade máxima nadando nas Poolrooms (teclado, braçadas no VR e analógico).
 const SWIM_SPEED = 3;
 
@@ -225,7 +234,8 @@ AFRAME.registerComponent('player-locomotion', {
     const run = this.running && !tracker.inVr && !swimming ? this.data.runMultiplier : 1;
     // Nadando: 3 m/s (bem mais rápido que o umibozu caçando, 1,35 m/s).
     const water = swimming ? SWIM_SPEED / this.data.keyboardSpeed : 1;
-    if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * water * dt);
+    const land = landSpeedFactor();
+    if (move.lengthSq() > 0) move.normalize().multiplyScalar(this.data.keyboardSpeed * run * water * land * dt);
 
     if (tracker.inVr && swimming) {
       // Na água os braços (braçadas) levam para onde se olha, sem marchar.
@@ -240,12 +250,12 @@ AFRAME.registerComponent('player-locomotion', {
       const stickY = tracker.hands.left.thumbstick.y;
       if (Math.abs(stickY) > 0.25) move.addScaledVector(this.forward, -stickY * SWIM_SPEED * dt);
     } else if (tracker.inVr) {
-      move.addScaledVector(this.forward, this.computeSwingSpeed(dt) * dt);
+      move.addScaledVector(this.forward, this.computeSwingSpeed(dt) * land * dt);
 
       // Fallback para controles: analógico esquerdo para frente/trás.
       const stickY = tracker.hands.left.thumbstick.y;
       if (Math.abs(stickY) > 0.25) {
-        move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.7 * dt);
+        move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.7 * land * dt);
       }
     }
 
