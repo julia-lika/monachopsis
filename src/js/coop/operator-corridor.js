@@ -1,5 +1,5 @@
 // Duo, lobby do OPERADOR (estilo FNaF 4): no lugar da porta amarela, a parede
-// do fundo tem uma porta e uma janela (o modelo da porta vem com a janela) que
+// do fundo tem uma porta e uma janela (batente próprio, em operator-frame.js) que
 // dão para um corredor de backrooms escuro, que passa de lado, atrás delas (o
 // mapa do lobby abre o corredor, ver map-generator.js LOBBY_CORRIDOR).
 // Na parede direita, perto da porta, um painel com uma botoeira só: o botão
@@ -23,8 +23,8 @@ import { SeamlessLoop } from '../seamless-loop.js?v=20261216-umi2';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
 import { drawBulbIcon, drawDoorIcon } from '../ui-icons.js?v=icones1';
+import { buildOperatorFrame, DOOR_BOX, WINDOW_BOX } from './operator-frame.js?v=batente1';
 
-const DOOR_MODEL = 'url(assets/models/operator-doorframe.glb)';
 const BUTTON_MODEL = 'url(assets/models/retro-button.glb)';
 // Painel na parede direita, perto do canto da porta (em células antes da
 // parede do fundo, ao longo de Z).
@@ -250,18 +250,12 @@ AFRAME.registerComponent('operator-corridor', {
     root.object3D.visible = false;
     this.makeHazardTexture();
 
-    // Porta + janela (um modelo só). O vidro do modelo é uma placa de grade de
-    // teste: some, e entra um vidro quase transparente no lugar.
+    // Batente da porta e da janela, montado em geometria (operator-frame.js).
+    // O vidro é um plano quase transparente no vão da janela.
     this.frame = document.createElement('a-entity');
-    this.frame.setAttribute('gltf-model', DOOR_MODEL);
-    this.frame.addEventListener('model-loaded', () => {
-      const mesh = this.frame.getObject3D('mesh');
-      mesh?.traverse((node) => {
-        if (/MOD_Office3Window|Object_4/.test(node.name || '')) node.visible = false;
-      });
-      this.fitFrame();
-    });
+    this.frame.setObject3D('mesh', buildOperatorFrame());
     root.appendChild(this.frame);
+    this.fitFrame();
 
     // Parede do fundo (com os vãos da porta e da janela), montada em pedaços.
     this.facade = document.createElement('a-entity');
@@ -967,35 +961,17 @@ AFRAME.registerComponent('operator-corridor', {
     window.coopCorridorThreat = on;
   },
 
-  // Porta + janela em pé, na escala de uma porta de ~2,2 m (o modelo é bem maior).
-  // A parede corre ao longo de X; a porta fica centrada na origem do batente.
+  // Caixas da porta e da janela no espaço do batente (a porta centrada na
+  // origem; a parede corre ao longo de X). Medidas fixas, de operator-frame.js.
   fitFrame() {
-    const mesh = this.frame.getObject3D('mesh');
-    if (!mesh) return;
-    const space = this.frame.object3D;
-    mesh.position.set(0, 0, 0);
-    mesh.quaternion.identity();
-    mesh.scale.setScalar(1);
-    const doorNode = mesh.getObjectByName('ENV_MOD_Office_03_Doorframe_2');
-    const windowNode = mesh.getObjectByName('ENV_MOD_Office_03_Windowframe_1');
-    if (!doorNode) return;
-    let doorBox = localBox(doorNode, space);
-    const doorSize = doorBox.getSize(new THREE.Vector3());
-    // A parede do modelo corre ao longo do eixo horizontal mais comprido de tudo.
-    const all = localBox(mesh, space).getSize(new THREE.Vector3());
-    if (all.z > all.x) mesh.quaternion.setFromAxisAngle(AXES[1], Math.PI / 2);
-    const scale = DOOR_HEIGHT / Math.max(doorSize.y, 0.01);
-    mesh.scale.setScalar(scale);
-    doorBox = localBox(doorNode, space);
-    const center = doorBox.getCenter(new THREE.Vector3());
-    mesh.position.set(-center.x, -doorBox.min.y, -center.z);
-    doorBox = localBox(doorNode, space);
-    const windowBox = windowNode ? localBox(windowNode, space) : null;
-    this.frameBoxes = { door: doorBox, window: windowBox };
+    const box = ({ min, max }) => new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
+    const door = box(DOOR_BOX);
+    const win = box(WINDOW_BOX);
+    this.frameBoxes = { door, window: win };
     window.coopCorridorFrame = {
-      scale,
-      door: [doorBox.min.toArray(), doorBox.max.toArray()],
-      window: windowBox && [windowBox.min.toArray(), windowBox.max.toArray()],
+      scale: 1,
+      door: [door.min.toArray(), door.max.toArray()],
+      window: [win.min.toArray(), win.max.toArray()],
     };
     if (this.layout) this.buildFacade();
   },
@@ -1023,7 +999,7 @@ AFRAME.registerComponent('operator-corridor', {
   },
 
   // Parede do fundo em pedaços, deixando os vãos da porta e da janela. Os
-  // batentes do modelo cobrem as emendas (os vãos são um pouco menores).
+  // batentes cobrem as emendas (os vãos são um pouco menores).
   buildFacade() {
     const { x0, x1, z0, doorX, height } = this.layout;
     while (this.facade.firstChild) this.facade.removeChild(this.facade.firstChild);

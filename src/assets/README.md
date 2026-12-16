@@ -145,11 +145,9 @@ original eye glow as a 2048 PNG. Positions are quantized with gltf-transform
 
 ## Operator corridor door and buttons (duo)
 
-`models/operator-doorframe.glb` is "fnaf 3 windows from and door of help wanted"
-by manielp68, licensed CC BY 4.0. Only the door frame is shown; the window
-pieces are hidden in code.
-Attribution: manielp68 (https://sketchfab.com/manielp68)
-Source: https://sketchfab.com/3d-models/fnaf-3-windows-from-and-door-of-help-wanted-700cd729195944d6b643659e3c4d963f
+The door and window frames of the operator room are not a model file: they
+are built in code (`js/coop/operator-frame.js`), an original design made for
+this project.
 
 `models/retro-button.glb` is "Retro Style Button" by MatthewGrantJohnson,
 licensed CC BY 4.0.
