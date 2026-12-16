@@ -303,6 +303,19 @@ function syncTrainingRoomExit() {
   world.forceOpen = keys.length ? new Set(keys) : null;
 }
 
+// Lugar do repelente na mesa do operador: ao lado do notebook (lobby-computer).
+function operatorDeskSpot() {
+  const computer = document.querySelector('[lobby-computer]')?.object3D;
+  if (!computer) return null;
+  const at = new THREE.Vector3();
+  computer.getWorldPosition(at);
+  const side = new THREE.Vector3(1, 0, 0).applyQuaternion(computer.getWorldQuaternion(new THREE.Quaternion()));
+  side.y = 0;
+  if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+  // A lata tem a base na origem do modelo: fica apoiada no tampo.
+  return at.addScaledVector(side.normalize(), 0.45).setY(at.y + 0.01);
+}
+
 function watchTrainingRoomExit() {
   if (roomHintTimer) return;
   // A primeira pista vem uns segundos depois do "FIM DA FITA".
@@ -818,33 +831,50 @@ AFRAME.registerComponent('training-tape', {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 260, peak: 0.18 });
   },
 
-  // O repelente de festas flutuando no escuro, à frente do jogador.
+  // O repelente de festas no trecho dele. Explorador: flutuando no escuro, à
+  // frente dele. Operador (duo e vertical slice): em cima da mesa dele, ao lado
+  // do notebook, piscando (a luz e a lata acendem e apagam).
   showRepellent(on) {
     if (on && !this.repellent) {
-      const head = new THREE.Vector3();
-      const forward = new THREE.Vector3();
-      this.el.object3D.getWorldPosition(head);
-      this.el.object3D.getWorldDirection(forward).negate();
-      forward.y = 0;
-      if (forward.lengthSq() < 1e-4) forward.set(0, 0, -1);
-      forward.normalize();
-      const at = head.clone().addScaledVector(forward, 1.5);
+      const desk = this.data.role === 'operator' ? operatorDeskSpot() : null;
+      let at;
+      if (desk) {
+        at = desk;
+      } else {
+        const head = new THREE.Vector3();
+        const forward = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(head);
+        this.el.object3D.getWorldDirection(forward).negate();
+        forward.y = 0;
+        if (forward.lengthSq() < 1e-4) forward.set(0, 0, -1);
+        forward.normalize();
+        at = head.clone().addScaledVector(forward, 1.5).setY(1.35);
+      }
       const prop = document.createElement('a-entity');
       prop.setAttribute('gltf-model', 'url(assets/models/smiler-repellent.glb)');
-      prop.setAttribute('position', { x: at.x, y: 1.35, z: at.z });
-      prop.setAttribute('scale', '2.2 2.2 2.2');
+      prop.setAttribute('position', { x: at.x, y: at.y, z: at.z });
+      const scale = desk ? 1.4 : 2.2;
+      prop.setAttribute('scale', `${scale} ${scale} ${scale}`);
       this.el.sceneEl.appendChild(prop);
       const light = new THREE.PointLight('#ffd27a', 2.2, 3, 1.4);
       light.userData.training = true;
-      light.position.set(at.x, 2.2, at.z);
+      light.position.set(at.x, desk ? at.y + 0.9 : 2.2, at.z);
       this.el.sceneEl.object3D.add(light);
-      this.repellent = { prop, light };
+      this.repellent = { prop, light, blink: Boolean(desk), scale, since: performance.now() };
     } else if (!on && this.repellent) {
       this.repellent.prop.parentNode?.removeChild(this.repellent.prop);
       this.repellent.light.parent?.remove(this.repellent.light);
       this.repellent = null;
     }
-    if (this.repellent) this.repellent.prop.object3D.rotation.y += 0.04;
+    if (!this.repellent) return;
+    const { prop, light, blink, scale, since } = this.repellent;
+    prop.object3D.rotation.y += 0.04;
+    if (blink) {
+      // Pisca duas vezes por segundo: luz forte e lata um pouco maior, depois fraca.
+      const lit = Math.floor((performance.now() - since) / 250) % 2 === 0;
+      light.intensity = lit ? 4.2 : 0.5;
+      prop.object3D.scale.setScalar(lit ? scale * 1.12 : scale);
+    }
   },
 
   endBlackout() {
