@@ -87,13 +87,23 @@ function breath(context, at, { duration, volume, inhale }) {
   source.stop(at + duration + 0.05);
 }
 
-function breathing(context, at, { pairs, gap, volume }) {
+// Respiração ofegante gravada (breathing-fast.mp3): um trecho do arquivo ao
+// afundar e outro depois do tombo. Se o arquivo ainda não foi decodificado,
+// cai na respiração sintetizada de antes.
+const BREATH_SOUND = 'assets/audio/breathing-fast.mp3';
+const BREATH_SINK = { from: 0.25, duration: 2.75, volume: 0.8, pairs: 3, gap: 0.02, synthVolume: 0.32 };
+const BREATH_LAND = { from: 2.9, duration: 2.1, volume: 0.9, pairs: 2, gap: 0.12, synthVolume: 0.38 };
+
+function breathing(context, at, { from, duration, volume, pairs, gap, synthVolume }) {
+  const sfx = window.quantumSfx;
+  if (sfx && sfx.context === context
+    && sfx.playSegment(BREATH_SOUND, { from, duration, volume, at, fadeIn: 0.05, fadeOut: 0.4 })) return;
   let t = at;
   for (let i = 0; i < pairs; i += 1) {
     const inhale = 0.32 + Math.random() * 0.12;
     const exhale = 0.42 + Math.random() * 0.15;
-    breath(context, t, { duration: inhale, volume: volume * (0.8 + Math.random() * 0.3), inhale: true });
-    breath(context, t + inhale + 0.04, { duration: exhale, volume: volume * 0.85, inhale: false });
+    breath(context, t, { duration: inhale, volume: synthVolume * (0.8 + Math.random() * 0.3), inhale: true });
+    breath(context, t + inhale + 0.04, { duration: exhale, volume: synthVolume * 0.85, inhale: false });
     t += inhale + exhale + gap;
   }
 }
@@ -168,7 +178,7 @@ AFRAME.registerComponent('noclip-fall', {
       if (context.state === 'suspended') context.resume().catch(() => {});
       const now = context.currentTime;
       // Respiração curta e nervosa enquanto afunda e no escuro.
-      breathing(context, now + 0.05, { pairs: 3, gap: 0.02, volume: 0.32 });
+      breathing(context, now + 0.05, BREATH_SINK);
     }
     return this.promise;
   },
@@ -262,7 +272,7 @@ AFRAME.registerComponent('noclip-fall', {
       const now = context.currentTime;
       thud(context, now);
       // Fôlego pesado depois do tombo.
-      breathing(context, now + 0.45, { pairs: 2, gap: 0.12, volume: 0.38 });
+      breathing(context, now + 0.45, BREATH_LAND);
     }
   },
 

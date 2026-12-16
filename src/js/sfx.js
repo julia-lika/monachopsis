@@ -10,6 +10,8 @@
     'assets/audio/gear-pickup.mp3',
     'assets/audio/computer-click.mp3',
     'assets/audio/sanity-jumpscare.mp3',
+    'assets/audio/heartbeat-fast.mp3',
+    'assets/audio/breathing-fast.mp3',
   ];
   const Context = window.AudioContext || window.webkitAudioContext;
   const context = Context ? new Context() : null;
@@ -73,10 +75,36 @@
     source.start(0, entry.offset);
   }
 
+  // Toca só um trecho do arquivo (from/duration em segundos), com fade de
+  // entrada e saída para não estalar. Usado no coração (uma batida por vez) e
+  // na respiração da queda do noclip. Devolve false se ainda não decodificou.
+  function playSegment(url, { from = 0, duration, volume = 1, at, fadeIn = 0.01, fadeOut = 0.08 } = {}) {
+    const entry = sounds.get(url);
+    if (!context || !entry?.buffer) {
+      load(url);
+      return false;
+    }
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const start = Math.max(context.currentTime, at ?? context.currentTime);
+    const length = Math.max(0.05, Math.min(duration ?? entry.buffer.duration, entry.buffer.duration - from));
+    const source = context.createBufferSource();
+    source.buffer = entry.buffer;
+    const gain = context.createGain();
+    const fadeEnd = Math.min(fadeOut, length / 2);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(fadeIn, length / 2));
+    gain.gain.setValueAtTime(volume, start + length - fadeEnd);
+    gain.gain.linearRampToValueAtTime(0, start + length);
+    source.connect(gain);
+    gain.connect(context.destination);
+    source.start(start, from, length);
+    return true;
+  }
+
   // O navegador só libera o áudio depois de um toque/tecla.
   const unlock = () => context?.state === 'suspended' && context.resume().catch(() => {});
   ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, unlock, { passive: true }));
 
   PRELOAD.forEach(load);
-  window.quantumSfx = { play, load, context };
+  window.quantumSfx = { play, playSegment, load, context };
 }());

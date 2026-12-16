@@ -207,28 +207,19 @@ function chime(notes = [660, 880, 1320]) {
   }
 }
 
-// Batida de coração, cada vez mais rápida conforme o tempo acaba.
-function heartbeat(strength) {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-    [0, 0.22].forEach((offset, index) => {
-      const t = audio.currentTime + offset;
-      const osc = audio.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(index ? 52 : 62, t);
-      osc.frequency.exponentialRampToValueAtTime(34, t + 0.16);
-      const gain = audio.createGain();
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime((0.25 + 0.45 * strength) * (index ? 0.7 : 1), t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t);
-      osc.stop(t + 0.22);
-    });
-  } catch (error) {
-    // Sem áudio.
-  }
+// Batida de coração, cada vez mais rápida conforme o tempo acaba. Cada
+// chamada toca uma batida (tum-tum) do heartbeat-fast.mp3; quem acelera é o
+// intervalo entre as chamadas em chase(). A batida é cortada antes da próxima.
+const HEARTBEAT_SOUND = 'assets/audio/heartbeat-fast.mp3';
+const HEARTBEAT_FROM = 0.84; // começo de uma batida no arquivo (período ~0,85 s)
+const HEARTBEAT_LENGTH = 0.78;
+function heartbeat(strength, interval) {
+  window.quantumSfx?.playSegment(HEARTBEAT_SOUND, {
+    from: HEARTBEAT_FROM,
+    duration: Math.min(HEARTBEAT_LENGTH, interval / 1000),
+    volume: 0.45 + 0.55 * strength,
+    fadeOut: 0.06,
+  });
 }
 
 function playScare() {
@@ -794,8 +785,9 @@ class AngelLimbo {
     // A luz do quarto vai falhando.
     this.lamp.intensity = (0.9 - 0.55 * t) * (t > 0.6 && Math.random() < 0.08 * t ? 0.2 : 1);
     if (now >= this.nextBeat) {
-      heartbeat(t);
-      this.nextBeat = now + 1100 - 750 * t;
+      const interval = 1100 - 750 * t;
+      heartbeat(t, interval);
+      this.nextBeat = now + interval;
     }
     const left = Math.max(0, Math.ceil((LIMIT_MS - elapsed) / 1000));
     if (left !== this.lastShown) {
