@@ -1,6 +1,7 @@
 // Entidade que persegue o jogador pelo labirinto o tempo todo, pelo caminho mais
-// curto, e acelera quando chega perto. Mantém o modelo visível no escuro; o Zeta
-// Visor intensifica o brilho violeta.
+// curto, e acelera quando chega perto: o Skin Stealer (modelo de jake25916, CC BY,
+// com a corrida de zumbi que vem no arquivo). O Visor Zeta acende um brilho
+// violeta nele.
 // Uma célula por intervalo: ~1,2 m/s de longe e ~1,6 m/s perto. O jogador anda a
 // ~2,2 m/s, então ainda dá para fugir, mas parar é perigoso.
 const CHASE_INTERVAL_MS = 900;
@@ -11,6 +12,11 @@ const ENRAGED_HOLD_MS = 3500;
 const LIMBO_RETURN_CELLS = 10;
 const LIMBO_RETURN_HOLD_MS = 3000;
 const MAX_GHOST_MESH_EXTENT = 30;
+// O GLB tem 1,77 m com a origem nos pés; um pouco maior que o jogador assusta mais.
+const SKIN_STEALER_SCALE = 1.1;
+// Velocidade da corrida de zumbi (o ciclo do arquivo tem ~0,46 s): de longe ela
+// anda mais devagar, caçando corre no ritmo original.
+const RUN_TIME_SCALE = { chase: 0.7, hunt: 1 };
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
 const FROZEN_SPAWN_CELLS = 8;
@@ -29,19 +35,25 @@ AFRAME.registerComponent('quantum-ghost', {
     this.toGhost = new THREE.Vector3();
 
     const model = document.createElement('a-entity');
-    model.setAttribute('gltf-model', '#bacteria-model');
-    model.setAttribute('scale', '0.18 0.18 0.18');
-    // A origem do GLB fica no topo da malha; ele se estende ~2 m para baixo.
-    model.setAttribute('position', '0 2 0');
+    model.setAttribute('gltf-model', '#skin-stealer-model');
+    model.setAttribute('scale', `${SKIN_STEALER_SCALE} ${SKIN_STEALER_SCALE} ${SKIN_STEALER_SCALE}`);
     model.addEventListener('model-loaded', () => {
       this.parts = [];
+      const mesh = model.getObject3D('mesh');
+      const clip = mesh?.animations?.[0];
+      if (clip) {
+        this.mixer = new THREE.AnimationMixer(mesh);
+        this.mixer.clipAction(clip).play();
+      }
       model.object3D.traverse((object) => {
         if (!object.isMesh) return;
+        // Malha com esqueleto: a caixa da pose de repouso não acompanha a corrida.
+        object.frustumCulled = false;
         object.geometry.computeBoundingBox();
         const bounds = object.geometry.boundingBox;
         const size = bounds?.getSize(new THREE.Vector3());
         if (size && Math.max(size.x, size.y, size.z) > MAX_GHOST_MESH_EXTENT) {
-          // O GLB tem um Torus fora de escala (mais de 150 unidades) que causa artefatos.
+          // Proteção contra malhas fora de escala (o modelo antigo tinha um Torus assim).
           object.visible = false;
           return;
         }
@@ -251,6 +263,10 @@ AFRAME.registerComponent('quantum-ghost', {
       ? window.creepyGait.update(this.gait, time, delta, { moving, targetYaw, pace: hunting ? 1.35 : 1 })
       : null;
     if (pose) window.creepyGait.apply(this.body.object3D, pose);
+    // Corrida de zumbi só enquanto anda; nas congeladas ela trava no meio do passo.
+    if (this.mixer && moving && !pose?.frozen) {
+      this.mixer.update((delta / 1000) * (hunting ? RUN_TIME_SCALE.hunt : RUN_TIME_SCALE.chase));
+    }
     // Congelada súbita: não sai do lugar; depois arranca para recuperar.
     const stepLength = pose?.frozen ? 0 : (world.cellSize / interval) * delta * 1.15 * (pose?.catchUp ?? 1);
     if (remaining <= stepLength) position.copy(this.target);
@@ -269,9 +285,10 @@ AFRAME.registerComponent('quantum-ghost', {
   },
 
   updateLook(time, visor, distance) {
-    const tint = '#000000';
-    const emissive = visor ? 0.85 : 0;
-    const key = `black:${emissive}`;
+    // Mantém a pele do modelo (textura); o visor soma o brilho violeta.
+    const tint = '#ffffff';
+    const emissive = visor ? 0.6 : 0;
+    const key = `skin:${emissive}`;
     if (key === this.lookKey) return;
 
     this.lookKey = key;

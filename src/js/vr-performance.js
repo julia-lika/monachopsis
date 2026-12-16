@@ -279,7 +279,7 @@
     'assets/models/hazmat-agent.glb',
     'assets/models/dead-hazmat-agent.glb',
     'assets/models/smiler-repellent.glb',
-    'assets/models/bacteria-backrooms.glb',
+    'assets/models/skin-stealer.glb',
     'assets/models/water-monster.glb?v=shape2',
     'assets/models/almond-water.glb?v=2',
     'assets/models/caveman-cutout.glb',

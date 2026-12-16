@@ -11,7 +11,7 @@ const IMAGES = {
   agent: 'assets/img/pc/agente-mara.png',
   repellent: 'assets/img/pc/repelente.png',
   partygoer: 'assets/img/pc/partygoer.png',
-  bacteria: 'assets/img/pc/bacteria.png',
+  skinStealer: 'assets/img/pc/skin-stealer.png',
   qps: 'assets/img/pc/qps.png',
   buttons: 'assets/img/pc/botoes-porta.png',
 };

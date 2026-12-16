@@ -9,7 +9,7 @@
 // No VR o canvas do A-Frame não é desenhado (a imagem vai para o headset),
 // então a tela sai de uma câmera extra renderizada numa textura pequena e
 // copiada para o canvas 2D só nos quadros enviados.
-// Os efeitos de tela (vermelho do contato com a bactéria/umibozu, entidade
+// Os efeitos de tela (vermelho do contato com o Skin Stealer/umibozu, entidade
 // furiosa, clarões) ficam fora dessa imagem: no desktop são CSS por cima do
 // canvas e no VR são malhas presas à cabeça (vr-effects). Por isso eles são
 // redesenhados aqui no canvas 2D, por cima de cada quadro (cast-effects.js).

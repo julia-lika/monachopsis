@@ -82,13 +82,22 @@ stained wallpaper textures.
 Attribution: CrZ (https://sketchfab.com/CrZZ)
 Source: https://sketchfab.com/3d-models/almond-water-backrooms-c63de5037da941da9c8a636c7a25a73b
 
-## Bacteria (Backrooms)
+## The Backrooms - Skin Stealer w/ animations
 
-`models/bacteria-backrooms.glb` is the Bacteria (Backrooms) model by
-peter.griffin. Its embedded metadata identifies it as CC BY 4.0.
+`models/skin-stealer.glb` is "The Backrooms - Skin Stealer w/ animations" by
+jake25916, licensed under CC BY 4.0 (Creative Commons Attribution). It
+replaced the earlier Bacteria model. The FBX from Sketchfab was converted to
+glTF with its zombie run animation; textures were reduced from 4096 to
+1024 px (WebP), from 100 MB to 2 MB. `img/pc/skin-stealer.png` is a render of
+the same model.
 
-Attribution: peter.griffin
-Source: https://sketchfab.com/3d-models/bacteria-backrooms-e4bf372871f343359a6c23a72639d983
+The base mesh and the run animation come from Mixamo (character "Ch30",
+take "mixamo.com"), which Adobe lets you use in games and videos without
+attribution, as long as the raw files are not redistributed on their own.
+
+Attribution: jake25916 (https://sketchfab.com/jake25916)
+Source: https://sketchfab.com/3d-models/the-backrooms-skin-stealer-w-animations-68d78f780d67410ead0b62fe6d069b33
+License: https://creativecommons.org/licenses/by/4.0/
 
 ## Furniture Pack
 
@@ -275,7 +284,7 @@ reduzidas e PNGs sem transparência viraram JPEG:
 | `chip-qps.glb` | 1,7 MB | 1,0 MB | 156 peças viraram 7, malha simplificada |
 | `hazmat-agent.glb` / `dead-hazmat-agent.glb` | 2,4 / 1,9 MB | 1,9 / 1,3 MB | mapas PNG em JPEG |
 
-Personagens escaneados (monstro d'água, agentes, bactéria) não foram
+Personagens escaneados (monstro d'água, agentes, Skin Stealer) não foram
 simplificados: a simplificação abria costuras de UV visíveis.
 
 O carregamento em tempo de execução fica em `js/vr-performance.js` (cache de

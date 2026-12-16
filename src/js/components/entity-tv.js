@@ -39,9 +39,10 @@ function poolroomsSelected() {
 AFRAME.registerComponent('entity-tv', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
-    model: { type: 'string', default: 'assets/models/bacteria-backrooms.glb' },
-    // auto: segue o mapa/duo. pool: sempre o umibozu (CAM 07). bacteria: sempre
-    // a Bactéria (CAM 03). O lobby do explorador no vertical slice tem uma de cada.
+    model: { type: 'string', default: 'assets/models/skin-stealer.glb' },
+    // auto: segue o mapa/duo. pool: sempre o umibozu (CAM 07). skin-stealer:
+    // sempre o Skin Stealer (CAM 03). O lobby do explorador no vertical slice tem
+    // uma de cada.
     feed: { type: 'string', default: 'auto' },
     // Lobby do solo (sala de metal): gabinete no metal do lobby (lobby-metal.js).
     metal: { type: 'boolean', default: false },
@@ -318,14 +319,15 @@ AFRAME.registerComponent('entity-tv', {
       const root = gltf.scene;
       root.traverse((object) => {
         if (!object.isMesh) return;
-        object.geometry.computeBoundingBox();
-        const size = object.geometry.boundingBox.getSize(new THREE.Vector3());
-        // Mesmo Torus fora de escala que a entidade principal esconde.
-        if (Math.max(size.x, size.y, size.z) > 30) object.visible = false;
         object.frustumCulled = false;
       });
-      root.scale.setScalar(0.18);
-      root.position.y = 2;
+      // Skin Stealer: 1,77 m com a origem nos pés (mesma escala do labirinto).
+      root.scale.setScalar(1.1);
+      const clip = gltf.animations?.[0];
+      if (clip) {
+        this.mixer = new THREE.AnimationMixer(root);
+        this.mixer.clipAction(clip).play();
+      }
       this.entity = new THREE.Group();
       // Corpo com o andar assustador (gira, manca, treme e congela).
       this.body = new THREE.Group();
@@ -333,7 +335,7 @@ AFRAME.registerComponent('entity-tv', {
       this.entity.add(this.body);
       this.gait = window.creepyGait?.create(performance.now());
       // Luz fraca junto da entidade para ela se destacar na imagem escura.
-      const rim = new THREE.PointLight('#d8c8ff', 1.2, 3, 1.5);
+      const rim = new THREE.PointLight('#d8c8ff', 2.6, 3.5, 1.5);
       rim.position.set(0.4, 1.6, 0.8);
       this.entity.add(rim);
       this.entity.position.set(0, 0, this.walkZ);
@@ -467,6 +469,8 @@ AFRAME.registerComponent('entity-tv', {
       if (this.walkZ > TV_CORRIDOR.near) this.walkZ = TV_CORRIDOR.far;
       this.entity.position.set(sway * 0.25, 0, this.walkZ);
       if (pose) window.creepyGait.apply(this.body, pose);
+      // Corrida de zumbi mais lenta, no ritmo do passo da câmera.
+      if (this.mixer && !pose?.frozen) this.mixer.update(elapsed * 0.7);
     }
     this.flicker.forEach((light, index) => {
       light.intensity = index === 1 && Math.random() < 0.3 ? 0.15 : 1.4;

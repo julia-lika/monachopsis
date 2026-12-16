@@ -173,7 +173,8 @@ function tidySliceLobby() {
 // Fundo da sala de treino (map-generator.js LOBBY.trainingRoom, x 9..11, z 6..10).
 const SLICE_WATER_CELL = { x: 10, z: 8 };
 
-// Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
+// Duas TVs lado a lado na parede da direita: a de sempre fica com o Skin
+// Stealer
 // (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A nova vai
 // junto com o lobby (mesmo pai), então some quando o mapa troca.
 const SLICE_TV_GAP = 1.4;
@@ -183,7 +184,7 @@ function addSliceTvs() {
   const position = tv.getAttribute('position');
   if (!position) return;
   tv.dataset.sliceBase = 'true';
-  tv.setAttribute('entity-tv', 'feed', 'bacteria');
+  tv.setAttribute('entity-tv', 'feed', 'skin-stealer');
   const pool = document.createElement('a-entity');
   pool.dataset.sliceTv = 'true';
   pool.setAttribute('position', { x: position.x, y: position.y, z: position.z - SLICE_TV_GAP });

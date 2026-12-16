@@ -485,7 +485,7 @@ const ENDING_STEPS = [
   { text: 'VOCÊ ESCAPOU DAS BACKROOMS.', color: '#fff4d6', ms: 4000 },
   { text: 'A AGENTE NÃO TEVE A MESMA SORTE.\nELA AINDA ESTÁ LÁ EMBAIXO.\nE A ENTIDADE AGORA SABE O SEU NOME.', color: '#ff5a4f', ms: 5500 },
   {
-    text: 'MONACHOPSIS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, peter.griffin, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
+    text: 'MONACHOPSIS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, jake25916, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
     color: '#f4dda1',
     ms: 7500,
     credits: true,
@@ -1906,7 +1906,7 @@ let poolAmbience = null;
 let lateFloorsMusic = null;
 // Alta o bastante para ficar por cima dos efeitos sonoros (passos, criaturas, noclip).
 const LATE_MUSIC_VOLUME = 0.8;
-// Solo e explorador do duo (normal e vertical slice): a Bactéria chegando perto
+// Solo e explorador do duo (normal e vertical slice): o Skin Stealer chegando perto
 // toca o mesmo som da criatura do corredor do operador, mais alto quanto mais
 // perto ela está (até ~7 m).
 const MONSTER_NEAR_CELLS = 6.5;

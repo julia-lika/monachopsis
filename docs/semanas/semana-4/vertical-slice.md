@@ -31,7 +31,7 @@ O lobby começa no escuro, com chiado de VHS, e a fita do papel de cada jogador 
 | Ir até a mesa e olhar o telão com o mapa | Mutar e abrir o microfone do relógio |
 | Olhar a TV do corredor | Ligar o Visor Zeta |
 | Ir até o painel da porta e apertar um botão | Atravessar a parede roxa quando ela abrir |
-| Ir até o botão da varredura | Conhecer o umibozu e a Bactéria nas TVs |
+| Ir até o botão da varredura | Conhecer o umibozu e o Skin Stealer nas TVs |
 | Ir até o microfone | Conhecer o repelente |
 
 Os vídeos das fitas:

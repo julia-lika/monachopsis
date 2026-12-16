@@ -9,20 +9,26 @@ const ghostComponent = readFileSync(
   'utf8'
 );
 
-test('usa o modelo Bacteria como visual do fantasma', () => {
+test('usa o modelo Skin Stealer como visual do fantasma', () => {
   assert.ok(
-    existsSync(new URL('src/assets/models/bacteria-backrooms.glb', root)),
-    'o modelo bacteria-backrooms.glb deve existir nos assets locais'
+    existsSync(new URL('src/assets/models/skin-stealer.glb', root)),
+    'o modelo skin-stealer.glb deve existir nos assets locais'
   );
   assert.match(
     indexHtml,
-    /<a-asset-item\s+id="bacteria-model"\s+src="assets\/models\/bacteria-backrooms\.glb"><\/a-asset-item>/
+    /<a-asset-item\s+id="skin-stealer-model"\s+src="assets\/models\/skin-stealer\.glb"><\/a-asset-item>/
   );
-  assert.match(ghostComponent, /gltf-model["']?,\s*["']#bacteria-model/);
+  assert.match(ghostComponent, /gltf-model["']?,\s*["']#skin-stealer-model/);
+  assert.match(ghostComponent, /AnimationMixer/);
   assert.match(ghostComponent, /model-loaded/);
   assert.match(ghostComponent, /traverse\(/);
   assert.match(ghostComponent, /material\.opacity\s*=\s*1/);
   assert.match(ghostComponent, /material\.transparent\s*=\s*false/);
   assert.match(ghostComponent, /material\.depthWrite\s*=\s*true/);
   assert.match(ghostComponent, /material\.emissiveIntensity/);
+});
+
+test('nenhum arquivo do jogo ainda aponta para a Bactéria', () => {
+  assert.ok(!existsSync(new URL('src/assets/models/bacteria-backrooms.glb', root)));
+  assert.doesNotMatch(indexHtml, /bacteria/i);
 });

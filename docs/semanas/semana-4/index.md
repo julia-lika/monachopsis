@@ -25,7 +25,7 @@ A entrega desta semana é o **vertical slice do modo cooperativo**: o primeiro c
 ## Fases do cooperativo
 
 - Duo mais difícil e mais guiado: IA mais agressiva, partygoers mais rápidos e objetivos do operador na legenda
-- Bactéria e umibozu perseguem mais rápido, com o som de aproximação do solo
+- Skin Stealer e umibozu perseguem mais rápido, com o som de aproximação do solo
 - Porta de saída do outro lado do mapa, mudando de lado a cada fase
 - Tutorial curto no limbo de Waldosia e Opia na primeira vez
 - Botões do operador só com ícones e painel da porta mais fácil de usar no VR

@@ -12,7 +12,7 @@
 // No escuro, os objetos aparecem um de cada vez, com uma luz em cima, quando a
 // fita chega no trecho deles: no operador a mesa e o telão (com o QPS), a TV do
 // corredor, o painel da porta, a varredura e o microfone; no explorador as TVs
-// das criaturas (umibozu e Bactéria). O repelente de festas aparece flutuando
+// das criaturas (umibozu e Skin Stealer). O repelente de festas aparece flutuando
 // no escuro no trecho dele. Quando a fita acaba, a sala inteira se revela como
 // ela é. O som atari de "próximo passo" já está na fita, no começo de cada
 // trecho; enquanto a fita espera, toca baixinho a trilha documentary.
@@ -26,8 +26,8 @@ const TAPE_INK = '#e9f0dc';
 const TAPE_DIM = 'rgba(233, 240, 220, 0.56)';
 const TRAINING_TAPES = {
   operator: 'assets/video/tutorial-operador.mp4?v=qps1',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=pinca5',
-  solo: 'assets/video/tutorial-solo.mp4?v=pinca5',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=skin1',
+  solo: 'assets/video/tutorial-solo.mp4?v=skin1',
 };
 // Como ligar o Visor Zeta: pinça na testa no VR (hand-gestures.js), Z no desktop.
 // Como fazer cada coisa no VR e no PC (a faixa mostra os dois). Texto curto,
@@ -66,10 +66,10 @@ const TAPE_CHAPTERS = {
     { start: 66.52, end: 73.88, check: 'water', wait: 'Vá até a Água de Amêndoa que está piscando', cmd: { vr: 'Ande até ela (pinça pega, boca bebe)', pc: 'Ande até ela (E pega e bebe)' }, reveal: 'water',
       done: 'Agora atravesse a parede roxa de volta para o salão.' },
     { start: 73.88, end: 83.29, check: 'purple-back', wait: 'Atravesse a parede roxa de volta para o salão', cmd: { vr: 'Visor ligado, ande até ela', pc: 'Z liga o visor, ande até ela' }, reveal: 'tv-pool' },
-    { start: 83.29, end: 90.03, reveal: 'tv-bacteria' },
-    { start: 90.03, end: 96.11, reveal: 'repellent' },
-    { start: 96.11, end: 103.93, reveal: 'repellent' },
-    { start: 103.93, end: 109.38 },
+    { start: 83.29, end: 90.2, reveal: 'tv-skin-stealer' },
+    { start: 90.2, end: 96.28, reveal: 'repellent' },
+    { start: 96.28, end: 104.1, reveal: 'repellent' },
+    { start: 104.1, end: 109.55 },
   ],
   // Single player: cada instrumento está na mesa da sua estação; o jogador vai
   // até lá, pega e habilita (o lobby inteiro aparece no fim).
@@ -475,7 +475,7 @@ const operatorLobby = () => document.getElementById('operator-lobby')?.component
 const operatorCorridor = () => document.getElementById('operator-corridor')?.components['operator-corridor'];
 const objectOf = (item) => item?.object3D || (item?.isObject3D ? item : null);
 const poolTv = () => [...document.querySelectorAll('[entity-tv]')].find((el) => el.dataset.sliceTv === 'true' || el.getAttribute('entity-tv')?.feed === 'pool');
-const bacteriaTv = () => [...document.querySelectorAll('[entity-tv]')].find((el) => el !== poolTv());
+const skinStealerTv = () => [...document.querySelectorAll('[entity-tv]')].find((el) => el !== poolTv());
 
 // O que cada revelação acende.
 const trainingWalls = () => [...document.querySelectorAll('[training-wall]')];
@@ -499,7 +499,7 @@ const REVEAL_TARGETS = {
   cyan: () => trainingWalls().filter(isCyan),
   exit: () => [$one('#stairs')],
   'tv-pool': () => [poolTv()],
-  'tv-bacteria': () => [bacteriaTv()],
+  'tv-skin-stealer': () => [skinStealerTv()],
 };
 // O que fica escondido no escuro até ser revelado (ou até o fim): as peças que
 // brilham sozinhas (telas, halos, placas, itens).
