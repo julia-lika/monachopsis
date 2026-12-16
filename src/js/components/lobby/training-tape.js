@@ -397,6 +397,7 @@ function waitText(chapter) {
     return 'Pegue o QPS na mesa e encoste no notebook';
   }
   if (chapter.check === 'visor' && window.quantumPlayer?.gear?.visor) return 'Agora ligue o Visor Zeta';
+  if (chapter.check === 'visor' && window.quantumCoop?.active && window.quantumPlayer?.gear) return 'Pegue os óculos do Visor Zeta na mesa e ligue o visor';
   // Relógio ou QPS já no pulso (pego antes da fita ou guardado de outra
   // partida): a mesa está vazia, então o passo é só usar.
   if (chapter.check === 'qlink' && window.quantumPlayer?.gear?.qlink) return 'O relógio já está no seu pulso: dê uma olhada nele';

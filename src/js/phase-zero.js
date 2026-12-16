@@ -260,7 +260,7 @@ const operatorStartHint = (vr) => `VOCÊ É O OPERADOR — Ande pela sala para c
 const DUO_ARRIVAL_HINT = 'Você chegou! O operador está aqui com você.';
 const DUO_FINALE_HINT = 'Tem partygoers na porta! Mire a lata e borrife (R, pinça ou gatilho).';
 // Vertical slice do duo (coop-world.js SLICE): lobby com as mesas e itens de cada um, como no duo.
-const SLICE_LOBBY_HINT = 'O visor já está com você. Pegue o relógio na mesa e siga pela porta.';
+const SLICE_LOBBY_HINT = 'Pegue o relógio e o Visor Zeta nas mesas e siga pela porta.';
 const slice = () => Boolean(coop()?.floor?.slice);
 const lobbyHint = () => {
   if (operatorMode()) return operatorStartHint(elements['backrooms-scene'].is('vr-mode'));
@@ -1674,9 +1674,9 @@ function enterCoopFloor(message) {
       if (message.reason === 'join' && coop().kind === 'phase' && !window.quantumPlayer.gear.qlink) {
         setGear({ ...window.quantumPlayer.gear, qlink: true });
       }
-      // Vertical slice: como no duo, o Visor Zeta já vem equipado e o relógio
-      // fica na mesa do lobby (a fita de treinamento pede para pegar).
-      if (message.slice && !window.quantumPlayer.gear.visor) {
+      // Vertical slice: o relógio e o Visor Zeta ficam nas mesas do lobby (a
+      // fita de treinamento pede para pegar). Reconectou já numa fase: vêm junto.
+      if (message.slice && coop().kind === 'phase' && !window.quantumPlayer.gear.visor) {
         setGear({ ...window.quantumPlayer.gear, visor: true });
       }
     }

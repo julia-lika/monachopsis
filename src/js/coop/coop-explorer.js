@@ -156,10 +156,10 @@ function tidySliceLobby() {
   document.querySelectorAll('[training-wall]').forEach((el) => el.parentNode?.removeChild(el));
   document.querySelectorAll('[quantum-slides]').forEach((el) => { el.object3D.visible = false; });
   addSliceTvs();
-  // Itens do explorador no lobby dele: o relógio na mesa (o visor já vem
-  // equipado, como no duo).
-  keepStations([STATION_Z.qlink]);
-  document.querySelectorAll('[data-item="qps"], [data-item="visor"], [data-item="almond-water"]').forEach((el) => el.remove());
+  // Itens do explorador no lobby dele: o relógio e os óculos do Visor Zeta
+  // nas mesas (a fita de treinamento pede para pegar e ligar).
+  keepStations([STATION_Z.qlink, STATION_Z.visor]);
+  document.querySelectorAll('[data-item="qps"], [data-item="almond-water"]').forEach((el) => el.remove());
 }
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
