@@ -1,7 +1,8 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
 import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
-import { slicePathCells } from '../coop/slice-path.js?v=fita1';
+import { slicePathCells } from '../coop/slice-path.js?v=lugar1';
+import { pickSafePlace, safePlaceArea } from '../safe-place.js?v=lugar1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
@@ -627,18 +628,19 @@ AFRAME.registerComponent('quantum-map', {
       items.push({ type: 'repellent', cell: cells[0] });
       this.itemCells.push(cells[0]);
     }
-    // Modo solo (andares 1 a 10): o ponto de save fica na célula que sobrava
-    // (o antigo lugar do QPS). Fica em itemCells para os props e a agente não
-    // caírem em cima dele.
-    if (window.quantumPlayer?.savePoints && !coop?.active && cells[0]) {
-      this.addSavePoint(map.maze, cells[0], origin, cellSize);
-      this.itemCells.push(cells[0]);
-    }
-    // Vertical slice: o ponto de save fica no caminho até a porta (a ~20%),
-    // para todo mundo passar por ele nos 3 min 30.
-    if (window.quantumPlayer?.savePoints && onPath?.save) {
-      this.addSavePoint(map.maze, onPath.save, origin, cellSize);
-      this.itemCells.push(onPath.save);
+    // Ponto de save (o LUGAR SEGURO, safe-place.js): no solo (andares 1 a 10),
+    // no centro de um bloco livre sorteado pelo bitstring, longe da entrada,
+    // das portas e das garrafas; no vertical slice, no caminho até a porta.
+    // O canteiro todo entra em itemCells: props, a agente, a água e a IA ficam fora.
+    const safe = !window.quantumPlayer?.savePoints ? null
+      : (onPath ? onPath.save
+        : (!coop?.active ? pickSafePlace(map.maze, {
+          seed: map.bitstring,
+          avoid: [...exclude, ...(map.doorCandidates || []), ...this.itemCells],
+        }) : null));
+    if (safe) {
+      this.addSavePoint(safe, origin, cellSize);
+      this.itemCells.push(...safePlaceArea(safe, safe.span));
     }
 
     items.forEach(({ type, cell }, index) => {
@@ -659,17 +661,14 @@ AFRAME.registerComponent('quantum-map', {
     });
   },
 
-  // Recorte do homem das cavernas (save-point.js), de costas para a primeira
-  // parede vizinha e virado para o corredor.
-  addSavePoint(maze, cell, origin, cellSize) {
-    const wall = [[0, -1], [-1, 0], [1, 0], [0, 1]]
-      .find(([dx, dz]) => maze[cell.z + dz]?.[cell.x + dx] !== '.') || null;
-    const [dx, dz] = wall || [0, 0];
-    const push = wall ? cellSize / 2 - 0.24 : 0;
+  // LUGAR SEGURO (save-point.js): no centro do bloco livre, girado pelo
+  // bitstring (cada andar mostra o banco e a placa de um lado).
+  addSavePoint(cell, origin, cellSize) {
+    const turn = (cell.x * 7 + cell.z * 3) % 4;
     const point = document.createElement('a-entity');
-    point.setAttribute('position', `${origin + cell.x * cellSize + dx * push} 0 ${origin + cell.z * cellSize + dz * push}`);
-    point.setAttribute('rotation', `0 ${wall ? THREE.MathUtils.radToDeg(Math.atan2(-dx, -dz)) : 0} 0`);
-    point.setAttribute('save-point', '');
+    point.setAttribute('position', `${origin + cell.x * cellSize} 0 ${origin + cell.z * cellSize}`);
+    point.setAttribute('rotation', `0 ${turn * 90} 0`);
+    point.setAttribute('save-point', { span: cell.span || 1, cellSize, wallHeight: this.mapInfo?.height || 2.8 });
     point.dataset.savePoint = `${cell.x},${cell.z}`;
     point.id = 'save-point';
     this.el.appendChild(point);

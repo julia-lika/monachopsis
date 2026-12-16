@@ -18,7 +18,7 @@ import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=ia3';
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
-import { slicePathCells } from './slice-path.js?v=fita1';
+import { slicePathCells } from './slice-path.js?v=lugar1';
 import { createCollapseSource } from '../collapse-bank.js?v=1';
 
 export const COOP = {
@@ -354,7 +354,7 @@ export function createCoopWorld({
     world.door = kind === 'phase' ? sideDoor(world.doorCandidates, nextFloor, world.size) : 0;
     if (slice && kind === 'phase') {
       const onPath = slicePathCells(world.maze, world.doorCandidates[world.door]);
-      if (onPath) world.itemCells.push(...[onPath.repellent, onPath.water, onPath.save].filter(Boolean));
+      if (onPath) world.itemCells.push(onPath.repellent, onPath.water, ...onPath.saveArea);
     }
     world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
     world.lessons = slice && kind === 'phase' ? (SLICE.lessons[nextFloor] || []).map((lesson) => ({ ...lesson, done: false })) : [];

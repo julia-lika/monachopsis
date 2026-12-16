@@ -1,7 +1,7 @@
-// Caixa de gravação do interfone (ponto de save do modo solo, save-point.js).
-// Uma caixa simples na parte de baixo da tela: a fala do interfone, o que vai
+// Caixa de descanso do LUGAR SEGURO (ponto de save, save-point.js).
+// Uma caixa simples na parte de baixo da tela: a frase do lugar, o que vai
 // para a fita (mapa e andar, sanidade, tempo de jogo), a última gravação e
-// duas escolhas, GRAVAR e VOLTAR. Visual de fita como o menu, o Q-LINK e o
+// duas escolhas, DESCANSAR e VOLTAR. Visual de fita como o menu, o Q-LINK e o
 // QPS (js/vhs-ui.js): a opção escolhida fica invertida (fundo branco).
 //
 // Desktop: ← → (ou A D) escolhem, E / Enter / Espaço confirmam, Esc / Q voltam.
@@ -24,17 +24,17 @@
   const POKE_BEHIND = 0.1;
   const POKE_RELEASE = 0.07;
   const RAY_LENGTH = 3;
-  // Afastou do interfone (andando de verdade no VR): a caixa fecha sozinha.
+  // Saiu do lugar seguro (andando de verdade no VR): a caixa fecha sozinha.
   const WALK_AWAY = 1.6;
   const AUTO_CLOSE_MS = 3500;
   // Cores do painel de fita comum (js/vhs-ui.js): tinta branca, verde-água
-  // do fantasma para "gravado" e o vermelho do REC como canal do interfone.
+  // do fantasma para "descansou" e o âmbar da lâmpada como canal do lugar seguro.
   const INK = '#f4f4f0';
   const ACCENT = '#22ffd0';
-  const REC = '#ff2a3d';
-  const SAVED_LINE = 'Gravado. Se você se perder, acorda neste andar.';
+  const REC = '#ffc46b';
+  const SAVED_LINE = 'Você deixou sua marca no banco. Se se perder, acorda neste andar.';
   const OPTIONS = [
-    { id: 'save', label: 'GRAVAR' },
+    { id: 'save', label: 'DESCANSAR' },
     { id: 'back', label: 'VOLTAR' },
   ];
   const CONFIRM = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE']);
@@ -51,7 +51,7 @@
   };
 
   function slotText(slot) {
-    return slot ? `ÚLTIMA GRAVAÇÃO: ${slot.place} · ${slot.time}` : 'FITA VAZIA';
+    return slot ? `ÚLTIMA MARCA: ${slot.place} · ${slot.time}` : 'NENHUMA MARCA NO BANCO';
   }
 
   AFRAME.registerComponent('save-hud', {
@@ -85,7 +85,7 @@
       this.onSaved = ({ detail }) => {
         if (!this.isOpen) return;
         if (detail?.failed) {
-          this.data_ = { ...this.data_, line: 'A fita não gravou: o navegador bloqueou o armazenamento.' };
+          this.data_ = { ...this.data_, line: 'A marca não ficou: o navegador bloqueou o armazenamento.' };
           this.typeSince = performance.now();
           this.selected = 1;
           this.render();
@@ -144,10 +144,10 @@
       root.id = 'save-hud';
       root.hidden = true;
       root.setAttribute('role', 'dialog');
-      root.setAttribute('aria-label', 'Gravar a fita');
+      root.setAttribute('aria-label', 'Lugar seguro');
       root.innerHTML = `
         <div class="save-box">
-          <div class="save-head"><span class="save-title"><span class="save-rec">///</span> INTERFONE <small>GRAVAR A FITA</small></span><span class="save-tag">[ REC ]</span></div>
+          <div class="save-head"><span class="save-title"><span class="save-rec">///</span> LUGAR SEGURO <small>DESCANSAR</small></span><span class="save-tag">[ LUZ ]</span></div>
           <p class="save-line"></p>
           <div class="save-stats"><span class="save-place"></span><span class="save-sanity"></span><span class="save-time"></span></div>
           <div class="save-slot"></div>
@@ -264,15 +264,15 @@
       const H = CANVAS_H;
       const pad = 64;
       ctx.clearRect(0, 0, W, H);
-      // Mesmo painel de fita do Q-LINK e do QPS (js/vhs-ui.js), canal vermelho (REC).
+      // Mesmo painel de fita do Q-LINK e do QPS (js/vhs-ui.js), canal âmbar (a lâmpada).
       ui.panel(ctx, 8, 8, W - 16, H - 16);
-      ui.header(ctx, { x: pad, y: 40, w: W - pad * 2, title: 'INTERFONE', sub: 'GRAVAR A FITA', tag: 'REC', accent: REC, size: 56, blink: true });
+      ui.header(ctx, { x: pad, y: 40, w: W - pad * 2, title: 'LUGAR SEGURO', sub: 'DESCANSAR', tag: 'LUZ', accent: REC, size: 56, blink: true });
 
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillStyle = INK;
       ctx.font = ui.font(44);
-      // A fala do interfone, entre aspas, digitada aos poucos (como uma caixa
+      // A frase do lugar, entre aspas, digitada aos poucos (como uma caixa
       // de diálogo de jogo antigo), terminando no cursor de bloco.
       const words = `“${(window.t || String)(this.saved ? (info.savedLine || SAVED_LINE) : info.line)}” ▮`.split(/\s+/);
       const lines = [];
@@ -421,7 +421,7 @@
 
     tick(time) {
       if (!this.isOpen) return;
-      // Andou para longe do interfone: fecha.
+      // Andou para longe do lugar seguro: fecha.
       const head = this.data.head?.object3D;
       if (head) {
         head.getWorldPosition(this.headWorld);

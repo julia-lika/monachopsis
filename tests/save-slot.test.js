@@ -6,7 +6,7 @@ import {
   createSaveRecord,
   describeState,
   formatPlayTime,
-  intercomLine,
+  safePlaceLine,
   parseSaveRecord,
   readSaveSlot,
   wakeFromSave,
@@ -77,9 +77,9 @@ test('sanidade zerada acorda na fita só se ela for desta partida e não ficar a
   assert.equal(wakeFromSave(hard, { runId: 'run-a', restartFloor: 6 }), true);
 });
 
-test('a fala do interfone muda com o andar e com a entidade furiosa', () => {
-  assert.notEqual(intercomLine(1), intercomLine(2));
-  assert.equal(intercomLine(1), intercomLine(6));
-  assert.match(intercomLine(7, { enraged: true }), /Ela está perto/);
-  assert.match(intercomLine(10, { enraged: true, final: true }), /Último andar/);
+test('a frase do lugar seguro muda com o andar e com a entidade furiosa', () => {
+  assert.notEqual(safePlaceLine(1), safePlaceLine(2));
+  assert.equal(safePlaceLine(1), safePlaceLine(6));
+  assert.match(safePlaceLine(7, { enraged: true }), /Nem aqui ela vai esperar/);
+  assert.match(safePlaceLine(10, { enraged: true, final: true }), /Último andar/);
 });

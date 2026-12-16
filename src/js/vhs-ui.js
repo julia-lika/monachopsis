@@ -1,5 +1,5 @@
 // Linguagem visual única dos aparelhos do jogo (Q-LINK, QPS, caixa de gravação
-// do interfone, caixas de texto do tutorial/avisos e o menu no VR).
+// do lugar seguro, caixas de texto do tutorial/avisos e o menu no VR).
 //
 // Mistura de terminal de fósforo e caixa de diálogo de RPG antigo, vista numa
 // TV de tubo:
@@ -13,7 +13,7 @@
 //   - texto que é digitado aos poucos, terminando no cursor de bloco;
 //   - avisos de perigo com o triângulo ⚠ vermelho dos dois lados.
 //   - cada aparelho tem UMA cor de canal: Q-LINK laranja, QPS verde,
-//     interfone vermelho (REC).
+//     lugar seguro âmbar (a lâmpada).
 //
 // Canvas 2D: window.vhsUi.panel / header / ghost / button / footer / warn /
 // typed. HTML: as variáveis --vhs-* do index.html usam as mesmas cores.

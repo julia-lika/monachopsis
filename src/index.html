@@ -1585,7 +1585,7 @@
         --vhs-font: "VT323", "Courier New", monospace;
       }
 
-      /* Caixa de gravação do interfone (ponto de save do solo, js/components/save-hud.js). */
+      /* Caixa de descanso do LUGAR SEGURO (ponto de save, js/components/save-hud.js). */
       #save-hud {
         position: fixed;
         left: 50%;
@@ -1618,7 +1618,7 @@
       #save-hud .save-title { text-shadow: var(--vhs-ghost-md); }
       #save-hud .save-title small { margin-left: 8px; font-size: 0.55em; color: var(--vhs-dim); text-shadow: none; }
       #save-hud .save-tag { font-size: 22px; }
-      #save-hud .save-rec { color: #ff2a3d; text-shadow: 0 0 8px rgba(255, 42, 61, 0.7); animation: save-rec 1.4s steps(1) infinite; }
+      #save-hud .save-rec { color: #ffc46b; text-shadow: 0 0 8px rgba(255, 196, 107, 0.7); animation: save-rec 1.4s steps(1) infinite; }
       @keyframes save-rec { 70% { opacity: 0.2; } }
       #save-hud .save-line {
         margin: 12px 0 14px;
@@ -1715,25 +1715,25 @@
       body.floor-transition::after { color: var(--vhs-ink); }
     </style>
     <script src="js/i18n.js?v=bandeira1"></script>
-    <script src="js/i18n-en.js?v=idioma1"></script>
+    <script src="js/i18n-en.js?v=idioma1-lugar1"></script>
     <script src="js/audio-tap.js?v=1"></script>
     <script src="js/debug-overlay.js"></script>
     <script src="js/sfx.js?v=20261216-sons1"></script>
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.7.x/dist/aframe-extras.min.js"></script>
     <script src="js/corridor-dark.js?v=20261207-fog1"></script>
-    <script src="js/vr-performance.js?v=20261216-batente1"></script>
+    <script src="js/vr-performance.js?v=20261216-batente1-lugar1"></script>
     <script type="module" src="js/maze-physics.js?v=sair1"></script>
     <script type="module" src="js/map-generator.js?v=sair1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
     <script type="module" src="js/start-menu.js?v=idioma1"></script>
-    <script type="module" src="js/phase-zero.js?v=umibozu2"></script>
+    <script type="module" src="js/phase-zero.js?v=umibozu2-lugar1"></script>
     <script src="js/components/xr-hands.js?v=20261216-maos1"></script>
     <script src="js/components/hand-gestures.js?v=20261216-maos1"></script>
-    <script src="js/components/player-locomotion.js?v=20261216-rapido"></script>
+    <script src="js/components/player-locomotion.js?v=20261216-rapido-lugar1"></script>
     <script src="js/components/swim-controller.js?v=20261216-noclip1"></script>
-    <script src="js/vhs-ui.js?v=dialogo1"></script>
+    <script src="js/vhs-ui.js?v=dialogo1-lugar1"></script>
     <script src="js/components/canvas-text.js?v=idioma1"></script>
     <script src="js/components/terminal-panel.js?v=idioma1"></script>
     <script src="js/components/wrist-hud.js?v=idioma1"></script>
@@ -1762,9 +1762,9 @@
     <script type="module" src="js/components/map-theme.js?v=luz2"></script>
     <script src="js/components/pool-props.js?v=20261207-swim1"></script>
     <script src="js/components/water-monster.js?v=limbo2"></script>
-    <script type="module" src="js/components/quantum-map.js?v=luz2-fita2-perf1"></script>
-    <script src="js/components/save-point.js?v=fita2"></script>
-    <script src="js/components/save-hud.js?v=idioma1"></script>
+    <script type="module" src="js/components/quantum-map.js?v=luz2-fita2-perf1-lugar1"></script>
+    <script src="js/components/save-point.js?v=lugar1"></script>
+    <script src="js/components/save-hud.js?v=idioma1-lugar1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
@@ -1934,7 +1934,7 @@
         <a-asset-item id="oculos-zeta-model" src="assets/models/oculos-zeta.glb"></a-asset-item>
         <a-asset-item id="chip-qps-model" src="assets/models/chip-qps.glb"></a-asset-item>
         <a-asset-item id="dead-agent-model" src="assets/models/dead-hazmat-agent.glb"></a-asset-item>
-        <a-asset-item id="caveman-cutout-model" src="assets/models/caveman-cutout.glb"></a-asset-item>
+        <a-asset-item id="safe-place-model" src="assets/models/safe-place-post.glb"></a-asset-item>
       </a-assets>
 
       <!-- Rig do jogador: a ordem dos componentes importa (rastreio > gestos > locomoção). -->
@@ -1966,7 +1966,7 @@
       <a-entity id="player-head"></a-entity>
       <!-- Menu inicial em 3D enquanto a tela inicial estiver aberta no VR. -->
       <a-entity id="vr-start-menu" vr-start-menu="player: #player"></a-entity>
-      <!-- Caixa de gravação do interfone (ponto de save do solo); no desktop vira HTML. -->
+      <!-- Caixa de descanso do LUGAR SEGURO (ponto de save); no desktop vira HTML. -->
       <a-entity id="save-hud-vr" save-hud="player: #player; head: #player-head"></a-entity>
 
       <a-entity id="quantum-ghost" quantum-ghost="player: #player-head; rig: #player"></a-entity>
@@ -2025,7 +2025,7 @@
 
     <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
     <script type="module" src="js/coop/coop-explorer.js?v=idioma1"></script>
-    <script type="module" src="js/coop/operator-lobby.js?v=espreita1"></script>
+    <script type="module" src="js/coop/operator-lobby.js?v=espreita1-lugar1"></script>
     <!-- Tutorial do duo: legendas contextuais na parte de baixo da tela. -->
     <script type="module" src="js/coop/coop-tutorial.js?v=itens1"></script>
   </body>

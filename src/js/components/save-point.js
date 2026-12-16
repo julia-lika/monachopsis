@@ -1,51 +1,61 @@
-// Ponto de save do modo solo: o recorte de papelão do homem das cavernas (do
-// filme das Backrooms) com um interfone no peito. Um por andar, do 1 ao 10,
-// numa célula sorteada do labirinto (quantum-map.js, addSavePoint), de costas
-// para uma parede.
+// Ponto de save: o LUGAR SEGURO. Um canteiro octogonal de grama com um poste
+// de lâmpada, a placa SAFE PLACE e um banco com riscos de quem já descansou ali
+// (models/safe-place-post.glb). Um por andar no solo (1 a 10) e um em cada fase
+// do vertical slice, no centro de um bloco livre do labirinto (quantum-map.js,
+// addSavePoint; o lugar é escolhido em js/safe-place.js). O modelo é reduzido
+// para caber no bloco (span células) e embaixo do teto.
 //
-// Desktop: chegue perto e aperte E. VR: encoste a mão no interfone (ou chegue
-// perto e faça a pinça / aperte o gatilho). Abre a caixa de gravação
+// Desktop: entre no canteiro e aperte E. VR: encoste a mão no poste (ou entre
+// no canteiro e faça a pinça / aperte o gatilho). Abre a caixa de descanso
 // (save-hud.js) pelo evento 'save-point-open'; quem decide se pode gravar é o
-// phase-zero.js.
+// phase-zero.js. Ao descansar, a lâmpada acende mais forte por um instante.
 (() => {
-  const CUTOUT_HEIGHT = 1.8;
-  // Perto o bastante para falar no interfone (metros, no chão).
-  const NEAR_RADIUS = 1.4;
-  // No VR: a mão a menos disto do interfone abre a caixa; precisa se afastar
+  // Medidas do modelo no tamanho original (as mesmas de js/safe-place.js).
+  const MODEL_WIDTH = 4.82;
+  const MODEL_HEIGHT = 4;
+  const POST = new THREE.Vector3(-1.25, 1.3, 0);
+  const FILL = 0.97;
+  const CEILING_GAP = 0.2;
+  // Além da borda do canteiro, quanto ainda conta como "perto" (metros).
+  const NEAR_MARGIN = 0.45;
+  // No VR: a mão a menos disto do poste abre a caixa; precisa se afastar
   // TOUCH_RELEASE para abrir de novo.
-  const TOUCH_RADIUS = 0.28;
-  const TOUCH_RELEASE = 0.45;
+  const TOUCH_RADIUS = 0.3;
+  const TOUCH_RELEASE = 0.5;
   // Depois de fechar a caixa, espera um pouco antes de deixar abrir de novo.
   const REOPEN_MS = 1200;
+  // Brilho da lâmpada (vidro sujo, emissivo): zumbido normal e o clarão ao descansar.
+  const LAMP_GLOW = 1.4;
+  const LAMP_FLASH = 4;
 
   AFRAME.registerComponent('save-point', {
     schema: {
       player: { type: 'selector', default: '#player-head' },
+      span: { type: 'number', default: 3 },
+      cellSize: { type: 'number', default: 1.05 },
+      wallHeight: { type: 'number', default: 2.8 },
     },
 
     init() {
       this.near = false;
       this.lastCheck = 0;
       this.closedAt = 0;
+      this.flashUntil = 0;
+      this.glass = [];
       this.touchArmed = { left: true, right: true };
-      this.intercom = new THREE.Vector3();
-      this.intercomLocal = new THREE.Vector3(0, CUTOUT_HEIGHT * 0.7, 0.03);
+      this.post = new THREE.Vector3();
       this.headWorld = new THREE.Vector3();
       this.selfWorld = new THREE.Vector3();
+      this.scale = Math.max(0.05, Math.min(1,
+        (this.data.span * this.data.cellSize * FILL) / MODEL_WIDTH,
+        (this.data.wallHeight - CEILING_GAP) / MODEL_HEIGHT));
+      this.radius = (MODEL_WIDTH / 2) * this.scale;
 
       const model = document.createElement('a-entity');
-      model.setAttribute('gltf-model', '#caveman-cutout-model');
-      model.addEventListener('model-loaded', () => this.fitModel(model));
-      this.model = model;
+      model.setAttribute('gltf-model', '#safe-place-model');
+      model.setAttribute('scale', `${this.scale} ${this.scale} ${this.scale}`);
+      model.addEventListener('model-loaded', () => this.prepareModel(model));
       this.el.appendChild(model);
-
-      // Luz de gravação no interfone (pisca): o sinal de que dá para gravar aqui.
-      this.led = new THREE.Mesh(
-        new THREE.SphereGeometry(0.014, 10, 8),
-        new THREE.MeshBasicMaterial({ color: '#ff2a2a', toneMapped: false, fog: false }),
-      );
-      this.led.position.copy(this.intercomLocal).add({ x: 0.05, y: 0.04, z: 0.02 });
-      this.el.object3D.add(this.led);
 
       this.onKey = (event) => {
         if (event.repeat || event.code !== 'KeyE') return;
@@ -55,13 +65,17 @@
         if (this.near && this.tracker()?.inVr) this.open();
       };
       this.onClosed = () => { this.closedAt = performance.now(); };
-      // Voltou para o lado dele (checkpoint do slice): o aviso de chegada manda, não o do interfone.
+      this.onSaved = ({ detail }) => {
+        if (!detail?.failed) this.flashUntil = performance.now() + 900;
+      };
+      // Voltou para o lugar seguro (checkpoint do slice): o aviso de chegada manda.
       this.onTeleport = () => { this.quietUntil = performance.now() + 5000; };
       this.quietUntil = 0;
       window.addEventListener('keydown', this.onKey);
       this.rig = document.getElementById('player');
       this.rig?.addEventListener('hand-pinchstart', this.onPinch);
       this.el.sceneEl.addEventListener('save-hud-closed', this.onClosed);
+      this.el.sceneEl.addEventListener('save-hud-saved', this.onSaved);
       this.el.sceneEl.addEventListener('player-teleport', this.onTeleport);
     },
 
@@ -69,51 +83,29 @@
       window.removeEventListener('keydown', this.onKey);
       this.rig?.removeEventListener('hand-pinchstart', this.onPinch);
       this.el.sceneEl.removeEventListener('save-hud-closed', this.onClosed);
+      this.el.sceneEl.removeEventListener('save-hud-saved', this.onSaved);
       this.el.sceneEl.removeEventListener('player-teleport', this.onTeleport);
-      this.led.geometry.dispose();
-      this.led.material.dispose();
     },
 
     tracker() {
       return this.rig?.components['xr-hands'];
     },
 
-    // O modelo do Sketchfab tem ~74 unidades de altura e o pé fora do centro:
-    // escala para 1,8 m, apoia no chão e centraliza no eixo da célula.
-    fitModel(model) {
-      const object = model.object3D;
-      object.scale.setScalar(1);
-      object.position.set(0, 0, 0);
-      this.el.object3D.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(object);
-      if (box.isEmpty()) return;
-      const height = box.max.y - box.min.y;
-      const scale = height > 0 ? CUTOUT_HEIGHT / height : 1;
-      object.scale.setScalar(scale);
-      this.el.object3D.updateMatrixWorld(true);
-      const fitted = new THREE.Box3().setFromObject(object);
-      const center = this.el.object3D.worldToLocal(fitted.getCenter(new THREE.Vector3()));
-      const base = this.el.object3D.worldToLocal(fitted.min.clone());
-      object.position.x -= center.x;
-      object.position.y -= base.y;
-      this.el.object3D.updateMatrixWorld(true);
-
-      // Papelão aceso de leve (como a Água de Amêndoa) e o interfone achado pelo material.
-      object.traverse((child) => {
+    // A lâmpada acende sozinha (sem luz de verdade, que pesaria no Quest) e o
+    // resto do canteiro ganha um pouco de brilho para não sumir no escuro.
+    prepareModel(model) {
+      model.object3D.traverse((child) => {
         if (!child.isMesh || !child.material) return;
         const materials = Array.isArray(child.material) ? child.material : [child.material];
         materials.forEach((material) => {
-          if (material.emissive) {
-            material.emissive.set('#3d2c18');
-            material.emissiveIntensity = 0.55;
-          }
-          if (material.name === 'intercomplastic') {
-            const intercomBox = new THREE.Box3().setFromObject(child);
-            if (!intercomBox.isEmpty()) {
-              this.intercomLocal.copy(this.el.object3D.worldToLocal(intercomBox.getCenter(new THREE.Vector3())));
-              const front = this.el.object3D.worldToLocal(intercomBox.max.clone()).z;
-              this.led.position.set(this.intercomLocal.x + 0.045, this.intercomLocal.y + 0.035, Math.max(front, this.intercomLocal.z) + 0.01);
-            }
+          if (!material.emissive) return;
+          if (material.name === 'M_DirtyGlass') {
+            material.emissive.set('#ffd79a');
+            material.emissiveIntensity = LAMP_GLOW;
+            this.glass.push(material);
+          } else if (material.name !== 'M_Sign') {
+            material.emissive.set('#2a2418');
+            material.emissiveIntensity = 0.5;
           }
         });
       });
@@ -127,8 +119,12 @@
     },
 
     tick(time) {
-      // Pisca 1 s aceso, 0,4 s apagado.
-      this.led.visible = (time % 1400) < 1000;
+      // Zumbido da lâmpada: quase sempre firme, às vezes uma piscada curta.
+      if (this.glass.length) {
+        const flicker = (time % 5300) < 90 ? 0.35 : 1;
+        const glow = time < this.flashUntil ? LAMP_FLASH : LAMP_GLOW * flicker;
+        this.glass.forEach((material) => { material.emissiveIntensity = glow; });
+      }
       if (time - this.lastCheck < 100) return;
       this.lastCheck = time;
 
@@ -138,28 +134,29 @@
       this.el.object3D.getWorldPosition(this.selfWorld);
       const distance = Math.hypot(this.headWorld.x - this.selfWorld.x, this.headWorld.z - this.selfWorld.z);
       const usable = Boolean(window.quantumPlayer?.active && window.quantumPlayer.savePoints) && !window.quantumSaveHud?.open;
-      const near = usable && distance < NEAR_RADIUS;
+      const near = usable && distance < this.radius + NEAR_MARGIN;
       const tracker = this.tracker();
 
       if (near && !this.near && performance.now() > this.quietUntil) {
         this.el.sceneEl.emit('interaction-hint', {
           text: tracker?.inVr
-            ? 'INTERFONE — Encoste a mão no peito do homem das cavernas (ou faça a pinça) para gravar a fita.'
-            : 'INTERFONE — Aperte E para falar com o homem das cavernas e gravar a fita.',
+            ? 'LUGAR SEGURO — Encoste a mão no poste (ou faça a pinça) para descansar e deixar sua marca no banco.'
+            : 'LUGAR SEGURO — Aperte E para descansar e deixar sua marca no banco.',
         });
       }
       this.near = near;
       if (!near || !tracker?.inVr) return;
 
-      // VR: mão encostada no interfone.
-      this.intercom.copy(this.intercomLocal);
-      this.el.object3D.localToWorld(this.intercom);
+      // VR: mão encostada no poste (vertical: conta a distância no chão).
+      this.post.copy(POST).multiplyScalar(this.scale);
+      this.el.object3D.localToWorld(this.post);
       ['left', 'right'].forEach((side) => {
         const hand = tracker.hands[side];
         if (!hand?.tracked) return;
-        const reach = hand.world.distanceTo(this.intercom);
+        const reach = Math.hypot(hand.world.x - this.post.x, hand.world.z - this.post.z);
+        const inHeight = hand.world.y > 0.4 && hand.world.y < 2.2;
         if (reach > TOUCH_RELEASE) this.touchArmed[side] = true;
-        if (reach < TOUCH_RADIUS && this.touchArmed[side]) {
+        if (inHeight && reach < TOUCH_RADIUS && this.touchArmed[side]) {
           this.touchArmed[side] = false;
           this.open();
         }

@@ -5,8 +5,8 @@ Os labirintos nascem de medições num computador quântico da IBM, e uma IA apr
 a te encurralar. Você nunca está onde deveria estar.
 
 - **Solo**: campanha de 10 andares, nas Backrooms (Nível 0) ou nas Poolrooms (Nível 37).
-  O jogo só fica salvo no interfone do homem das cavernas de papelão, um por andar
-  (E no PC, encostar a mão no VR).
+  O jogo só fica salvo no LUGAR SEGURO (poste com lâmpada e banco), um por andar
+  (E no PC, encostar a mão no poste no VR).
 - **Duo**: o explorador anda pelo labirinto no Meta Quest e o operador o guia do PC,
   conectados por WebRTC. A IA do labirinto aprende com Q-learning onde fechar o caminho.
 - **Vertical slice**: versão de ~2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público. Só dois momentos são fixos (a lição da varredura e a jaula depois do repelente); o resto é a IA de Q-learning que decide quando jogar, qual jogada e onde.

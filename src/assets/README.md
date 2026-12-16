@@ -324,16 +324,19 @@ of this game treated as a green pixel monitor. The audio is the documentary trac
 and the atari step sound above, plus generated tape hiss, static and key clicks.
 
 
-## Ponto de save: homem das cavernas de papelão (14/12)
+## Ponto de save: LUGAR SEGURO (16/12)
 
-`models/caveman-cutout.glb` é o recorte de papelão do homem das cavernas com um
-interfone no peito, do filme das Backrooms ("backrooms movie caveman cutout",
-modelo do Sketchfab enviado pela Lika). É o ponto de save do modo solo: um por
-andar, do 1 ao 10 (`js/components/save-point.js` e `js/components/save-hud.js`).
-Confira os termos de uso do autor antes de publicar ou distribuir o projeto.
+`models/safe-place-post.glb` é o "LullPost Liminal": um canteiro octogonal de
+grama com poste de lâmpada, a placa SAFE PLACE, um banco com riscos e uma
+caneca. Modelo feito pela Lika com assistência de IA (Blender). É o ponto de
+save do solo (um por andar, do 1 ao 10) e o checkpoint das fases do vertical
+slice (`js/safe-place.js`, `js/components/save-point.js`,
+`js/components/save-hud.js`). Substitui o recorte do homem das cavernas.
 
-Otimizado para o Quest com o glTF-Transform (dedup, prune, weld, flatten, join):
-a textura do papelão (2048×4096 PNG, ~45 MB na GPU) foi reduzida para 1024×2048
-JPEG, as outras texturas sem transparência viraram JPEG e a extensão
-`KHR_materials_specular` (uma textura a mais) saiu. 9,1 MB → 0,56 MB, sem
-mexer na malha (≈3.700 triângulos).
+Otimizado para o Quest com o glTF-Transform: saíram a mancha escura do chão
+(7,2 m, textura de 2048 px), a luz pontual do glTF (a lâmpada brilha pelo
+material, sem luz de verdade) e os vetores TANGENT; ficaram 40% das lâminas de
+grama (13.800 → 5.400 triângulos); texturas de cor e normal em 512 px JPEG e
+rugosidade em 256 px; posições quantizadas. 27,3 MB → 1,2 MB. No jogo o
+modelo é reduzido para caber num bloco livre do labirinto e embaixo do teto
+(~65% nas Backrooms, tamanho original nas Poolrooms).

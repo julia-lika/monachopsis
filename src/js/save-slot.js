@@ -1,7 +1,7 @@
-// Fita de gravação do modo solo: o único jogo salvo que o CONTINUAR retoma.
-// Só se grava falando no interfone do homem das cavernas de papelão (o ponto
-// de save, components/save-point.js), um por andar, do andar 1 ao 10.
-// O duo e a exploração livre não usam a fita.
+// Jogo salvo do modo solo: o único que o CONTINUAR retoma. Só se grava
+// descansando no LUGAR SEGURO (o poste com a lâmpada e o banco, o ponto de
+// save, components/save-point.js), um por andar, do andar 1 ao 10.
+// O duo (fora o checkpoint do vertical slice) e a exploração livre não usam este save.
 import { restoreGameState, serializeGameState } from './game-state.js?v=20261207-alto1';
 
 export const SAVE_SLOT_KEY = 'quantum-backrooms-fita-v1';
@@ -50,7 +50,7 @@ export function readSaveSlot(storage = globalThis.localStorage) {
   }
 }
 
-// O que a caixa do interfone mostra: andar, mapa, sanidade e tempo de jogo.
+// O que a caixa do lugar seguro mostra: andar, mapa, sanidade e tempo de jogo.
 export function describeState(state, mapLabel = 'BACKROOMS') {
   return {
     floor: state.floor,
@@ -67,18 +67,18 @@ export function wakeFromSave(record, { runId, restartFloor }) {
   return record.state.floor >= restartFloor;
 }
 
-// Frase do interfone (texto próprio do jogo), escolhida pelo andar.
+// Frase do lugar seguro (texto próprio do jogo), escolhida pelo andar.
 const LINES = [
-  'O interfone no peito do homem das cavernas chia. Do outro lado, alguém anota o seu nome.',
-  'O papelão está úmido, mas o sorriso continua no lugar. O interfone espera você falar.',
-  'Ele segura o cajado como quem conhece a saída. Não conhece. Mas o interfone grava.',
-  'Uma luz vermelha pisca no interfone. Tudo o que você fez até aqui cabe numa fita.',
-  'Alguém respira do outro lado do interfone. Ninguém responde, mas a fita está rodando.',
+  'A lâmpada do poste zumbe. Embaixo dela, o carpete vira grama e o ar fica parado.',
+  'Alguém deixou uma caneca no banco. Ainda está morna. Não tem ninguém aqui.',
+  'No banco, riscos de quem descansou antes de você. Ainda cabe mais um.',
+  'A placa diz SAFE PLACE. Enquanto a lâmpada estiver acesa, você acredita.',
+  'Aqui o zumbido das luzes do teto some. Sente um pouco antes de seguir.',
 ];
-const ENRAGED_LINE = 'Até o papelão parece tremer. Ela está perto. Grave rápido.';
-const FINAL_LINE = 'Último andar. O homem das cavernas aponta o cajado para a luz branca.';
+const ENRAGED_LINE = 'A lâmpada pisca. Nem aqui ela vai esperar muito. Descanse rápido.';
+const FINAL_LINE = 'Último andar. Daqui já dá para ver a luz branca da saída.';
 
-export function intercomLine(floor, { enraged = false, final = false } = {}) {
+export function safePlaceLine(floor, { enraged = false, final = false } = {}) {
   if (final) return FINAL_LINE;
   if (enraged) return ENRAGED_LINE;
   const index = ((Math.floor(Number(floor) || 1) - 1) % LINES.length + LINES.length) % LINES.length;

@@ -10,11 +10,11 @@ import {
   createSaveRecord,
   describeState,
   formatPlayTime,
-  intercomLine,
+  safePlaceLine,
   readSaveSlot,
   wakeFromSave,
   writeSaveSlot,
-} from './save-slot.js?v=fita1';
+} from './save-slot.js?v=lugar1';
 import {
   advanceQuantumStream,
   collapseQuantumState,
@@ -57,8 +57,8 @@ const GEAR_LABELS = { qlink: 'o relógio', visor: 'o visor', qps: 'o QPS' };
 // jogador vê de perto define a porta.
 const QPS_RADIUS_CELLS = 4;
 const BARE_RADIUS_CELLS = 2;
-// O jogo só fica salvo na fita do interfone (ponto de save, save-slot.js):
-// o homem das cavernas de papelão que aparece em cada andar do solo.
+// O jogo só fica salvo quando o jogador descansa no LUGAR SEGURO (ponto de
+// save, save-slot.js): o poste com a lâmpada e o banco de cada andar do solo.
 const savedTape = readSaveSlot();
 const savedGame = savedTape?.state || null;
 // O jogo começa no lobby de treinamento (fase 0). A fita (andar 1+) só é
@@ -100,7 +100,7 @@ const exploring = () => Boolean(freeRoam) && !coop() && !operatorMode();
 let inLimbo = false;
 const LIMBO_SANITY = 40;
 let coopBlocks = 0;
-// Vertical slice: checkpoint gravado no interfone da fase ({ phase, bits, x,
+// Vertical slice: checkpoint marcado no lugar seguro da fase ({ phase, bits, x,
 // z, face, slot }) e o tempo de jogo do explorador. Fica só nesta página.
 let sliceCheckpoint = null;
 let sliceSeconds = 0;
@@ -183,7 +183,7 @@ function localBitstring() {
 }
 
 // Antes o progresso do solo era gravado sozinho a cada passo. Agora só o
-// interfone (ponto de save) grava: as chamadas ficam como marcos do jogo, mas
+// lugar seguro (ponto de save) grava: as chamadas ficam como marcos do jogo, mas
 // não escrevem nada. Sair sem gravar perde o que veio depois da fita.
 function persistProgress() {}
 
@@ -383,7 +383,7 @@ function syncCampaign() {
   document.body.classList.toggle('enraged', pace.enraged);
   // A porta do último andar vira a SAÍDA (placa e luz branca, quantum-map.js).
   window.quantumPlayer.finalExit = solo && isFinalFloor(floor);
-  // Ponto de save (o homem das cavernas com o interfone): andares 1 a 10 do solo.
+  // Ponto de save (o LUGAR SEGURO, poste com lâmpada e banco): andares 1 a 10 do solo.
   // No vertical slice do duo ele também aparece, nas fases, como checkpoint
   // (o explorador volta para o lado dele quando a sanidade zera).
   window.quantumPlayer.savePoints = (solo && floor > LOBBY_FLOOR) || Boolean(slice() && coop().kind === 'phase');
@@ -1023,7 +1023,7 @@ function loseSanity() {
     persistProgress();
     document.body.classList.remove('sanity-lost');
     if (wake) {
-      setHint(`VOCÊ SE PERDEU — Você acorda no ${floorLabel()}, onde gravou a fita.${game.current.agentFound ? ' Ela continua furiosa.' : ''}`);
+      setHint(`VOCÊ SE PERDEU — Você acorda no ${floorLabel()}, no lugar seguro onde descansou.${game.current.agentFound ? ' Ela continua furiosa.' : ''}`);
       revealFinalExit();
     } else {
       setHint(hard
@@ -1082,7 +1082,7 @@ function updateSurvival() {
     window.quantumPlayer.effects = { contact: 0, visor: survival.visor, madness: 0 };
     return;
   }
-  // Tempo de jogo da partida solo (aparece na fita do interfone).
+  // Tempo de jogo da partida solo (aparece na caixa do lugar seguro).
   if (soloCampaign()) game.current.playSeconds = (game.current.playSeconds || 0) + SURVIVAL_TICK_MS / 1000;
   else if (slice()) sliceSeconds += SURVIVAL_TICK_MS / 1000;
 
@@ -1211,7 +1211,7 @@ function bindGameEvents() {
       persistProgress();
     }
     // Jogo novo: usa o mapa escolhido na tela inicial (o lobby é o mesmo).
-    // A fita gravada continua lá até o interfone gravar por cima.
+    // O jogo salvo continua lá até o jogador descansar num lugar seguro de novo.
     if (mode !== 'continue') {
       game.current = { ...game.current, map: selectedMap, runId: newRunId(), playSeconds: 0 };
       persistProgress();
@@ -1274,7 +1274,7 @@ function bindGameEvents() {
   showMapChoice();
 
   // Esc: pausa e volta ao menu inicial. CONTINUAR retoma de onde parou (nesta
-  // mesma página; ao recarregar, vale a fita do interfone); ENTRAR NO LOBBY
+  // mesma página; ao recarregar, vale o último descanso no lugar seguro); ENTRAR NO LOBBY
   // começa um jogo novo.
   function returnToMenu() {
     if (!started || transitioning || scene.is('vr-mode')) return;
@@ -1502,10 +1502,10 @@ function bindGameEvents() {
     renderTelemetry();
   });
 
-  // Ponto de save: o interfone do homem das cavernas (save-point.js) abre a
-  // caixa de gravação (save-hud.js). Com a caixa aberta o jogo fica parado.
+  // Ponto de save: o LUGAR SEGURO (save-point.js) abre a caixa de descanso
+  // (save-hud.js). Com a caixa aberta o jogo fica parado.
   const tapeSummary = (record) => (record ? describeState(record.state, mapLabel(record.state.map)) : null);
-  // Vertical slice: o interfone é um checkpoint da fase. O duo não pausa (o
+  // Vertical slice: o lugar seguro é um checkpoint da fase. O duo não pausa (o
   // operador continua jogando): a caixa abre com o jogo correndo.
   const sliceState = () => ({
     floor: coop().phase,
@@ -1518,8 +1518,8 @@ function bindGameEvents() {
       scene.emit('save-hud-open', {
         current: sliceState(),
         slot: sliceCheckpoint?.slot || null,
-        line: 'O interfone chia. O jogo não para: grave rápido e, se você se perder, volta para o lado dele.',
-        savedLine: 'Gravado. Se você se perder nesta fase, volta para cá em vez do começo.',
+        line: 'A lâmpada zumbe, mas aqui o tempo não para: o operador continua. Deixe sua marca e, se se perder, volta para cá.',
+        savedLine: 'Marca feita no banco. Se você se perder nesta fase, volta para cá em vez do começo.',
       });
       return;
     }
@@ -1530,21 +1530,23 @@ function bindGameEvents() {
     scene.emit('save-hud-open', {
       current: describeState(game.current, mapLabel()),
       slot: tapeSummary(readSaveSlot()),
-      line: intercomLine(floor, { enraged: isEnraged(), final: isFinalFloor(floor) }),
+      line: safePlaceLine(floor, { enraged: isEnraged(), final: isFinalFloor(floor) }),
     });
   });
   scene.addEventListener('save-hud-save', () => {
     if (slice() && coop().kind === 'phase') {
       const point = document.getElementById('save-point')?.object3D;
       if (!point) return;
+      // Volta no meio do canteiro, embaixo da lâmpada, de frente para o poste.
       const at = point.getWorldPosition(new THREE.Vector3());
-      const yaw = point.rotation.y;
+      const scale = document.getElementById('save-point').components['save-point']?.scale || 1;
+      const post = point.localToWorld(new THREE.Vector3(-1.25 * scale, 0, 0));
       sliceCheckpoint = {
         phase: coop().phase,
         bits: game.current.currentBitstring,
-        x: at.x + Math.sin(yaw) * 0.9,
-        z: at.z + Math.cos(yaw) * 0.9,
-        face: { x: at.x, z: at.z },
+        x: at.x,
+        z: at.z,
+        face: { x: post.x, z: post.z },
         slot: sliceState(),
       };
       scene.emit('save-hud-saved', { slot: sliceCheckpoint.slot });
@@ -1646,7 +1648,7 @@ function leaveFreeRoam() {
   freeRoam = null;
   window.quantumPlayer.freeRoamCorridor = false;
   syncFreeRoamRoom(false);
-  // Volta à fita do interfone (o que não foi gravado fica para trás).
+  // Volta ao último descanso no lugar seguro (o que veio depois fica para trás).
   const saved = readSaveSlot()?.state || null;
   game.current = saved || createGameState(initialBits, LOBBY_FLOOR);
   state.current = createPhaseState(game.current.currentBitstring);
@@ -1812,13 +1814,13 @@ function enterCoopFloor(message) {
       ? `GAME OVER — O operador foi pego: a porta ficou aberta e os partygoers entraram. De volta ao começo da ${coopPhaseName(message)}.`
       : opiaCaught ? `O OPERADOR FOI PEGO — Waldosia escapou e Opia entrou na sala dele. De volta ao começo da ${coopPhaseName(message)}.`
       : sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
-    // Vertical slice: gravou no interfone desta fase, volta para o lado dele.
+    // Vertical slice: descansou no lugar seguro desta fase, volta para ele.
     const checkpoint = sliceCheckpoint;
     if (message.reason === 'sanity' && checkpoint && checkpoint.phase === message.floor && checkpoint.bits === message.bits) {
       elements['backrooms-scene'].emit('player-teleport', { x: checkpoint.x, z: checkpoint.z, face: checkpoint.face });
       setHint(opiaCaught
-        ? 'O OPERADOR FOI PEGO — Opia entrou na sala dele. Você volta para o lado do homem das cavernas, onde gravou.'
-        : 'VOCÊ SE PERDEU — Você volta para o lado do homem das cavernas, onde gravou.');
+        ? 'O OPERADOR FOI PEGO — Opia entrou na sala dele. Você volta para o lugar seguro, onde deixou sua marca.'
+        : 'VOCÊ SE PERDEU — Você volta para o lugar seguro, onde deixou sua marca.');
     }
     transitioning = false;
     window.quantumPlayer.active = isActive();

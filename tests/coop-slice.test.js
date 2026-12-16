@@ -201,7 +201,7 @@ test('slice: a IA para de jogar depois do limite de jogadas da fase', () => {
   assert.ok(world.state.freeMoves <= SLICE.maxMoves[1], `${world.state.freeMoves} jogadas`);
 });
 
-test('slice: o ponto de save fica no começo do caminho, protegido da IA, nas duas fases', () => {
+test('slice: o lugar seguro fica no caminho, antes da lata, e o canteiro todo fica protegido da IA', () => {
   [1, 2].forEach((phase) => {
     const world = sliceWorld(phase);
     const { maze, doorCandidates, door, itemCells } = world.state;
@@ -209,8 +209,13 @@ test('slice: o ponto de save fica no começo do caminho, protegido da IA, nas du
     assert.ok(cells.save);
     const path = shortestPath(maze, { x: 1, z: 1 }, doorCandidates[door]);
     const index = path.findIndex((step) => step.x === cells.save.x && step.z === cells.save.z);
-    assert.ok(index > 0 && index < path.length / 2);
-    assert.ok(itemCells.some((item) => item.x === cells.save.x && item.z === cells.save.z));
-    [cells.repellent, cells.water].forEach((cell) => assert.ok(cell.x !== cells.save.x || cell.z !== cells.save.z));
+    const repellent = path.findIndex((step) => step.x === cells.repellent.x && step.z === cells.repellent.z);
+    assert.ok(index > 0 && index < repellent);
+    assert.equal(cells.saveArea.length, cells.save.span * cells.save.span);
+    cells.saveArea.forEach((cell) => {
+      assert.equal(maze[cell.z][cell.x], '.');
+      assert.ok(itemCells.some((item) => item.x === cell.x && item.z === cell.z));
+      [cells.repellent, cells.water].forEach((item) => assert.ok(item.x !== cell.x || item.z !== cell.z));
+    });
   });
 });
