@@ -1696,18 +1696,10 @@ function enterCoopFloor(message) {
   }
   // Perdeu a sanidade ou os partygoers entraram (game over): volta ao começo da fase.
   const sanity = message.reason === 'sanity' || message.reason === 'partygoer';
-  // Saindo do lobby pela porta: entra na fase na hora, sem o fade.
-  if (!sanity && message.reason === 'stairs' && coop()?.kind === 'lobby') {
-    apply();
-    setHint(coopEnterHint(message));
-    transitioning = false;
-    window.quantumPlayer.active = isActive();
-    renderTelemetry();
-    return;
-  }
   transitioning = true;
   window.quantumPlayer.active = false;
-  // Passou pela porta da fase: noclip até a próxima (cai do teto dela).
+  // Passou pela porta (do lobby ou de uma fase, no duo e no vertical slice):
+  // noclip até a próxima (cai do teto dela).
   if (!sanity) {
     floorPassage(() => {
       apply();
