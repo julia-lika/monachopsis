@@ -179,8 +179,8 @@ AFRAME.registerComponent('vr-start-menu', {
       // Idioma (js/i18n.js), no canto de cima à direita como no menu do PC.
       if (window.i18n) {
         const english = window.i18n.lang === 'en';
-        add('lang', english ? 'LANGUAGE: EN' : 'IDIOMA: PT', CANVAS_W - 34 - 200, 60, 200, 48,
-          () => window.i18n.setLang(english ? 'pt' : 'en'), { small: true });
+        add('lang', english ? 'LANGUAGE: EN' : 'IDIOMA: PT', CANVAS_W - 34 - 240, 60, 240, 48,
+          () => window.i18n.setLang(english ? 'pt' : 'en'), { small: true, flag: window.i18n.flag(english ? 'en' : 'pt') });
       }
       return buttons;
     }
@@ -406,6 +406,15 @@ AFRAME.registerComponent('vr-start-menu', {
         ctx.font = ui.font(button.sub.length > 34 ? 24 : 28);
         ctx.fillStyle = soft;
         ctx.fillText(button.sub, button.x + button.w / 2, midY + 22);
+      } else if (button.flag) {
+        // Idioma: bandeira à esquerda do texto.
+        const flagH = 22;
+        const flagW = Math.round(flagH * ((button.flag.naturalWidth / button.flag.naturalHeight) || 1.5));
+        const textW = ctx.measureText(button.label).width;
+        const startX = button.x + (button.w - flagW - 10 - textW) / 2;
+        if (button.flag.complete && button.flag.naturalWidth) ctx.drawImage(button.flag, startX, midY - flagH / 2 - 2, flagW, flagH);
+        ctx.textAlign = 'left';
+        text(button.label, startX + flagW + 10, midY);
       } else {
         text(button.label, button.x + button.w / 2, midY);
       }

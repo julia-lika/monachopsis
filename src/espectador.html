@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monachopsis — Espectador</title>
-  <script src="js/i18n.js?v=idioma1"></script>
+  <script src="js/i18n.js?v=bandeira1"></script>
   <script src="js/i18n-en.js?v=idioma1"></script>
   <style>
     @font-face { font-family: 'VT323'; src: url('assets/fonts/vt323.woff2') format('woff2'); }
@@ -24,7 +24,8 @@
     .screen.hearing .tag::after { content: ' · OUVINDO VOCÊ'; color: var(--accent); }
     html[data-lang="en"] .screen.hearing .tag::after { content: ' · HEARING YOU'; }
     .lang-switch { display: flex; gap: 4px; align-items: center; color: var(--mute); }
-    .lang-switch button { min-height: 30px; padding: 0 8px; }
+    .lang-switch button { min-height: 30px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; }
+    .lang-switch .lang-flag { height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
     .lang-switch button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
     .screen .talk.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
     .screen .empty { position: absolute; color: var(--mute); font-size: 22px; text-align: center; padding: 20px; }

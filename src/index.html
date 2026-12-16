@@ -795,7 +795,22 @@
         color: var(--dream-faint);
       }
 
+      #start-screen .lang-switch .lang-flag {
+        height: 0.85em;
+        margin-right: 6px;
+        vertical-align: -0.05em;
+        border-radius: 2px;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+        opacity: 0.55;
+        transition: opacity 0.3s ease;
+      }
+
+      #start-screen .lang-switch button[aria-pressed="true"] .lang-flag,
+      #start-screen .lang-switch button:hover .lang-flag { opacity: 1; }
+
       #start-screen .lang-switch button {
+        display: inline-flex;
+        align-items: center;
         padding: 2px 8px;
         border: 1px solid transparent;
         border-radius: 4px;
@@ -1699,7 +1714,7 @@
       }
       body.floor-transition::after { color: var(--vhs-ink); }
     </style>
-    <script src="js/i18n.js?v=idioma1"></script>
+    <script src="js/i18n.js?v=bandeira1"></script>
     <script src="js/i18n-en.js?v=idioma1"></script>
     <script src="js/audio-tap.js?v=1"></script>
     <script src="js/debug-overlay.js"></script>
@@ -1724,7 +1739,7 @@
     <script src="js/components/wrist-hud.js?v=idioma1"></script>
     <script src="js/components/qps-map.js?v=idioma1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=idioma1"></script>
+    <script src="js/components/vr-start-menu.js?v=bandeira1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-metal.js?v=luz2"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=metal1"></script>

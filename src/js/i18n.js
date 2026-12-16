@@ -288,11 +288,35 @@
     }
   }
 
+  // Bandeiras (Brasil e Reino Unido) em SVG: viram <img> nos botões do HTML
+  // e imagem no canvas do menu do VR (window.i18n.flag).
+  const FLAG_SVG = {
+    pt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><rect width="30" height="20" fill="#009c3b"/><path d="M15 2.2 27.6 10 15 17.8 2.4 10z" fill="#ffdf00"/><circle cx="15" cy="10" r="4.6" fill="#002776"/><path d="M10.6 9.1c3-.7 6.2-.3 8.9 1.2l-.3.8c-2.6-1.4-5.6-1.7-8.4-1.1z" fill="#fff"/></svg>',
+    en: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><clipPath id="c"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><path d="M0 0v30h60V0z" fill="#012169"/><path d="m0 0 60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="m0 0 60 30m0-30L0 30" clip-path="url(#c)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  };
+  const flagUrl = (code) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(FLAG_SVG[code])}`;
+  const flagImages = {};
+  function flag(code) {
+    if (!FLAG_SVG[code]) return null;
+    if (!flagImages[code]) {
+      flagImages[code] = new Image();
+      flagImages[code].src = flagUrl(code);
+    }
+    return flagImages[code];
+  }
+
   // Botões de idioma: qualquer [data-lang-option="pt|en"] troca o idioma.
   function syncSwitches() {
     document.querySelectorAll('[data-lang-option]').forEach((button) => {
       const on = button.dataset.langOption === lang;
       button.setAttribute('aria-pressed', String(on));
+      if (!button.querySelector('.lang-flag') && FLAG_SVG[button.dataset.langOption]) {
+        const img = document.createElement('img');
+        img.className = 'lang-flag';
+        img.alt = '';
+        img.src = flagUrl(button.dataset.langOption);
+        button.prepend(img);
+      }
     });
   }
   document.addEventListener('click', (event) => {
@@ -320,6 +344,7 @@
     register,
     t: translate,
     source,
+    flag,
     LANGS,
   };
   window.t = translate;
