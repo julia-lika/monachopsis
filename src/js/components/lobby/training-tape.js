@@ -63,8 +63,9 @@ const TAPE_CHAPTERS = {
     { start: 39.83, end: 48.66, check: 'qmic', wait: 'Desligue e ligue de novo o microfone', cmd: { vr: 'Botão MIC do relógio', pc: 'Tecla V' } },
     { start: 48.66, end: 56.15, check: 'visor', wait: 'Ligue o Visor Zeta', cmd: VISOR_CMD, reveal: 'visor-item' },
     { start: 56.15, end: 66.52, check: 'purple', wait: 'Passe pela parede roxa quando ela abrir', cmd: { vr: 'Ande até ela', pc: 'Ande até ela' }, reveal: ['purple', 'water'] },
-    { start: 66.52, end: 73.88, check: 'purple-back', wait: 'Agora volte para o salão pela parede roxa', cmd: { vr: 'Visor ligado, ande até ela', pc: 'Z liga o visor, ande até ela' }, reveal: 'water' },
-    { start: 73.88, end: 83.29, reveal: 'tv-pool' },
+    { start: 66.52, end: 73.88, check: 'water', wait: 'Vá até a Água de Amêndoa que está piscando', cmd: { vr: 'Ande até ela (pinça pega, boca bebe)', pc: 'Ande até ela (E pega e bebe)' }, reveal: 'water',
+      done: 'Agora atravesse a parede roxa de volta para o salão.' },
+    { start: 73.88, end: 83.29, check: 'purple-back', wait: 'Atravesse a parede roxa de volta para o salão', cmd: { vr: 'Visor ligado, ande até ela', pc: 'Z liga o visor, ande até ela' }, reveal: 'tv-pool' },
     { start: 83.29, end: 90.03, reveal: 'tv-bacteria' },
     { start: 90.03, end: 96.11, reveal: 'repellent' },
     { start: 96.11, end: 103.93, reveal: 'repellent' },
@@ -359,6 +360,7 @@ function watchTrainingRoomExit() {
 // (andando pelo lobby antes da fita), só conta depois de desfazer e fazer de
 // novo: os passos valem na ordem da fita, nunca antes dela.
 const ARMED_CHECKS = new Set(['visor', 'qps', 'qlink', 'purple']);
+const WATER_NEAR_M = 1.3;
 const TAPE_CHECKS = {
   walk: (s) => s.walked >= WALK_METERS || s.bobs >= 8,
   look: (s) => s.yawMax - s.yawMin >= LOOK_SPAN,
@@ -405,6 +407,13 @@ const TAPE_CHECKS = {
     const x = Math.round((rig.position.x - world.origin) / world.cellSize);
     const z = Math.round((rig.position.z - world.origin) / world.cellSize);
     return x >= 9 && x <= 11 && z >= 6 && z <= 10;
+  },
+  // Chegou perto da Água de Amêndoa (ou já bebeu: a garrafa sumiu).
+  water: () => {
+    const bottle = document.querySelector('[data-item="almond-water"]:not([data-consumed])');
+    if (!bottle?.object3D || !tapeHeadPose()) return true;
+    bottle.object3D.getWorldPosition(tapeTarget);
+    return Math.hypot(tapeTarget.x - tapeHead.x, tapeTarget.z - tapeHead.z) < WATER_NEAR_M;
   },
   // Voltou da sala de treino para o salão (a fita segue com ele do lado de fora).
   'purple-back': () => playerSide() === 'hall',
@@ -504,7 +513,7 @@ const CONCEALED = {
 };
 // Peças da trava do operador (coop-tutorial.js) e a revelação de cada uma.
 // Recurso em destaque enquanto a fita espera cada comando.
-const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple', 'purple-back': 'purple',
+const FOCUS = { desk: 'desk', tv: 'tv', panel: 'panel', press: 'panel', scan: 'scan', mic: 'mic', qlink: 'qlink', purple: 'purple', 'purple-back': 'purple', water: 'water',
   read: 'computer', visor: 'visor-item', qps: 'qps-item', 'cross-purple': 'purple', 'cross-cyan': 'cyan' };
 const PIECE_REVEAL = { qps: 'desk', desk: 'desk', door: 'panel', panel: 'panel', scan: 'scan', mic: 'mic' };
 const tapeDone = {};
