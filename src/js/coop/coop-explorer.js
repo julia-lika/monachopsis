@@ -159,9 +159,19 @@ function tidySliceLobby() {
   // Itens do explorador no lobby dele: o relógio e os óculos do Visor Zeta
   // nas mesas (a fita de treinamento pede para pegar e ligar).
   keepStations([STATION_Z.qlink, STATION_Z.visor]);
-  // A Água de Amêndoa de treino fica, como no duo (pegar e beber).
   document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
+  // A Água de Amêndoa de treino vai para dentro da sala de treino (a que ele
+  // entra com o Visor Zeta): pegar e beber lá dentro.
+  const water = document.querySelector('[data-item="almond-water"]');
+  const world = window.quantumWorld;
+  if (water && world && !water.dataset.consumed && water.dataset.trainingRoom !== 'true') {
+    water.dataset.trainingRoom = 'true';
+    const at = (cell) => world.origin + cell * world.cellSize;
+    water.setAttribute('position', { x: at(SLICE_WATER_CELL.x), y: 1.05, z: at(SLICE_WATER_CELL.z) });
+  }
 }
+// Fundo da sala de treino (map-generator.js LOBBY.trainingRoom, x 9..11, z 6..10).
+const SLICE_WATER_CELL = { x: 10, z: 8 };
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
 // (fase 2) e uma nova, mais perto da entrada, com o umibozu (fase 1). A nova vai
