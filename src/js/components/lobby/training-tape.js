@@ -464,6 +464,10 @@ function commands(chapter) {
 // Single player: o arquivo da missão aberto no computador segura a fita (ela
 // não volta por cima do texto). Quem fecha é o jogador, quando terminar de ler.
 const briefingOpen = (role) => role === 'solo' && Boolean(window.quantumPlayer?.briefingOpen);
+// Texto grande aberto na frente do jogador (arquivo da missão no computador,
+// caixa de gravar a fita). No VR a faixa da fita sai da frente enquanto isso,
+// senão ela cobre o texto.
+const bigTextOpen = () => Boolean(window.quantumPlayer?.briefingOpen || window.quantumSaveHud?.open);
 
 
 const $one = (selector) => document.querySelector(selector);
@@ -962,7 +966,7 @@ AFRAME.registerComponent('training-tape', {
     const reading = briefingOpen(this.data.role);
     const turn = this.state === 'waiting' || this.state === 'partner' || this.state === 'ready' || reading;
     const bannerOn = turn || performance.now() < this.checkUntil || this.noticeActive();
-    this.updateFocus(turn && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
+    this.updateFocus(turn && !bigTextOpen() && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
 
     this.dom.style.display = vr ? 'none' : 'block';
     this.dom.style.opacity = turn ? '0' : '1';
@@ -982,7 +986,7 @@ AFRAME.registerComponent('training-tape', {
     this.vrShow += ((vr && !turn ? 1 : 0) - this.vrShow) * (1 - Math.exp(-dt * 5));
     this.tapeMaterials.forEach((material) => { material.opacity = this.vrShow; });
     this.tapeGroup.visible = this.vrShow > 0.02;
-    this.bannerGroup.visible = vr && bannerOn;
+    this.bannerGroup.visible = vr && bannerOn && !bigTextOpen();
     if (!vr) {
       this.snapTape = true;
       return;
