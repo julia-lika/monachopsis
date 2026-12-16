@@ -302,9 +302,16 @@ function partygoerAttack() {
   playSound('scream');
   [[0, '#000000', 0.6, 260], [300, '#ffd23c', 0.85, 150], [460, '#ffffff', 0.5, 90], [560, '#b0001a', 0.85, 240], [840, '#ffffff', 0.4, 80], [940, '#b0001a', 0.75, 700]]
     .forEach(([at, color, peak, duration]) => window.setTimeout(() => sc.emit('screen-effect', { type: 'flash', color, duration, peak }), at));
-  window.setTimeout(() => glitchFlash(sc, ['OS PARTYGOERS', 'ENTRARAM', 'GAME OVER'], { duration: 1500, distance: 0.45 }), 420);
+  window.setTimeout(() => glitchFlash(sc, ['O OPERADOR FOI PEGO', 'OS PARTYGOERS ENTRARAM', 'GAME OVER'], { duration: 1800, distance: 0.45 }), 420);
   window.setTimeout(() => sc.emit('screen-effect', { type: 'fade', color: '#000000', duration: 900 }), 1700);
-  sc.emit('interaction-hint', { text: 'GAME OVER — O operador deixou a porta aberta e os partygoers entraram. A fase recomeça.', urgent: true });
+  sc.emit('interaction-hint', { text: 'O OPERADOR FOI PEGO — Ele deixou a porta aberta e os partygoers entraram na sala dele. A fase recomeça.', urgent: true });
+}
+
+// Opia pegou o operador (o explorador deixou Waldosia escapar no limbo): o
+// aviso entra quando a fase recomeçar (phase-zero.js enterCoopFloor), para não
+// brigar com o susto do anjo que ainda está na tela.
+function operatorCaught(message) {
+  window.quantumCoop.operatorCaught = { by: message.by || 'opia', at: performance.now() };
 }
 
 function handleMessage(message) {
@@ -348,6 +355,9 @@ function handleMessage(message) {
       break;
     case 'partygoer-attack':
       partygoerAttack();
+      break;
+    case 'operator-caught':
+      operatorCaught(message);
       break;
     case 'ending':
       // O operador viu o encontro: créditos e fim de jogo (operator-corridor.js).

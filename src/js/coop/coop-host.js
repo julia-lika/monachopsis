@@ -458,6 +458,15 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     return true;
   };
 
+  // Opia entrou na sala e pegou o operador (operator-corridor.js): o explorador
+  // é avisado de que o parceiro foi pego (a fase recomeça pelo sanity-lost dele).
+  host.operatorCaught = (by) => {
+    if (host.over) return;
+    record('operator-caught', { by });
+    log(by === 'opia' ? 'O OPERADOR FOI PEGO — Opia entrou na sala' : 'O OPERADOR FOI PEGO');
+    send({ t: 'operator-caught', by });
+  };
+
   // Fim de jogo de vez: os dois se encontraram e os créditos acabaram.
   host.gameOver = () => {
     if (host.over) return;

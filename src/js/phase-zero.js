@@ -29,6 +29,7 @@ import {
   toggleVisor as toggleVisorState,
 } from './survival-state.js?v=20261127-campaign1';
 import { SeamlessLoop } from './seamless-loop.js?v=20261210-umi1';
+import { glitchFlash } from './coop/glitch-text.js?v=1';
 import { CELL_SIZE, MAZE_SIZE, startPosition } from './maze-physics.js?v=sair1';
 import {
   AGENT_MESSAGE,
@@ -1802,14 +1803,22 @@ function enterCoopFloor(message) {
       window.quantumPlayer.active = isActive();
     }
     document.body.classList.remove(className);
+    // Opia pegou o operador enquanto o explorador perdia no limbo (coop-explorer.js).
+    const caught = window.quantumCoop?.operatorCaught;
+    const opiaCaught = message.reason === 'sanity' && caught?.by === 'opia' && performance.now() - caught.at < 20000;
+    if (window.quantumCoop) window.quantumCoop.operatorCaught = null;
+    if (opiaCaught) glitchFlash(elements['backrooms-scene'], ['O OPERADOR FOI PEGO', 'OPIA ENTROU NA SALA DELE'], { duration: 2200, distance: 0.45 });
     setHint(message.reason === 'partygoer'
-      ? `GAME OVER — Os partygoers pegaram vocês. De volta ao começo da ${coopPhaseName(message)}.`
+      ? `GAME OVER — O operador foi pego: a porta ficou aberta e os partygoers entraram. De volta ao começo da ${coopPhaseName(message)}.`
+      : opiaCaught ? `O OPERADOR FOI PEGO — Waldosia escapou e Opia entrou na sala dele. De volta ao começo da ${coopPhaseName(message)}.`
       : sanity ? `VOCÊ SE PERDEU — De volta ao começo da ${coopPhaseName(message)}.` : coopEnterHint(message));
     // Vertical slice: gravou no interfone desta fase, volta para o lado dele.
     const checkpoint = sliceCheckpoint;
     if (message.reason === 'sanity' && checkpoint && checkpoint.phase === message.floor && checkpoint.bits === message.bits) {
       elements['backrooms-scene'].emit('player-teleport', { x: checkpoint.x, z: checkpoint.z, face: checkpoint.face });
-      setHint('VOCÊ SE PERDEU — Você volta para o lado do homem das cavernas, onde gravou.');
+      setHint(opiaCaught
+        ? 'O OPERADOR FOI PEGO — Opia entrou na sala dele. Você volta para o lado do homem das cavernas, onde gravou.'
+        : 'VOCÊ SE PERDEU — Você volta para o lado do homem das cavernas, onde gravou.');
     }
     transitioning = false;
     window.quantumPlayer.active = isActive();
