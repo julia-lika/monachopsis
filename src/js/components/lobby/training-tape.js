@@ -25,7 +25,7 @@ const TAPE_GREEN_DIM = 'rgba(141, 255, 154, 0.45)';
 const TAPE_INK = '#e9f0dc';
 const TAPE_DIM = 'rgba(233, 240, 220, 0.56)';
 const TRAINING_TAPES = {
-  operator: 'assets/video/tutorial-operador.mp4?v=pc1',
+  operator: 'assets/video/tutorial-operador.mp4?v=qps1',
   explorer: 'assets/video/tutorial-explorador.mp4?v=pc1',
   solo: 'assets/video/tutorial-solo.mp4?v=pc1',
 };
