@@ -3,9 +3,10 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=rlquantico1-fita1';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=colapso1';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
+import { collapseOrigin, createCollapseSource, loadCollapseBank } from '../collapse-bank.js?v=1';
 import { createCoopLink, prepareIceServers, randomRoomCode, requestMicrophone } from './coop-net.js?v=espectador3';
 
 const TICK_MS = 200;
@@ -42,6 +43,15 @@ function writeJson(key, value) {
   }
 }
 
+async function fetchJson(url) {
+  try {
+    const response = await fetch(url, { cache: 'no-cache' });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function phaseName(floor, phases = COOP.phases) {
   if (floor <= 0) return 'LOBBY DO EXPLORADOR';
   if (floor > phases) return 'SALA DO OPERADOR';
@@ -55,21 +65,44 @@ export function sliceSummary(phasesStats, seconds) {
     walls: sum.walls + (stats?.collapses?.wall || 0),
     scans: sum.scans + (stats?.scans || 0),
     cages: sum.cages + (stats?.cages || 0),
-  }), { moves: 0, walls: 0, scans: 0, cages: 0 });
+    learned: sum.learned + (stats?.learned || 0),
+    quantum: sum.quantum + (stats?.quantum || 0),
+  }), { moves: 0, walls: 0, scans: 0, cages: 0, learned: 0, quantum: 0 });
   const safe = Math.max(0, Math.round(seconds || 0));
   return { ...total, seconds: safe, time: `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}` };
 }
 
+// Nome de cada jogada da IA na tela do operador.
+export const ACTION_NAMES = {
+  wait: 'esperar',
+  'cut-near': 'corte perto',
+  'cut-mid': 'corte no meio',
+  'cut-far': 'corte longe',
+  'split-near': 'corte duplo perto',
+  'split-far': 'corte duplo longe',
+  cage: 'jaula',
+  lesson: 'lição da varredura',
+};
+
+// O qubit medido que decidiu o colapso, em texto curto.
+function measuredText(event) {
+  const q = event.quantum;
+  if (!q) return event.roll == null ? '' : ' (sorteio clássico)';
+  return ` (qubit ${q.circuit}, medida nº ${q.shot + 1}: |${q.bits}⟩)`;
+}
+
 export function describeEvent(event) {
   switch (event.type) {
-    case 'warn':
+    case 'warn': {
+      const who = event.lesson ? 'Lição' : `IA (Q-learning) escolheu ${(ACTION_NAMES[event.action] || event.action || 'jogada').toUpperCase()}`;
       return event.kind === 'cage'
-        ? `IA VAI CERCAR O EXPLORADOR EM ${Math.round(event.ms / 1000)} s (${event.label}, ${Math.round(event.p * 100)}%)`
-        : `IA pôs ${event.split ? 'um corte em superposição entre' : 'um corte em superposição em'} ${event.label}: colapsa em ${Math.round(event.ms / 1000)} s`;
+        ? `${who}: VAI CERCAR O EXPLORADOR EM ${Math.round(event.ms / 1000)} s (${event.label}, ${Math.round(event.p * 100)}%)`
+        : `${who}: ${event.split ? 'parede em superposição entre' : 'parede em superposição em'} ${event.label} (${Math.round(event.p * 100)}%), colapsa em ${Math.round(event.ms / 1000)} s`;
+    }
     case 'collapsed':
       return event.outcome === 'wall'
-        ? `Colapsou em PAREDE (${event.label})`
-        : `Colapsou em PASSAGEM (${event.label}): a IA errou`;
+        ? `Colapsou em PAREDE (${event.label})${measuredText(event)}`
+        : `Colapsou em PASSAGEM (${event.label})${measuredText(event)}: a IA errou`;
     case 'trapped':
       return `A IA CERCOU O EXPLORADOR EM ${event.label}: varredura ou espere a jaula sumir`;
     case 'dodged':
@@ -95,10 +128,30 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   // O vertical slice usa sempre a mesma semente (mesmos labirintos), salvo ?semente.
   const seed = Number(params.get('semente')) || (slice ? SLICE.seed : Math.floor(Math.random() * 1e9));
   const random = seededRandom(seed);
-  // ?rl=novo começa a IA do zero; senão ela continua aprendendo de partidas anteriores.
+  // A IA chega com a tabela pré-treinada em partidas simuladas
+  // (tools/train-rl.mjs) e continua aprendendo de partida em partida neste
+  // navegador. ?rl=novo começa do zero (sem nem o pré-treino).
   const rlKey = slice ? SLICE_RL_STORAGE_KEY : RL_STORAGE_KEY;
-  const savedTable = params.get('rl') === 'novo' ? null : readJson(rlKey);
-  const agent = createAgent({ random, table: savedTable || {} });
+  const fresh = params.get('rl') === 'novo';
+  const savedTable = fresh ? null : readJson(rlKey);
+  const pretrained = fresh || savedTable ? null : await fetchJson('data/rl-pretrained.json');
+  const preMode = pretrained?.[slice ? 'slice' : 'duo'];
+  const agent = createAgent({ random, table: savedTable || preMode?.table || {} });
+  const savedCount = fresh ? null : readJson(`${rlKey}-n`);
+  // Painel da IA no telão do operador (operator-lobby.js).
+  const rl = {
+    origin: savedTable ? 'aprendida aqui' : (preMode ? 'pré-treinada' : 'do zero'),
+    updates: Number.isFinite(savedCount) ? savedCount : (preMode?.updates || 0),
+    session: 0,
+    last: null,
+    lastReward: null,
+  };
+  // Colapsos: banco de medições quânticas do colapso (collapse-bank.js).
+  const collapseBank = await loadCollapseBank().catch((error) => {
+    console.warn('[quantum-backrooms] banco do colapso indisponível, sorteio clássico', error);
+    return null;
+  });
+  const collapse = createCollapseSource({ bank: collapseBank, random: seededRandom(seed ^ 0x2545f491) });
   // Os labirintos vêm de medições quânticas reais (banco gravado na IBM), com um
   // sorteio próprio da semente: mesma semente, mesmos labirintos.
   const bank = await (window.quantumBank?.ready || Promise.resolve(null)).catch(() => null);
@@ -111,7 +164,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     return result.bitstring;
   };
   const sessionStart = performance.now();
-  const world = createCoopWorld({ drawBits, random, agent, now: sessionStart, slice });
+  const world = createCoopWorld({ drawBits, random, agent, now: sessionStart, slice, collapse });
   const nameOf = (floor) => phaseName(floor, world.state.phases);
   window.coopSliceSummary = null;
 
@@ -122,6 +175,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     code,
     seed,
     slice,
+    rl,
+    collapseOrigin: collapseOrigin(collapseBank),
     // Slice: estatísticas de cada fase já jogada (para o resumo dos créditos).
     sliceStats: [],
     sliceStartAt: null,
@@ -221,7 +276,20 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       if (type === 'collapsed') fx.push(event.outcome === 'wall' ? 'collapse-wall' : 'collapse-passage');
       if (type === 'released') fx.push(event.reason === 'scan' ? 'released' : 'escaped');
     });
-    if (events.some((event) => event.type === 'learned')) writeJson(rlKey, agent.table());
+    events.forEach((event) => {
+      if (event.type === 'decision' && event.allowed) {
+        rl.last = { action: event.action, allowed: event.allowed, values: event.values || [], at: performance.now() };
+      }
+      if (event.type === 'learned') {
+        rl.updates += 1;
+        rl.session += 1;
+        rl.lastReward = event.reward;
+      }
+    });
+    if (events.some((event) => event.type === 'learned')) {
+      writeJson(rlKey, agent.table());
+      writeJson(`${rlKey}-n`, rl.updates);
+    }
     sendWorld(fx);
   }
 
@@ -338,7 +406,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
         if (!host.sprayed && world.state.kind === 'arrival') {
           host.sprayed = true;
           if (slice) {
-            host.summary = sliceSummary(host.sliceStats, (now - (host.sliceStartAt ?? now)) / 1000);
+            host.summary = { ...sliceSummary(host.sliceStats, (now - (host.sliceStartAt ?? now)) / 1000), origin: host.collapseOrigin, aiUpdates: rl.updates };
             window.coopSliceSummary = host.summary;
             record('slice-summary', host.summary);
             send({ t: 'slice-summary', ...host.summary });
@@ -529,8 +597,10 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
     ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases com roteiro e IA que aprende, e o final`
     : `Sala aberta (semente ${seed}). O explorador começa no lobby dele; a IA joga nas ${COOP.phases} fases`);
   log(bank && measure
-    ? `Labirintos medidos no computador quântico (${String(bank.backend || 'IBM').toUpperCase()}); a IA aprende onde fechar o caminho`
+    ? `Labirintos medidos no computador quântico (${String(bank.backend || 'IBM').toUpperCase()})`
     : 'Banco quântico indisponível: labirintos sorteados no plano B clássico');
+  log(`Colapso das paredes: ${host.collapseOrigin}. IA de Q-learning ${rl.origin} (${rl.updates} atualizações)`);
+  record('rl-start', { origin: rl.origin, updates: rl.updates, collapse: host.collapseOrigin, collapseJob: collapseBank?.jobId ?? null });
   window.setInterval(() => {
     if (host.playing()) handleEvents(world.update(performance.now()));
   }, TICK_MS);

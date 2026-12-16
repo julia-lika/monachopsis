@@ -9,9 +9,13 @@ a te encurralar. Você nunca está onde deveria estar.
   (E no PC, encostar a mão no VR).
 - **Duo**: o explorador anda pelo labirinto no Meta Quest e o operador o guia do PC,
   conectados por WebRTC. A IA do labirinto aprende com Q-learning onde fechar o caminho.
-- **Vertical slice**: versão de 2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público. O roteiro marca o tempo de cada momento e a mesma IA de Q-learning escolhe onde cortar.
+- **Vertical slice**: versão de ~2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público. Só dois momentos são fixos (a lição da varredura e a jaula depois do repelente); o resto é a IA de Q-learning que decide quando jogar, qual jogada e onde.
 
-No duo e no vertical slice os labirintos de cada fase também saem das medições gravadas no computador quântico da IBM (o mesmo banco do solo), e as paredes da IA colapsam pela regra de Born.
+### Quântico + aprendizado por reforço (duo e vertical slice)
+
+- **Labirinto**: cada fase nasce de uma medição de 12 qubits gravada na IBM (`src/data/quantum-bank.json`); cada qubit decide uma região do mapa.
+- **IA (Q-learning)**: escolhe esperar ou fechar o caminho (corte perto, no meio, longe, ou em superposição entre dois lugares) e aprende com a recompensa. Chega pré-treinada em partidas simuladas (`node tools/train-rl.mjs`, gera `src/data/rl-pretrained.json`) e continua aprendendo no navegador do operador (`?rl=novo` zera). O telão do operador mostra a escolha e os valores da tabela.
+- **Colapso**: cada parede em superposição colapsa lendo o próximo resultado medido de um circuito quântico (`src/data/collapse-bank.json`, `backend/collapse_circuit.py`): 1 qubit em RY para "parede ou passagem" e 2 qubits emaranhados para "parede em A ou em B, nunca nas duas". Para medir de novo na IBM: Actions > "Medir o colapso das paredes (IBM)" ou `python3 tools/pregen_collapse.py --backend ibm`.
 
 Feito com A-Frame e WebXR (antes se chamava Quantum Backrooms VR).
 

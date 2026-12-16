@@ -11,14 +11,24 @@ const { bankBitsDrawer } = await import(R + 'coop-host.js');
 const { parseBank, measureFromBank } = await import(new URL('../src/js/quantum-bank.js', import.meta.url).href);
 const { readFileSync } = await import('node:fs');
 // Labirintos do banco quântico gravado (como no jogo; ver coop-host.js).
+const { parseCollapseBank, createCollapseSource } = await import(new URL('../src/js/collapse-bank.js', import.meta.url).href);
+const COLLAPSE = parseCollapseBank(JSON.parse(readFileSync(new URL('../src/data/collapse-bank.json', import.meta.url), 'utf8')));
 const BANK = parseBank(JSON.parse(readFileSync(new URL('../src/data/quantum-bank.json', import.meta.url), 'utf8')));
+// Tabela pré-treinada (src/data/rl-pretrained.json), se existir: a IA como ela chega no jogo.
+let AGENT = null;
+try {
+  const { createAgent } = await import(R + 'coop-rl.js');
+  const pre = JSON.parse(readFileSync(new URL('../src/data/rl-pretrained.json', import.meta.url), 'utf8'));
+  AGENT = (seed) => createAgent({ random: seededRandom(seed + 2), table: pre.slice.table });
+} catch { /* sem tabela: IA do zero */ }
 const NAV = Number(process.argv[2] || 2);
 const SPEED = { poolrooms: 2.0 / 1.8, backrooms: 2.2 / 1.05 }; // células/s
 const REACT = Number(process.argv[3] || 6000); // operador: ms até varrer depois do aviso
 function run(seed) {
   const draw = bankBitsDrawer(BANK, seededRandom(SLICE.seed ^ 0x5bd1e995), measureFromBank);
   const drawBits = (floor) => draw(floor).bitstring;
-  const world = createCoopWorld({ drawBits, random: seededRandom(seed), now: 0, floor: 0, slice: true });
+  const collapse = createCollapseSource({ bank: COLLAPSE, random: seededRandom(seed + 1) });
+  const world = createCoopWorld({ drawBits, random: seededRandom(seed), now: 0, floor: 0, slice: true, collapse, ...(AGENT ? { agent: AGENT(seed) } : {}) });
   const times = [];
   let t = 0;
   for (let floor = 1; floor <= SLICE.phases; floor += 1) {
@@ -54,12 +64,12 @@ function run(seed) {
       if (t >= scanAt) { world.scan(t); scanAt = Infinity; }
       if (pos.x === door.x && pos.z === door.z) break;
     }
-    times.push({ floor, theme: s.theme, cells: initial, s: Math.round((t - start) / 1000), walls: s.stats.collapses.wall, cages: s.stats.cages });
+    times.push({ floor, theme: s.theme, cells: initial, s: Math.round((t - start) / 1000), walls: s.stats.collapses.wall, cages: s.stats.cages, moves: s.stats.moves });
     t += 5000; // transição
   }
   return times;
 }
-for (const seed of [SLICE.seed, ...(process.argv[4] ? [1, 2, 3, 4, 5] : [])]) {
+for (const seed of [SLICE.seed, ...(process.argv[4] ? Array.from({ length: Number(process.argv[4]) || 5 }, (_, i) => i + 1) : [])]) {
   const r = run(seed);
-  console.log(seed, r.map((x) => `${x.floor}${x.theme[0]}:${x.cells}c ${x.s}s w${x.walls} j${x.cages}`).join(' | '), 'total', r.reduce((a, x) => a + x.s, 0) + 15, 's');
+  console.log(seed, r.map((x) => `${x.floor}${x.theme[0]}:${x.cells}c ${x.s}s m${x.moves} w${x.walls} j${x.cages}`).join(' | '), 'total', r.reduce((a, x) => a + x.s, 0) + 15, 's');
 }

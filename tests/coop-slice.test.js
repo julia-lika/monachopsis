@@ -54,22 +54,29 @@ test('a saída fica do outro lado do mapa e muda de lado a cada fase', () => {
   });
 });
 
-test('slice fase 1: primeiro corte sempre vira parede, o segundo ensina a varredura', () => {
-  const world = sliceWorld(1, 0.99);
+test('slice fase 1: a IA joga primeiro e, depois do primeiro colapso, vem a lição da varredura', () => {
+  const world = sliceWorld(1);
   enter(world);
-  assert.equal(run(world, 0, 2800).filter((e) => e.type === 'warn').length, 0);
-  const first = run(world, 3000, 3000);
-  assert.ok(first.some((e) => e.type === 'warn' && e.kind === 'block' && e.p === 1));
-  // Mesmo com o sorteio alto (0.99), p = 1 colapsa em parede.
-  const collapse = run(world, 3200, 7200);
-  assert.ok(collapse.some((e) => e.type === 'collapsed' && e.outcome === 'wall'));
-  const second = run(world, 7400, 9400);
-  assert.ok(second.some((e) => e.type === 'tutorial' && e.kind === 'scan'));
-  const scan = world.scan(11000);
+  assert.equal(run(world, 0, SLICE.firstMoveMs - 200).filter((e) => e.type === 'decision').length, 0);
+  const events = run(world, SLICE.firstMoveMs, 40000);
+  const firstWarn = events.findIndex((e) => e.type === 'warn');
+  const lesson = events.findIndex((e) => e.type === 'tutorial' && e.kind === 'scan');
+  assert.ok(firstWarn >= 0 && lesson > firstWarn, 'a primeira jogada é da IA, a lição vem depois');
+  assert.ok(!events[firstWarn].lesson, 'primeira jogada escolhida pela IA');
+  assert.ok(events.slice(0, lesson).some((e) => e.type === 'collapsed'), 'a lição espera um colapso');
+});
+
+test('slice: a varredura desfaz a lição e a IA volta a decidir', () => {
+  const world = sliceWorld(1);
+  enter(world);
+  let at = 0;
+  let events = [];
+  while (at < 40000 && !events.some((e) => e.type === 'tutorial')) { at += 200; events = world.update(at); }
+  const scan = world.scan(at + 1000);
   assert.ok(scan.ok);
   assert.ok(scan.events.some((e) => e.type === 'cancelled'));
-  // Roteiro acabou: a IA não joga mais nesta fase.
-  assert.equal(run(world, 11200, 60000, 1000).filter((e) => e.type === 'warn').length, 0);
+  const after = run(world, at + 1200, at + 20000);
+  assert.ok(after.some((e) => e.type === 'decision' && e.allowed), 'IA decide de novo depois da lição');
 });
 
 test('slice fase 2: a jaula espera o repelente e então prende o explorador', () => {
@@ -88,17 +95,17 @@ test('slice fase 2: a jaula espera o repelente e então prende o explorador', ()
 test('slice fase 2: sem o repelente, a jaula vem depois do tempo de reserva', () => {
   const world = sliceWorld(2);
   enter(world);
-  const fallback = SLICE.script[2].find((step) => step.kind === 'cage').fallbackS * 1000;
+  const fallback = SLICE.lessons[2].find((step) => step.kind === 'cage').fallbackS * 1000;
   const events = run(world, 0, fallback + 6000);
   assert.ok(events.some((e) => e.type === 'warn' && e.kind === 'cage'));
 });
 
 test('slice: o resumo soma as fases e formata o tempo', () => {
   const summary = sliceSummary([
-    { moves: 2, scans: 1, cages: 0, collapses: { wall: 1, passage: 0 } },
-    { moves: 2, scans: 0, cages: 1, collapses: { wall: 2, passage: 0 } },
+    { moves: 2, scans: 1, cages: 0, collapses: { wall: 1, passage: 0 }, learned: 3, quantum: 2 },
+    { moves: 2, scans: 0, cages: 1, collapses: { wall: 2, passage: 0 }, learned: 4, quantum: 3 },
   ], 185.4);
-  assert.deepEqual(summary, { moves: 4, walls: 3, scans: 1, cages: 1, seconds: 185, time: '3:05' });
+  assert.deepEqual(summary, { moves: 4, walls: 3, scans: 1, cages: 1, learned: 7, quantum: 5, seconds: 185, time: '3:05' });
 });
 
 test('slice: a lata e a garrafa ficam no caminho e a IA não corta em cima delas', () => {
@@ -165,22 +172,33 @@ test('labirintos do duo e do slice vêm do banco quântico gravado, com a sement
   assert.match(fallback.bitstring, /^[01]{12}$/);
 });
 
-test('slice: a IA com aprendizado escolhe onde cortar e aprende com a jogada', () => {
+test('slice: a IA decide quando, qual jogada e onde, e aprende com o resultado', () => {
   const agent = createAgent({ random: seededRandom(3), epsilon: 0 });
   const world = sliceWorld(2, null, agent);
   enter(world);
   const events = run(world, 0, 40000);
   const choices = events.filter((e) => e.type === 'decision' && e.allowed);
-  assert.ok(choices.length >= 1, 'pelo menos um corte escolhido pela IA');
-  choices.forEach((e) => {
-    const def = RL_ACTIONS.find((a) => a.id === e.action);
-    assert.ok(def?.band, e.action);
-  });
-  // A jaula continua no roteiro e a IA aprende com a jogada anterior.
+  assert.ok(choices.length >= 1, 'pelo menos uma decisão da IA');
+  assert.ok(choices.every((e) => e.allowed.includes('wait')), 'esperar é sempre uma opção (a IA escolhe quando)');
+  assert.ok(choices.every((e) => !e.allowed.includes('cage')), 'a jaula é só da lição');
+  choices.filter((e) => e.action !== 'wait').forEach((e) => assert.ok(RL_ACTIONS.find((a) => a.id === e.action)?.band, e.action));
+  assert.ok(events.some((e) => e.type === 'warn' && !e.lesson), 'jogada livre da IA');
   world.flag('repellent');
   const later = run(world, 40200, 90000);
   assert.ok([...events, ...later].some((e) => e.type === 'learned'));
   assert.ok(Object.keys(agent.table()).length > 0);
+  assert.ok(world.state.stats.learned > 0);
+});
+
+test('slice: a IA para de jogar depois do limite de jogadas da fase', () => {
+  const world = sliceWorld(1, null, createAgent({ random: seededRandom(5), epsilon: 0 }));
+  enter(world);
+  let at = 0;
+  for (; at < 200000; at += 200) {
+    world.update(at);
+    if (world.state.pending.length) world.scan(at); // operador perfeito: tudo vira passagem
+  }
+  assert.ok(world.state.freeMoves <= SLICE.maxMoves[1], `${world.state.freeMoves} jogadas`);
 });
 
 test('slice: o ponto de save fica no começo do caminho, protegido da IA, nas duas fases', () => {

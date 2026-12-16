@@ -19,6 +19,7 @@ import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
 import { slicePathCells } from './slice-path.js?v=fita1';
+import { createCollapseSource } from '../collapse-bank.js?v=1';
 
 export const COOP = {
   // Fases do labirinto (depois da última vem a sala do operador).
@@ -197,16 +198,20 @@ export function phaseKind(floor, phases = COOP.phases) {
 }
 
 // VERTICAL SLICE (para quem joga o duo pela primeira vez; tempo em tools/slice-time.mjs):
-// 2 fases, uma de cada mapa, e o final. O roteiro marca o tempo de cada
-// momento (para cair na hora) e a IA com aprendizado por reforço escolhe onde
-// cortar em cada corte comum (scriptedMove); o corte da varredura e a jaula
-// ficam fixos:
-//   fase 1 (Poolrooms): um corte que sempre colapsa em parede (o labirinto fecha) e, logo
-//           depois, um corte com aviso longo para o operador aprender a VARREDURA;
-//   fase 2 (Backrooms): o repelente está no caminho; pegou a lata (ou passou o tempo), a IA
+// 2 fases, uma de cada mapa, e o final. Só os dois momentos que ENSINAM a
+// mecânica são fixos (`lessons`); todo o resto é da IA com aprendizado por
+// reforço, a mesma do duo (coop-rl.js): a cada decisão ela escolhe se espera ou
+// joga, qual jogada (corte perto, no meio ou longe, num lugar só ou em
+// superposição entre dois) e onde, e aprende com o resultado (tabela própria
+// do slice, coop-host.js). O que segura a duração (~2 min 30) são limites, não
+// roteiro: no máximo `maxMoves` jogadas livres por fase e nenhuma depois de
+// `targetSeconds` (a IA também perde recompensa se a fase arrastar).
+//   fase 1 (Poolrooms): depois do primeiro colapso da IA (ou de `fallbackS`), um
+//           corte com aviso longo para o operador aprender a VARREDURA;
+//   fase 2 (Backrooms): pegou a lata do repelente (ou passou o tempo), a IA
 //           cerca o explorador numa jaula e um partygoer vem pelo corredor do
-//           operador ao mesmo tempo (operator-corridor.js). Depois, um último corte.
-// `delayMs`: espera desde a entrada na fase (1ª jogada) ou desde o colapso anterior.
+//           operador ao mesmo tempo (operator-corridor.js).
+// Os colapsos de tudo (lições inclusive) saem do banco quântico (collapse-bank.js).
 export const SLICE = {
   phases: 2,
   seed: 20261208,
@@ -215,20 +220,21 @@ export const SLICE = {
   // Uma fase de cada mapa: Poolrooms (nado e umibozu) e Backrooms, o pico (o
   // explorador desenha o tema; a IA e o labirinto são os mesmos).
   themes: { 1: 'poolrooms', 2: 'backrooms' },
-  script: {
-    1: [
-      { kind: 'block', band: [4, 8], p: 1, warnMs: 4000, delayMs: 3000 },
-      { kind: 'block', band: [3, 7], p: 1, warnMs: 10000, delayMs: 2000, tutorial: 'scan' },
-    ],
-    2: [
-      // Logo na entrada, antes da lata: um corte que sempre fecha (desvio).
-      { kind: 'block', band: [6, 10], p: 1, warnMs: 5000, delayMs: 2500 },
-      { kind: 'cage', p: 1, warnMs: 5000, delayMs: 2000, after: 'repellent', fallbackS: 28 },
-      { kind: 'block', band: [7, 11], p: 0.85, warnMs: 5000, delayMs: 2500 },
-      // Nas Backrooms ele anda rápido (células de 1,05 m): os cortes miram mais à
-      // frente para cair antes de ele passar.
-      { kind: 'block', band: [6, 10], p: 0.85, warnMs: 5000, delayMs: 2500 },
-    ],
+  // Primeira decisão da IA depois que o explorador entra na fase, e a próxima
+  // depois de cada colapso (ou varredura, ou jaula desfeita).
+  firstMoveMs: 2500,
+  afterCollapseMs: 2000,
+  // A IA escolheu esperar: decide de novo daqui a pouco.
+  waitMs: 2500,
+  warnMs: 5000,
+  maxMoves: { 1: 3, 2: 4 },
+  targetSeconds: { 1: 70, 2: 65 },
+  // Cortes que alcançam pelo menos esta distância (nas Backrooms ele anda
+  // rápido, células de 1,05 m: cortes perto demais cairiam atrás dele).
+  minReach: { poolrooms: 4, backrooms: 6 },
+  lessons: {
+    1: [{ kind: 'block', tutorial: 'scan', band: [3, 7], p: 0.95, warnMs: 10000, after: 'collapse', fallbackS: 18 }],
+    2: [{ kind: 'cage', p: 0.95, warnMs: 5000, after: 'repellent', fallbackS: 28 }],
   },
 };
 
@@ -239,15 +245,18 @@ export function createCoopWorld({
   floor = 0,
   agent = createAgent({ random }),
   slice = false,
+  // De onde vem o colapso: o banco de medições quânticas (coop-host.js) ou,
+  // sem ele, o sorteio clássico com `random` (as mesmas chances).
+  collapse = createCollapseSource({ random }),
 } = {}) {
   const phaseCount = slice ? SLICE.phases : COOP.phases;
   const kindOf = (value) => phaseKind(value, phaseCount);
   const world = {
     slice,
     phases: phaseCount,
-    // Slice: em que passo do roteiro a fase está e o que já aconteceu.
-    script: [],
-    scriptIndex: 0,
+    // Slice: as lições da fase (feitas ou não), jogadas livres da IA e o que já aconteceu.
+    lessons: [],
+    freeMoves: 0,
     theme: 'backrooms',
     flags: {},
     floor: 0,
@@ -316,11 +325,13 @@ export function createCoopWorld({
   }
 
   function targetSeconds() {
+    if (slice) return SLICE.targetSeconds[world.floor] || 70;
     return COOP.targetBaseSeconds + COOP.targetPerPhaseSeconds * Math.max(1, world.floor);
   }
 
   function freshStats() {
-    return { moves: 0, collapses: { wall: 0, passage: 0 }, cages: 0, scans: 0, dodged: 0, rewards: 0 };
+    // quantum: colapsos lidos do banco de medições; learned: atualizações da tabela da IA.
+    return { moves: 0, collapses: { wall: 0, passage: 0 }, cages: 0, scans: 0, dodged: 0, rewards: 0, quantum: 0, learned: 0 };
   }
 
   function loadFloor(nextFloor, bits, at) {
@@ -346,8 +357,8 @@ export function createCoopWorld({
       if (onPath) world.itemCells.push(...[onPath.repellent, onPath.water, onPath.save].filter(Boolean));
     }
     world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
-    world.script = slice && kind === 'phase' ? (SLICE.script[nextFloor] || []) : [];
-    world.scriptIndex = 0;
+    world.lessons = slice && kind === 'phase' ? (SLICE.lessons[nextFloor] || []).map((lesson) => ({ ...lesson, done: false })) : [];
+    world.freeMoves = 0;
     world.flags = {};
     world.measured = true;
     world.pending = [];
@@ -370,11 +381,10 @@ export function createCoopWorld({
   }
 
 
-  // Quando vem a próxima jogada: no slice, a do roteiro (ou nunca, se acabou).
+  // Quando vem a próxima decisão: no slice, logo depois do colapso.
   function scheduleNext(at, fallback) {
     if (!slice) return fallback;
-    const step = world.script[world.scriptIndex];
-    return step ? at + step.delayMs : Infinity;
+    return at + SLICE.afterCollapseMs;
   }
 
   function explorerCell() {
@@ -535,6 +545,7 @@ export function createCoopWorld({
       });
       const value = agent.learn(last.state, last.action, reward, state);
       world.stats.rewards += reward;
+      world.stats.learned += 1;
       events.push({ type: 'learned', action: RL_ACTIONS[last.action].id, state: last.state, reward, value });
     }
     world.lastDecision = null;
@@ -552,7 +563,7 @@ export function createCoopWorld({
     world.lastDecision = { state, action, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
     world.moves += 1;
     world.stats.moves += 1;
-    events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id) });
+    events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id), values: allowed.map((i) => agent.value(state, i)) });
     if (def.id === 'wait') {
       world.nextMoveAt = at + gap() / 3;
       return;
@@ -562,7 +573,7 @@ export function createCoopWorld({
     if (def.id === 'cage') {
       const ms = warnMs(COOP.cageWarnMs, at);
       world.pending.push({ kind: 'cage', action: def.id, p, label: labelAt(here), at: at + ms, since: at, options: [], cells: [] });
-      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms, p });
+      events.push({ type: 'warn', kind: 'cage', action: def.id, label: labelAt(here), ms, p });
       bump();
       return;
     }
@@ -574,98 +585,134 @@ export function createCoopWorld({
     world.pending.push({
       kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + ms, since: at,
     });
-    events.push({ type: 'warn', kind: 'block', label, ms, split: Boolean(def.split), p });
+    events.push({ type: 'warn', kind: 'block', action: def.id, label, ms, split: Boolean(def.split), p });
     bump();
   }
 
-  // Slice: o roteiro diz QUANDO e QUE TIPO de jogada vem (o tempo de cada
-  // momento não muda), e a IA com aprendizado por reforço escolhe ONDE cortar:
-  // perto ou longe, num lugar só ou em superposição entre dois. Ela aprende com
-  // a jogada anterior como no duo (tabela própria do slice, coop-host.js).
-  // Só jogadas que cortam pelo menos tão à frente quanto o roteiro pede.
-  function sliceChoices(step, here, door) {
+  // Slice: jogadas livres que a IA pode fazer agora (índices de RL_ACTIONS) e o
+  // plano de cada uma. Esperar sempre pode; a jaula é só da lição.
+  function sliceChoices(here, door) {
     const plans = new Map();
+    const allowed = [0];
+    const reach = SLICE.minReach[world.theme] ?? 4;
     RL_ACTIONS.forEach((action, index) => {
-      if (!action.band || action.band[1] <= step.band[0]) return;
+      if (!action.band || action.band[1] <= reach) return;
       const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: action.band, all: true });
       if (!found.length) return;
       aheadFirst(found, here);
-      plans.set(index, action.split ? found.slice(0, 2) : [found[0]]);
+      if (action.split) {
+        const second = found.find((option) => option.step !== found[0].step &&
+          !option.cells.some((c) => found[0].cells.some((d) => d.x === c.x && d.z === c.z)) &&
+          stillOpen(world.maze, [...found[0].cells, ...option.cells], here, door));
+        if (!second) return;
+        plans.set(index, [found[0], second]);
+      } else {
+        plans.set(index, [found[0]]);
+      }
+      allowed.push(index);
     });
-    return plans;
+    return { allowed, plans };
   }
 
-  function scriptedMove(at, events) {
+  function lessonReady(lesson, at) {
+    if (lesson.done) return false;
+    if (phaseSeconds(at) >= (lesson.fallbackS ?? 0)) return true;
+    if (lesson.after === 'collapse') return world.stats.collapses.wall + world.stats.collapses.passage > 0;
+    return Boolean(world.flags[lesson.after]);
+  }
+
+  // Lição fixa do slice (ensina a mecânica): a varredura ou a jaula.
+  function lessonMove(lesson, at, events) {
     const here = explorerCell();
     const door = doorCell();
-    const step = world.script[world.scriptIndex];
-    if (!here || !door || !step) return;
-    if (step.after && !world.flags[step.after] && phaseSeconds(at) < (step.fallbackS ?? 0)) return;
-    // Explorador muito mal: o roteiro espera (sem jaula com a sanidade baixa).
-    if (world.sanity < 25 || (step.kind === 'cage' && world.sanity < 35)) {
-      world.nextMoveAt = at + 3000;
-      return;
-    }
-    world.scriptIndex += 1;
+    lesson.done = true;
     world.moves += 1;
     world.stats.moves += 1;
     const state = currentState(at);
     learnFromLast(state, at, events);
-    const learning = { state, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
-    if (step.kind === 'block' && !step.tutorial) {
-      const plans = sliceChoices(step, here, door);
-      const allowed = [...plans.keys()];
-      if (allowed.length) {
-        const action = agent.choose(state, allowed);
-        const def = RL_ACTIONS[action];
-        const chosen = plans.get(action);
-        const share = def.split && chosen.length > 1 ? step.p / chosen.length : step.p;
-        const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
-        const label = opts.map((o) => o.label).join(' ou ');
-        world.lastDecision = { ...learning, action };
-        events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id), scripted: true });
-        world.pending.push({
-          kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + step.warnMs, since: at,
-        });
-        events.push({ type: 'warn', kind: 'block', label, ms: step.warnMs, split: opts.length > 1, p: step.p });
-        bump();
-        return;
-      }
-    }
-    events.push({ type: 'decision', action: step.kind, scripted: true });
-    if (step.kind === 'cage') {
-      // A jaula também ensina a IA (a recompensa do cerco vem na próxima jogada).
-      world.lastDecision = { ...learning, action: RL_ACTIONS.findIndex((a) => a.id === 'cage') };
-      world.pending.push({ kind: 'cage', action: 'cage', p: step.p, label: labelAt(here), at: at + step.warnMs, since: at, options: [], cells: [] });
-      events.push({ type: 'warn', kind: 'cage', label: labelAt(here), ms: step.warnMs, p: step.p });
+    events.push({ type: 'decision', action: lesson.kind, lesson: true });
+    if (lesson.kind === 'cage') {
+      // A jaula também ensina a IA (a recompensa do cerco vem na próxima decisão).
+      world.lastDecision = { state, action: RL_ACTIONS.findIndex((a) => a.id === 'cage'), pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
+      world.pending.push({ kind: 'cage', action: 'cage', p: lesson.p, label: labelAt(here), at: at + lesson.warnMs, since: at, options: [], cells: [] });
+      events.push({ type: 'warn', kind: 'cage', action: 'cage', label: labelAt(here), ms: lesson.warnMs, p: lesson.p, lesson: true });
       bump();
       return;
     }
-    const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: step.band, all: true });
+    const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: lesson.band, all: true });
     if (!found.length) {
-      // Perto demais da porta para cortar: pula para o próximo passo.
-      world.nextMoveAt = scheduleNext(at);
+      world.nextMoveAt = at + SLICE.afterCollapseMs;
       return;
     }
     aheadFirst(found, here);
     const plan = found[0];
-    const option = { cells: plan.cells, p: step.p, label: labelAt(plan.cells[0]), detour: plan.detour };
+    const option = { cells: plan.cells, p: lesson.p, label: labelAt(plan.cells[0]), detour: plan.detour };
     world.pending.push({
-      kind: 'block', action: 'scripted', label: option.label, options: [option], cells: option.cells, at: at + step.warnMs, since: at,
+      kind: 'block', action: 'lesson', label: option.label, options: [option], cells: option.cells, at: at + lesson.warnMs, since: at,
     });
-    events.push({ type: 'warn', kind: 'block', label: option.label, ms: step.warnMs, split: false, p: step.p });
+    events.push({ type: 'warn', kind: 'block', action: 'lesson', label: option.label, ms: lesson.warnMs, split: false, p: lesson.p, lesson: true });
     // Depois do aviso (o último texto na tela do operador é o da varredura).
-    if (step.tutorial) events.push({ type: 'tutorial', kind: step.tutorial });
+    if (lesson.tutorial) events.push({ type: 'tutorial', kind: lesson.tutorial });
     bump();
   }
 
-  // Colapso (regra de Born): a superposição vira parede num dos lugares ou passagem.
+  // Slice: a lição que já pode vir ou, senão, a decisão da IA.
+  function sliceMove(at, events) {
+    const here = explorerCell();
+    const door = doorCell();
+    if (!here || !door) return;
+    // Explorador muito mal: ninguém joga (sem jaula com a sanidade baixa).
+    if (world.sanity < 25) {
+      world.nextMoveAt = at + 3000;
+      return;
+    }
+    const lesson = world.lessons.find((item) => lessonReady(item, at) && !(item.kind === 'cage' && world.sanity < 35));
+    if (lesson) {
+      lessonMove(lesson, at, events);
+      return;
+    }
+    // Limites de duração: depois deles a IA só espera as lições que faltam.
+    if (world.freeMoves >= (SLICE.maxMoves[world.floor] ?? 3) || phaseSeconds(at) >= targetSeconds()) {
+      world.nextMoveAt = at + 1000;
+      return;
+    }
+    const state = currentState(at);
+    learnFromLast(state, at, events);
+    const { allowed, plans } = sliceChoices(here, door);
+    const action = agent.choose(state, allowed);
+    const def = RL_ACTIONS[action];
+    world.lastDecision = { state, action, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
+    events.push({ type: 'decision', action: def.id, state, allowed: allowed.map((i) => RL_ACTIONS[i].id), values: allowed.map((i) => agent.value(state, i)) });
+    if (def.id === 'wait') {
+      world.nextMoveAt = at + SLICE.waitMs;
+      return;
+    }
+    world.freeMoves += 1;
+    world.moves += 1;
+    world.stats.moves += 1;
+    const chosen = plans.get(action);
+    const share = def.p / chosen.length;
+    const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
+    const label = opts.map((o) => o.label).join(' ou ');
+    world.pending.push({
+      kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + SLICE.warnMs, since: at,
+    });
+    events.push({ type: 'warn', kind: 'block', action: def.id, label, ms: SLICE.warnMs, split: opts.length > 1, p: def.p });
+    bump();
+  }
+
+  // Colapso (regra de Born): a superposição vira parede num dos lugares ou
+  // passagem. O resultado é o próximo medido no banco quântico (collapse-bank.js):
+  // 1 qubit para a parede num lugar só, 2 qubits emaranhados para "A ou B".
   function resolve(item, at, events) {
-    const roll = random();
+    const count = (measured) => { if (measured.quantum) world.stats.quantum += 1; return measured; };
     if (item.kind === 'cage') {
-      if (roll >= item.p) {
+      const out = collapse.single(item.p);
+      count(out);
+      const measured = { quantum: out.quantum, roll: out.roll };
+      if (!out.wall) {
         world.stats.collapses.passage += 1;
-        events.push({ type: 'collapsed', kind: 'cage', outcome: 'passage', label: item.label, p: item.p, roll });
+        events.push({ type: 'collapsed', kind: 'cage', outcome: 'passage', label: item.label, p: item.p, ...measured });
         bump();
         return;
       }
@@ -674,18 +721,25 @@ export function createCoopWorld({
       world.stats.cages += 1;
       world.stats.collapses.wall += 1;
       if (world.lastDecision) world.lastDecision.caged = true;
-      events.push({ type: 'collapsed', kind: 'cage', outcome: 'wall', label: labelAt(center), p: item.p, roll });
+      events.push({ type: 'collapsed', kind: 'cage', outcome: 'wall', label: labelAt(center), p: item.p, ...measured });
       events.push({ type: 'trapped', label: labelAt(center) });
       return;
     }
-    let acc = 0;
-    const picked = item.options.find((option) => {
-      acc += option.p;
-      return roll < acc;
-    });
+    const total = item.options.reduce((sum, option) => sum + option.p, 0);
+    let picked = null;
+    let measured;
+    if (item.options.length > 1) {
+      const out = count(collapse.split(total));
+      measured = { quantum: out.quantum, roll: out.roll };
+      picked = out.place >= 0 ? item.options[out.place] : null;
+    } else {
+      const out = count(collapse.single(total));
+      measured = { quantum: out.quantum, roll: out.roll };
+      picked = out.wall ? item.options[0] : null;
+    }
     if (!picked) {
       world.stats.collapses.passage += 1;
-      events.push({ type: 'collapsed', kind: 'block', outcome: 'passage', label: item.label, p: acc, roll });
+      events.push({ type: 'collapsed', kind: 'block', outcome: 'passage', label: item.label, p: total, ...measured });
       bump();
       return;
     }
@@ -706,7 +760,7 @@ export function createCoopWorld({
     const after = pathNow();
     if (world.lastDecision && after != null && before != null && after > before) world.lastDecision.collapsedOnPath = true;
     bump();
-    events.push({ type: 'collapsed', kind: 'block', outcome: 'wall', label: picked.label, p: picked.p, roll, of: item.options.length });
+    events.push({ type: 'collapsed', kind: 'block', outcome: 'wall', label: picked.label, p: picked.p, of: item.options.length, ...measured });
     events.push({ type: 'blocked', label: picked.label, cells: placed.length });
   }
 
@@ -715,6 +769,10 @@ export function createCoopWorld({
   const api = {
     get state() {
       return world;
+    },
+
+    get collapse() {
+      return collapse;
     },
 
     get agent() {
@@ -732,7 +790,7 @@ export function createCoopWorld({
       world.pending = [];
       if (world.phaseStartAt == null) world.phaseStartAt = at;
       world.progressAt = at;
-      if (!world.cage) world.nextMoveAt = slice ? scheduleNext(at) : at + COOP.firstMoveMs;
+      if (!world.cage) world.nextMoveAt = at + (slice ? SLICE.firstMoveMs : COOP.firstMoveMs);
     },
 
     // Slice: algo que o roteiro espera (ex.: 'repellent', o explorador pegou a lata).
@@ -791,7 +849,7 @@ export function createCoopWorld({
       }
 
       if (!world.cage && !world.pending.length && at >= world.nextMoveAt) {
-        if (slice) scriptedMove(at, events);
+        if (slice) sliceMove(at, events);
         else planMove(at, events);
       }
       return events;

@@ -3,11 +3,11 @@
 // do explorador, a IA e a sala; a VARREDURA é um botão no fundo do salão: é
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
-import { STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=pego1';
+import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=colapso1';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=porta1';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
-import { COOP } from './coop-world.js?v=rlquantico1-fita1';
+import { COOP } from './coop-world.js?v=colapso1';
 import { createAvatar, placeAvatar } from './coop-avatar.js?v=20261204-run1';
 import { STATION_Z, keepStations } from './coop-lobby.js?v=20261207-cctv1';
 import './operator-corridor.js?v=pego1';
@@ -728,6 +728,10 @@ AFRAME.registerComponent('operator-lobby', {
     ctx.fillRect(x, y, w * (1 - cooldown / COOP.scanCooldownMs), 10);
     y += 34;
     line(`Mic ${host.muted ? 'mudo' : 'aberto'} (V)`, 34, host.muted ? '#ff5a66' : '#f4f4f0');
+    if (state.kind === 'phase') {
+      y += 8;
+      drawAiPanel(ctx, x, y, w, host.rl, now);
+    }
 
     // Legenda do mapa, no pé do painel.
     drawLegend(ctx, x, CANVAS_H - 150, w);
@@ -1013,6 +1017,54 @@ function drawStatic(ctx, x, y, w, h, label = 'Sem sinal', detail = 'Feche a port
 }
 
 // Vertical slice: resumo da partida no telão, depois do repelente.
+// Painel da IA (Q-learning): a última decisão, o valor que a tabela dá a cada
+// jogada que ela podia fazer (as 3 melhores, a escolhida em laranja) e quanto
+// ela já aprendeu. Cabe entre o microfone e a legenda do mapa.
+function drawAiPanel(ctx, x, y, w, rl, now) {
+  if (!rl) return;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = `24px ${MENU_FONT}`;
+  vhs(ctx, 'IA · Q-LEARNING', x, y, 2, '#ff9628');
+  y += 26;
+  const last = rl.last;
+  ctx.font = `18px ${MENU_FONT}`;
+  if (last?.allowed?.length) {
+    const rows = last.allowed
+      .map((id, index) => ({ id, value: last.values?.[index] ?? 0 }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 3);
+    if (!rows.some((row) => row.id === last.action)) rows[2] = { id: last.action, value: last.values?.[last.allowed.indexOf(last.action)] ?? 0 };
+    const top = Math.max(0.05, ...rows.map((row) => Math.abs(row.value)));
+    const fresh = now - (last.at || 0) < 1500 && Math.floor(now / 200) % 2 === 0;
+    const barX = x + w * 0.52;
+    const barW = w * 0.3;
+    rows.forEach((row) => {
+      const chosen = row.id === last.action;
+      const color = chosen ? (fresh ? '#fff1c2' : '#ff9628') : 'rgba(244, 244, 240, 0.6)';
+      ctx.fillStyle = color;
+      ctx.fillText(`${chosen ? '>' : ' '} ${ACTION_NAMES[row.id] || row.id}`, x, y);
+      ctx.fillStyle = '#2a261a';
+      ctx.fillRect(barX, y + 4, barW, 9);
+      ctx.fillStyle = row.value < 0 ? '#ff4d5e' : color;
+      ctx.fillRect(barX, y + 4, barW * Math.min(1, Math.abs(row.value) / top), 10);
+      ctx.fillStyle = color;
+      ctx.fillText(row.value.toFixed(2), barX + barW + 6, y);
+      y += 18;
+    });
+  } else {
+    ctx.fillStyle = 'rgba(244, 244, 240, 0.6)';
+    ctx.fillText('observando o explorador...', x, y);
+    y += 18;
+  }
+  y += 2;
+  const reward = Number.isFinite(rl.lastReward) ? ` · ${rl.lastReward >= 0 ? '+' : ''}${rl.lastReward.toFixed(1)}` : '';
+  ctx.fillStyle = 'rgba(244, 244, 240, 0.7)';
+  ctx.fillText(`aprendeu ${rl.updates}x (${rl.origin})${reward}`, x, y);
+  ctx.restore();
+}
+
 function drawSliceSummary(ctx, x, y, size, summary) {
   ctx.save();
   ctx.fillStyle = 'rgba(4, 4, 3, 0.88)';
@@ -1031,10 +1083,12 @@ function drawSliceSummary(ctx, x, y, size, summary) {
     `O labirinto tentou prender vocês ${summary.moves} vezes`,
     `${summary.walls} paredes fecharam · ${summary.cages} jaula(s)`,
     `${summary.scans} varredura(s) do operador`,
-  ].forEach((line, index) => ctx.fillText(line, cx, y + 400 + index * 46));
+    `A IA (Q-learning) aprendeu ${summary.learned ?? 0} vezes com vocês`,
+    `${summary.quantum ?? 0} colapsos medidos em qubits (${summary.origin || 'IBM'})`,
+  ].forEach((line, index) => ctx.fillText(line, cx, y + 360 + index * 42));
   ctx.fillStyle = '#ff9628';
   ctx.font = 'bold 26px "Courier New", monospace';
-  ctx.fillText('O JOGO COMPLETO TEM 5 FASES E UMA IA QUE APRENDE', cx, y + 600);
+  ctx.fillText('O JOGO COMPLETO TEM 5 FASES E UMA IA QUE APRENDE', cx, y + 640);
   ctx.restore();
 }
 

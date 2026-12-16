@@ -133,6 +133,8 @@ function endingLines() {
   return [
     ['VOCÊS SE ENCONTRARAM', `${summary.time} do lobby até aqui.`],
     [`O LABIRINTO TENTOU ${summary.moves} VEZES`, `${summary.walls} paredes fecharam. ${summary.scans} varredura(s) abriram caminho.`],
+    ['A IA APRENDEU COM VOCÊS', `${summary.learned ?? 0} lições nesta partida (${summary.aiUpdates ?? 0} desde que ela nasceu). Q-learning.`],
+    ['O ACASO FOI QUÂNTICO', `${summary.quantum ?? 0} colapsos medidos em qubits reais (${summary.origin || 'IBM'}).`],
     ['UMA VOZ NO ESCURO', 'O jogo completo tem 5 fases e uma IA que aprende com vocês.'],
     ['MONACHOPSIS', 'obrigado por jogar'],
   ];
