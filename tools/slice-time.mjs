@@ -1,7 +1,7 @@
 // Estimativa do tempo do vertical slice (fases 1 e 2): o explorador segue
 // o caminho mais curto até a porta (refeito a cada parede da IA) numa
 // velocidade dividida por NAV (quanto ele hesita sendo guiado pela voz) e o
-// operador varre REACT ms depois do aviso da varredura e da jaula.
+// operador varre REACT ms depois de cada aviso da IA e da jaula (se a varredura tiver recarregado).
 // Uso: node tools/slice-time.mjs [NAV=2] [REACT=6000]
 const R = new URL('../src/js/coop/', import.meta.url).href;
 const { SLICE, createCoopWorld, shortestPath } = await import(R + 'coop-world.js');
@@ -59,7 +59,7 @@ function run(seed) {
       if (rep && pos.x === rep.x && pos.z === rep.z) world.flag('repellent');
       const ev = world.update(t);
       ev.forEach((e) => {
-        if (e.type === 'tutorial' || e.type === 'trapped') scanAt = Math.min(scanAt, t + REACT);
+        if (e.type === 'warn' || e.type === 'trapped') scanAt = Math.min(scanAt, t + REACT);
       });
       if (t >= scanAt) { world.scan(t); scanAt = Infinity; }
       if (pos.x === door.x && pos.z === door.z) break;

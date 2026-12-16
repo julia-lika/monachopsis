@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=colapso1-lugar1';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=rlslice1';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
 import { collapseOrigin, createCollapseSource, loadCollapseBank } from '../collapse-bank.js?v=1';
@@ -81,7 +81,6 @@ export const ACTION_NAMES = {
   'split-near': 'corte duplo perto',
   'split-far': 'corte duplo longe',
   cage: 'jaula',
-  lesson: 'lição da varredura',
 };
 
 // O qubit medido que decidiu o colapso, em texto curto.
@@ -94,7 +93,7 @@ function measuredText(event) {
 export function describeEvent(event) {
   switch (event.type) {
     case 'warn': {
-      const who = event.lesson ? 'Lição' : `IA (Q-learning) escolheu ${(ACTION_NAMES[event.action] || event.action || 'jogada').toUpperCase()}`;
+      const who = `IA (Q-learning) escolheu ${(ACTION_NAMES[event.action] || event.action || 'jogada').toUpperCase()}`;
       return event.kind === 'cage'
         ? `${who}: VAI CERCAR O EXPLORADOR EM ${Math.round(event.ms / 1000)} s (${event.label}, ${Math.round(event.p * 100)}%)`
         : `${who}: ${event.split ? 'parede em superposição entre' : 'parede em superposição em'} ${event.label} (${Math.round(event.p * 100)}%), colapsa em ${Math.round(event.ms / 1000)} s`;
@@ -115,6 +114,8 @@ export function describeEvent(event) {
       return { scan: 'Jaula desfeita pela varredura', timeout: 'A jaula se desfez sozinha', escaped: 'O explorador saiu da jaula' }[event.reason];
     case 'scanned':
       return 'Varredura feita: a IA perdeu a vez';
+    case 'visit':
+      return 'Algo vem pelo corredor. FECHE A PORTA!';
     case 'tutorial':
       return event.kind === 'scan' ? 'CORRA ATÉ A VARREDURA (fundo da sala) antes de a parede fechar!' : null;
     default:
@@ -268,7 +269,8 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
       record(type === 'decision' || type === 'learned' ? `ia-${type}` : type, data);
       if (type === 'warn') onChange('warn', event);
       // Slice: o cerco vem junto com um partygoer no corredor do operador.
-      if (slice && type === 'warn' && event.kind === 'cage' && host.sliceVisitAt == null) host.sliceVisitAt = performance.now();
+      // Slice: o único roteiro, o partygoer vem pelo corredor do operador (Backrooms).
+      if (slice && type === 'visit' && host.sliceVisitAt == null) host.sliceVisitAt = performance.now();
       if (type === 'tutorial') onChange('tutorial', event);
       if (type === 'counter') log('A IA percebeu a varredura e vai atacar enquanto ela recarrega');
       if (type === 'trapped') fx.push('trapped');
@@ -594,7 +596,7 @@ export async function createCoopHost({ code = randomRoomCode(), onChange = () =>
   record('session-start', { seed, code, rlFromPrevious: host.study.rlFromPrevious });
   openRoom(code);
   log(slice
-    ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases com roteiro e IA que aprende, e o final`
+    ? `VERTICAL SLICE aberto (semente ${seed}): ${SLICE.phases} fases com a IA de Q-learning, e o final`
     : `Sala aberta (semente ${seed}). O explorador começa no lobby dele; a IA joga nas ${COOP.phases} fases`);
   log(bank && measure
     ? `Labirintos medidos no computador quântico (${String(bank.backend || 'IBM').toUpperCase()})`

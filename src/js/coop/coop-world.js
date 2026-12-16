@@ -198,20 +198,18 @@ export function phaseKind(floor, phases = COOP.phases) {
 }
 
 // VERTICAL SLICE (para quem joga o duo pela primeira vez; tempo em tools/slice-time.mjs):
-// 2 fases, uma de cada mapa, e o final. Só os dois momentos que ENSINAM a
-// mecânica são fixos (`lessons`); todo o resto é da IA com aprendizado por
-// reforço, a mesma do duo (coop-rl.js): a cada decisão ela escolhe se espera ou
-// joga, qual jogada (corte perto, no meio ou longe, num lugar só ou em
-// superposição entre dois) e onde, e aprende com o resultado (tabela própria
-// do slice, coop-host.js). O que segura a duração (~2 min 30) são limites, não
-// roteiro: no máximo `maxMoves` jogadas livres por fase e nenhuma depois de
-// `targetSeconds` (a IA também perde recompensa se a fase arrastar).
-//   fase 1 (Poolrooms): depois do primeiro colapso da IA (ou de `fallbackS`), um
-//           corte com aviso longo para o operador aprender a VARREDURA;
-//   fase 2 (Backrooms): pegou a lata do repelente (ou passou o tempo), a IA
-//           cerca o explorador numa jaula e um partygoer vem pelo corredor do
-//           operador ao mesmo tempo (operator-corridor.js).
-// Os colapsos de tudo (lições inclusive) saem do banco quântico (collapse-bank.js).
+// 2 fases, uma de cada mapa, e o final. Quem joga é a IA de Q-learning, a
+// mesma do duo (coop-rl.js), lendo e gravando a tabela dela (pré-treinada em
+// tools/train-rl.mjs, depois aprendida no navegador do operador): a cada
+// decisão ela escolhe se espera, corta (perto, no meio, longe, num lugar só ou
+// em superposição entre dois) ou cerca o explorador numa jaula, e onde.
+// O ÚNICO momento roteirizado é a vinda do partygoer até o operador na fase
+// das Backrooms: quando o explorador pega a lata do repelente (ou passado
+// `visit.fallbackS`), o mundo avisa e o corredor do operador manda a visita
+// (operator-corridor.js). O resto são regras de segurança, não roteiro:
+// no máximo `maxMoves` jogadas e `maxCages` jaula por fase, nenhuma jogada
+// depois de `targetSeconds`, nada com a sanidade baixa, sempre sobra caminho.
+// Os colapsos saem do banco quântico (collapse-bank.js).
 export const SLICE = {
   phases: 2,
   seed: 20261208,
@@ -223,19 +221,26 @@ export const SLICE = {
   // Primeira decisão da IA depois que o explorador entra na fase, e a próxima
   // depois de cada colapso (ou varredura, ou jaula desfeita).
   firstMoveMs: 2500,
-  afterCollapseMs: 2000,
+  afterCollapseMs: 1500,
   // A IA escolheu esperar: decide de novo daqui a pouco.
-  waitMs: 2500,
+  waitMs: 1500,
   warnMs: 5000,
-  maxMoves: { 1: 3, 2: 4 },
-  targetSeconds: { 1: 70, 2: 65 },
+  // IA agressiva: sem jogar há mais que isto, ela não pode mais esperar
+  // (o operador precisa varrer nas duas fases).
+  maxIdleMs: 5000,
+  // Chance de parede um pouco maior que no duo.
+  boost: 0.05,
+  maxMoves: { 1: 5, 2: 6 },
+  maxCages: 1,
+  targetSeconds: { 1: 80, 2: 75 },
   // Cortes que alcançam pelo menos esta distância (nas Backrooms ele anda
   // rápido, células de 1,05 m: cortes perto demais cairiam atrás dele).
   minReach: { poolrooms: 4, backrooms: 6 },
-  lessons: {
-    1: [{ kind: 'block', tutorial: 'scan', band: [3, 7], p: 0.95, warnMs: 10000, after: 'collapse', fallbackS: 18 }],
-    2: [{ kind: 'cage', p: 0.95, warnMs: 5000, after: 'repellent', fallbackS: 28 }],
-  },
+  // Primeira jogada da fase 1 com aviso mais longo: dá tempo de o operador
+  // aprender a VARREDURA (o aviso na tela dele vem junto).
+  firstWarnMs: 10000,
+  // Roteiro: o partygoer vem até o operador na fase das Backrooms.
+  visit: { theme: 'backrooms', after: 'repellent', fallbackS: 28 },
 };
 
 export function createCoopWorld({
@@ -254,8 +259,7 @@ export function createCoopWorld({
   const world = {
     slice,
     phases: phaseCount,
-    // Slice: as lições da fase (feitas ou não), jogadas livres da IA e o que já aconteceu.
-    lessons: [],
+    // Slice: jogadas da IA na fase e o que já aconteceu (flags).
     freeMoves: 0,
     theme: 'backrooms',
     flags: {},
@@ -357,8 +361,8 @@ export function createCoopWorld({
       if (onPath) world.itemCells.push(onPath.repellent, onPath.water, ...onPath.saveArea);
     }
     world.theme = slice && kind === 'phase' ? (SLICE.themes[nextFloor] || 'backrooms') : 'backrooms';
-    world.lessons = slice && kind === 'phase' ? (SLICE.lessons[nextFloor] || []).map((lesson) => ({ ...lesson, done: false })) : [];
     world.freeMoves = 0;
+    world.lastMoveAt = null;
     world.flags = {};
     world.measured = true;
     world.pending = [];
@@ -589,13 +593,17 @@ export function createCoopWorld({
     bump();
   }
 
-  // Slice: jogadas livres que a IA pode fazer agora (índices de RL_ACTIONS) e o
-  // plano de cada uma. Esperar sempre pode; a jaula é só da lição.
+  // Slice: jogadas que a IA pode fazer agora (índices de RL_ACTIONS) e o plano
+  // de cada uma. Esperar sempre pode; a jaula, só uma por fase e com sanidade.
   function sliceChoices(here, door) {
     const plans = new Map();
     const allowed = [0];
     const reach = SLICE.minReach[world.theme] ?? 4;
     RL_ACTIONS.forEach((action, index) => {
+      if (action.id === 'cage') {
+        if (world.stats.cages < SLICE.maxCages && world.sanity > 40) allowed.push(index);
+        return;
+      }
       if (!action.band || action.band[1] <= reach) return;
       const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: action.band, all: true });
       if (!found.length) return;
@@ -614,64 +622,26 @@ export function createCoopWorld({
     return { allowed, plans };
   }
 
-  function lessonReady(lesson, at) {
-    if (lesson.done) return false;
-    if (phaseSeconds(at) >= (lesson.fallbackS ?? 0)) return true;
-    if (lesson.after === 'collapse') return world.stats.collapses.wall + world.stats.collapses.passage > 0;
-    return Boolean(world.flags[lesson.after]);
+  // Slice, o único roteiro: o partygoer vem até o operador nas Backrooms.
+  function sliceVisit(at, events) {
+    const visit = SLICE.visit;
+    if (world.flags.visit || world.theme !== visit.theme || world.phaseStartAt == null) return;
+    if (!world.flags[visit.after] && phaseSeconds(at) < visit.fallbackS) return;
+    world.flags.visit = true;
+    events.push({ type: 'visit', scripted: true, reason: world.flags[visit.after] ? visit.after : 'tempo' });
   }
 
-  // Lição fixa do slice (ensina a mecânica): a varredura ou a jaula.
-  function lessonMove(lesson, at, events) {
-    const here = explorerCell();
-    const door = doorCell();
-    lesson.done = true;
-    world.moves += 1;
-    world.stats.moves += 1;
-    const state = currentState(at);
-    learnFromLast(state, at, events);
-    events.push({ type: 'decision', action: lesson.kind, lesson: true });
-    if (lesson.kind === 'cage') {
-      // A jaula também ensina a IA (a recompensa do cerco vem na próxima decisão).
-      world.lastDecision = { state, action: RL_ACTIONS.findIndex((a) => a.id === 'cage'), pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
-      world.pending.push({ kind: 'cage', action: 'cage', p: lesson.p, label: labelAt(here), at: at + lesson.warnMs, since: at, options: [], cells: [] });
-      events.push({ type: 'warn', kind: 'cage', action: 'cage', label: labelAt(here), ms: lesson.warnMs, p: lesson.p, lesson: true });
-      bump();
-      return;
-    }
-    const found = planBlock(world.maze, here, door, { protectedCells: protectedCells(), band: lesson.band, all: true });
-    if (!found.length) {
-      world.nextMoveAt = at + SLICE.afterCollapseMs;
-      return;
-    }
-    aheadFirst(found, here);
-    const plan = found[0];
-    const option = { cells: plan.cells, p: lesson.p, label: labelAt(plan.cells[0]), detour: plan.detour };
-    world.pending.push({
-      kind: 'block', action: 'lesson', label: option.label, options: [option], cells: option.cells, at: at + lesson.warnMs, since: at,
-    });
-    events.push({ type: 'warn', kind: 'block', action: 'lesson', label: option.label, ms: lesson.warnMs, split: false, p: lesson.p, lesson: true });
-    // Depois do aviso (o último texto na tela do operador é o da varredura).
-    if (lesson.tutorial) events.push({ type: 'tutorial', kind: lesson.tutorial });
-    bump();
-  }
-
-  // Slice: a lição que já pode vir ou, senão, a decisão da IA.
+  // Slice: a decisão da IA (Q-learning), dentro das regras de segurança.
   function sliceMove(at, events) {
     const here = explorerCell();
     const door = doorCell();
     if (!here || !door) return;
-    // Explorador muito mal: ninguém joga (sem jaula com a sanidade baixa).
+    // Explorador muito mal: a IA não joga.
     if (world.sanity < 25) {
       world.nextMoveAt = at + 3000;
       return;
     }
-    const lesson = world.lessons.find((item) => lessonReady(item, at) && !(item.kind === 'cage' && world.sanity < 35));
-    if (lesson) {
-      lessonMove(lesson, at, events);
-      return;
-    }
-    // Limites de duração: depois deles a IA só espera as lições que faltam.
+    // Limites de duração.
     if (world.freeMoves >= (SLICE.maxMoves[world.floor] ?? 3) || phaseSeconds(at) >= targetSeconds()) {
       world.nextMoveAt = at + 1000;
       return;
@@ -679,6 +649,9 @@ export function createCoopWorld({
     const state = currentState(at);
     learnFromLast(state, at, events);
     const { allowed, plans } = sliceChoices(here, door);
+    // Agressiva: parada há tempo demais, esperar sai das opções.
+    const idle = at - (world.lastMoveAt ?? world.phaseStartAt ?? at);
+    if (idle > SLICE.maxIdleMs && allowed.length > 1) allowed.shift();
     const action = agent.choose(state, allowed);
     const def = RL_ACTIONS[action];
     world.lastDecision = { state, action, pathBefore: world.pathLength, collapsedOnPath: false, caged: false };
@@ -687,17 +660,28 @@ export function createCoopWorld({
       world.nextMoveAt = at + SLICE.waitMs;
       return;
     }
+    const first = world.floor === 1 && world.freeMoves === 0;
     world.freeMoves += 1;
     world.moves += 1;
     world.stats.moves += 1;
-    const chosen = plans.get(action);
-    const share = def.p / chosen.length;
-    const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
-    const label = opts.map((o) => o.label).join(' ou ');
-    world.pending.push({
-      kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + SLICE.warnMs, since: at,
-    });
-    events.push({ type: 'warn', kind: 'block', action: def.id, label, ms: SLICE.warnMs, split: opts.length > 1, p: def.p });
+    const ms = first ? SLICE.firstWarnMs : SLICE.warnMs;
+    world.lastMoveAt = at;
+    const p = Math.min(0.95, def.p + SLICE.boost);
+    if (def.id === 'cage') {
+      world.pending.push({ kind: 'cage', action: def.id, p, label: labelAt(here), at: at + ms, since: at, options: [], cells: [] });
+      events.push({ type: 'warn', kind: 'cage', action: def.id, label: labelAt(here), ms, p });
+    } else {
+      const chosen = plans.get(action);
+      const share = p / chosen.length;
+      const opts = chosen.map((plan) => ({ cells: plan.cells, p: share, label: labelAt(plan.cells[0]), detour: plan.detour }));
+      const label = opts.map((o) => o.label).join(' ou ');
+      world.pending.push({
+        kind: 'block', action: def.id, label, options: opts, cells: opts.flatMap((o) => o.cells), at: at + ms, since: at,
+      });
+      events.push({ type: 'warn', kind: 'block', action: def.id, label, ms, split: opts.length > 1, p });
+    }
+    // Primeira jogada da IA: o operador aprende a VARREDURA (só o aviso; a jogada é dela).
+    if (first) events.push({ type: 'tutorial', kind: 'scan' });
     bump();
   }
 
@@ -848,6 +832,7 @@ export function createCoopWorld({
         }
       }
 
+      if (slice) sliceVisit(at, events);
       if (!world.cage && !world.pending.length && at >= world.nextMoveAt) {
         if (slice) sliceMove(at, events);
         else planMove(at, events);

@@ -9,7 +9,7 @@ a te encurralar. Você nunca está onde deveria estar.
   (E no PC, encostar a mão no poste no VR).
 - **Duo**: o explorador anda pelo labirinto no Meta Quest e o operador o guia do PC,
   conectados por WebRTC. A IA do labirinto aprende com Q-learning onde fechar o caminho.
-- **Vertical slice**: versão de ~2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público. Só dois momentos são fixos (a lição da varredura e a jaula depois do repelente); o resto é a IA de Q-learning que decide quando jogar, qual jogada e onde.
+- **Vertical slice**: versão de ~2 min 30 do duo, com uma fase de cada mapa (Poolrooms e Backrooms), para apresentações e testes com público. A IA de Q-learning joga de verdade (lê e grava a tabela, pré-treinada): decide quando jogar, qual jogada (cortes ou jaula) e onde, e é agressiva o bastante para o operador precisar varrer nas duas fases. O único momento roteirizado é a vinda do partygoer até o operador nas Backrooms.
 
 ### Quântico + aprendizado por reforço (duo e vertical slice)
 
