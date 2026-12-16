@@ -26,8 +26,8 @@ const TAPE_INK = '#e9f0dc';
 const TAPE_DIM = 'rgba(233, 240, 220, 0.56)';
 const TRAINING_TAPES = {
   operator: 'assets/video/tutorial-operador.mp4?v=qps1',
-  explorer: 'assets/video/tutorial-explorador.mp4?v=pc1',
-  solo: 'assets/video/tutorial-solo.mp4?v=pc1',
+  explorer: 'assets/video/tutorial-explorador.mp4?v=pinca1',
+  solo: 'assets/video/tutorial-solo.mp4?v=pinca1',
 };
 // Como ligar o Visor Zeta: pinça na testa no VR (hand-gestures.js), Z no desktop.
 // Como fazer cada coisa no VR e no PC (a faixa mostra os dois). Texto curto,
