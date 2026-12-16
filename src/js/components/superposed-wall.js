@@ -28,6 +28,10 @@ AFRAME.registerComponent('superposed-wall', {
     this.stateKey = state;
     const material = mesh.material;
     const seeThrough = visor || open;
+    // Só troca de shader quando a parede passa de sólida para transparente
+    // (ou volta). Cor e opacidade mudam sem recompilar nada: antes cada passo
+    // de 5% com o visor ligado pedia needsUpdate e o quadro engasgava.
+    const switched = material.transparent !== seeThrough || material.depthWrite !== !seeThrough;
     material.transparent = seeThrough;
     material.opacity = open ? 0.12 : (visor ? 0.85 - 0.75 * probability : 1);
     material.depthWrite = !seeThrough;
@@ -38,6 +42,6 @@ AFRAME.registerComponent('superposed-wall', {
     else if (visor) { color = '#c9a3ff'; emissive = '#5a1a99'; }
     material.color.set(color);
     if (material.emissive) material.emissive.set(emissive);
-    material.needsUpdate = true;
+    if (switched) material.needsUpdate = true;
   },
 });

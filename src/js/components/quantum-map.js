@@ -536,8 +536,18 @@ AFRAME.registerComponent('quantum-map', {
       world.collapsed.delete(key);
     });
     superposed.forEach((wall) => this.addSuperposedWall(wall));
-    this.rebuildWalls();
-    this.rebuildWater();
+    // Refazer paredes e água no mesmo quadro (mais as paredes novas em
+    // superposição) passava do tempo de um quadro no Quest e a imagem
+    // engasgava a cada reorganização. O trecho está fora da vista: cada parte
+    // é refeita num quadro seguinte. A colisão já usa o labirinto novo.
+    this.deferredRebuilds = ['walls', 'water'];
+  },
+
+  // Uma reconstrução adiada por quadro (ver applySectorChange).
+  runDeferredRebuild() {
+    const job = this.deferredRebuilds?.shift();
+    if (job === 'walls') this.rebuildWalls();
+    else if (job === 'water') this.rebuildWater();
   },
 
   // Modo cooperativo: o operador manda o labirinto inteiro (uma linha de texto
@@ -950,6 +960,7 @@ AFRAME.registerComponent('quantum-map', {
   },
 
   tick(time, delta) {
+    if (this.deferredRebuilds?.length) this.runDeferredRebuild();
     const map = this.materials?.water?.map;
     if (!map) return;
     updateSplashes(Math.min(0.05, (delta || 16) / 1000));
@@ -1031,6 +1042,8 @@ AFRAME.registerComponent('quantum-map', {
   },
 
   clearStaticMeshes() {
+    // Andar novo: reconstruções pendentes do andar anterior não valem mais.
+    this.deferredRebuilds = [];
     (this.staticMeshes || []).forEach((name) => {
       const mesh = this.el.getObject3D(name);
       if (!mesh) return;

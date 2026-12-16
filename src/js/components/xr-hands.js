@@ -3,6 +3,15 @@
 const HAND_SIDES = ['left', 'right'];
 const PALM_JOINT = 'middle-finger-metacarpal';
 const SNAP_TURN_DEGREES = 30;
+// Marcador (esfera) das mãos. Some quando a pose não é confiável:
+// - emulatedPosition: o headset perdeu o controle/mão e "chuta" a posição
+//   (fica parada no ar ou grudada na frente da cabeça);
+// - pose idêntica por FROZEN_SECONDS: tracking congelado (rastreio real sempre treme);
+// - mão colada no rosto (gesto do visor): a esfera taparia a visão.
+const FROZEN_SECONDS = 0.35;
+const MARKER_FACE_HIDE = 0.2;
+const MARKER_SMOOTH = 40;
+const MARKER_SNAP = 0.15;
 
 // Gesto de olhar o pulso (Q-LINK no esquerdo, mapa do QPS no direito). Precisa
 // ser deliberado: pulso perto do rosto, girado para os olhos, mão parada e longe
@@ -57,6 +66,11 @@ function createHandState() {
     rayDirection: new THREE.Vector3(0, 0, -1),
     previous: new THREE.Vector3(),
     world: new THREE.Vector3(),
+    // Última pose crua do XR e há quanto tempo ela não muda (tracking congelado).
+    raw: new THREE.Vector3(Infinity, Infinity, Infinity),
+    frozenFor: 0,
+    marker: new THREE.Vector3(),
+    markerShown: false,
     // Ponto da pinça (entre a ponta do polegar e a do indicador; no controle,
     // a ponta do raio). Usado para pegar coisas pequenas, como o anjo do limbo.
     pinchLocal: new THREE.Vector3(),
@@ -90,14 +104,19 @@ AFRAME.registerComponent('xr-hands', {
     this.lookItem = new THREE.Vector3();
     this.lookQuat = new THREE.Quaternion();
 
+    // Esferas em three.js puro (antes eram <a-sphere>): mudar a cor não passa
+    // pelo sistema de materiais do A-Frame a cada quadro.
+    this.markerGeometry = new THREE.SphereGeometry(0.028, 16, 12);
     HAND_SIDES.forEach((side) => {
-      const marker = document.createElement('a-sphere');
-      marker.setAttribute('radius', '0.028');
-      marker.setAttribute('material', 'color: #ffe69b; emissive: #ffe69b; emissiveIntensity: 0.6; opacity: 0.85; transparent: true');
-      marker.setAttribute('visible', 'false');
-      this.el.appendChild(marker);
+      const marker = new THREE.Mesh(this.markerGeometry, new THREE.MeshStandardMaterial({
+        color: '#ffe69b', emissive: '#ffe69b', emissiveIntensity: 0.6, opacity: 0.85, transparent: true,
+      }));
+      marker.name = `hand-marker-${side}`;
+      marker.visible = false;
+      this.el.object3D.add(marker);
       this.markers[side] = marker;
     });
+    this.itemCache = { time: -1, list: [] };
 
     this.onSessionInput = (event) => {
       const side = event.inputSource?.handedness;
@@ -124,7 +143,8 @@ AFRAME.registerComponent('xr-hands', {
       HAND_SIDES.forEach((side) => {
         this.hands[side].tracked = false;
         this.hands[side].pinching = false;
-        this.markers[side].setAttribute('visible', 'false');
+        this.hands[side].markerShown = false;
+        this.markers[side].visible = false;
       });
       this.session = null;
     };
@@ -136,10 +156,29 @@ AFRAME.registerComponent('xr-hands', {
   remove() {
     this.el.sceneEl.removeEventListener('enter-vr', this.onEnterVr);
     this.el.sceneEl.removeEventListener('exit-vr', this.onExitVr);
+    HAND_SIDES.forEach((side) => {
+      this.el.object3D.remove(this.markers[side]);
+      this.markers[side].material.dispose();
+    });
+    this.markerGeometry.dispose();
   },
 
   setMarkerColor(side, color) {
-    this.markers[side]?.setAttribute('material', { color, emissive: color });
+    const material = this.markers[side]?.material;
+    if (!material) return;
+    material.color.set(color);
+    material.emissive.set(color);
+  },
+
+  // Itens que dá para pegar ([data-item]). A busca no DOM era feita várias
+  // vezes por quadro (cada mão, pulso e gesto); agora uma vez por quadro.
+  items() {
+    const time = this.el.sceneEl.time;
+    if (this.itemCache.time !== time) {
+      this.itemCache.time = time;
+      this.itemCache.list = this.el.sceneEl.querySelectorAll('[data-item]');
+    }
+    return this.itemCache.list;
   },
 
   tick(time, delta) {
@@ -176,7 +215,13 @@ AFRAME.registerComponent('xr-hands', {
     });
 
     if (frame && referenceSpace && this.session) {
-      for (const source of this.session.inputSources) {
+      // Mão e controle do mesmo lado (Quest com mãos e controles ao mesmo
+      // tempo): a mão vale. Antes, quando a mão sumia por um quadro, a esfera
+      // pulava para o controle largado na mesa e voltava, travando.
+      const sources = [...this.session.inputSources].sort((a, b) => Number(Boolean(b.hand)) - Number(Boolean(a.hand)));
+      const handSides = new Set(sources.filter((source) => source.hand).map((source) => source.handedness));
+      for (const source of sources) {
+        if (!source.hand && handSides.has(source.handedness)) continue;
         this.readInputSource(source, frame, referenceSpace, dt);
       }
     }
@@ -190,17 +235,32 @@ AFRAME.registerComponent('xr-hands', {
       }
       hand.world.copy(hand.position).applyMatrix4(this.el.object3D.matrixWorld);
       hand.pinchWorld.copy(hand.pinchLocal).applyMatrix4(this.el.object3D.matrixWorld);
-      this.markers[side].object3D.position.copy(hand.position);
-      this.markers[side].object3D.visible = hand.tracked;
+      this.updateMarker(side, dt);
     });
 
     this.applySnapTurn();
   },
 
+  updateMarker(side, dt) {
+    const hand = this.hands[side];
+    const marker = this.markers[side];
+    const nearFace = hand.position.distanceTo(this.head.position) < MARKER_FACE_HIDE;
+    const show = this.inVr && hand.tracked && !nearFace;
+    if (show && (!hand.markerShown || hand.marker.distanceTo(hand.position) > MARKER_SNAP)) {
+      hand.marker.copy(hand.position);
+    } else if (show) {
+      // Suaviza o tremor do hand tracking sem atrasar a mão de verdade.
+      hand.marker.lerp(hand.position, 1 - Math.exp(-MARKER_SMOOTH * dt));
+    }
+    hand.markerShown = show;
+    marker.visible = show;
+    marker.position.copy(hand.marker);
+  },
+
   readInputSource(source, frame, referenceSpace, dt) {
     const hand = this.hands[source.handedness];
     if (!hand) return;
-    // Mão e controle do mesmo lado ao mesmo tempo: vale a mão.
+    // Mão e controle do mesmo lado ao mesmo tempo: vale a mão (ela vem primeiro).
     if (hand.tracked && hand.isHand && !source.hand) return;
 
     const rayPose = source.targetRaySpace ? frame.getPose(source.targetRaySpace, referenceSpace) : null;
@@ -232,13 +292,21 @@ AFRAME.registerComponent('xr-hands', {
     if (source.hand) {
       const joint = source.hand.get(PALM_JOINT) || source.hand.get('wrist');
       pose = joint && frame.getJointPose ? frame.getJointPose(joint, referenceSpace) : null;
-    }
-    if (!pose && source.gripSpace) {
+      // Mão perdida: o grip dela fica parado onde a mão sumiu. Não usa.
+    } else if (source.gripSpace) {
       pose = frame.getPose(source.gripSpace, referenceSpace);
     }
-    if (!pose) return;
+    // Posição "chutada" pelo headset (controle fora de vista ou sem bateria):
+    // fica presa no ar ou na frente do rosto. Conta como não rastreada.
+    if (!pose || pose.emulatedPosition) return;
 
     const { x, y, z } = pose.transform.position;
+    // Pose idêntica quadro após quadro: o tracking congelou.
+    if (hand.raw.x === x && hand.raw.y === y && hand.raw.z === z) hand.frozenFor += dt;
+    else hand.frozenFor = 0;
+    hand.raw.set(x, y, z);
+    if (hand.frozenFor > FROZEN_SECONDS) return;
+
     const o = pose.transform.orientation;
     hand.quaternion.set(o.x, o.y, o.z, o.w);
     if (source.hand) hand.palmAxis.set(0, 1, 0);
@@ -315,7 +383,7 @@ AFRAME.registerComponent('xr-hands', {
 
   itemNear(position, radius) {
     let near = false;
-    this.el.sceneEl.querySelectorAll('[data-item]').forEach((item) => {
+    this.items().forEach((item) => {
       if (near || item.dataset.consumed || !item.object3D.visible) return;
       item.object3D.getWorldPosition(this.lookItem);
       near = this.lookItem.distanceTo(position) < radius;

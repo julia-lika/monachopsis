@@ -166,7 +166,7 @@ AFRAME.registerComponent('hand-gestures', {
     let nearest = null;
     let nearestDistance = radius;
 
-    this.el.sceneEl.querySelectorAll('[data-item]').forEach((item) => {
+    (this.tracker?.items?.() || this.el.sceneEl.querySelectorAll('[data-item]')).forEach((item) => {
       if (item.dataset.consumed) return;
       item.object3D.getWorldPosition(this.itemWorld);
       const distance = this.itemWorld.distanceTo(position);
@@ -317,7 +317,7 @@ AFRAME.registerComponent('hand-gestures', {
 
     const nearest = { gear: null, 'almond-water': null };
     const best = { gear: DESKTOP_GRAB_RADIUS, 'almond-water': DESKTOP_GRAB_RADIUS };
-    this.el.sceneEl.querySelectorAll('[data-item]').forEach((item) => {
+    (this.tracker?.items?.() || this.el.sceneEl.querySelectorAll('[data-item]')).forEach((item) => {
       const type = GEAR_TYPES.has(item.dataset.item) ? 'gear' : item.dataset.item;
       if (item.dataset.consumed || item === this.desktopHeld || !(type in nearest)) return;
       item.object3D.getWorldPosition(this.itemWorld);
