@@ -482,7 +482,9 @@ function updateAmbience() {
   const playing = Boolean(coop?.active && coop.role === 'explorer' && window.quantumPlayer?.active) &&
     !(window.quantumPlayer?.mapTheme === 'poolrooms' && window.quantumPlayer?.floor > 0) &&
     // Nos créditos do duo só a música do final toca (operator-corridor.js).
-    !window.coopEndingMusic;
+    !window.coopEndingMusic &&
+    // Depois do repelente toca a música intensa (phase-zero.js syncMusic).
+    !window.quantumPlayer?.intenseMusic;
   if (playing && !ambience) {
     ambience = new SeamlessLoop('assets/audio/explorer-ambience.mp3', 0.45);
   }

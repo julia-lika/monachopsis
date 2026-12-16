@@ -58,6 +58,13 @@ export function difficulty(floor, agentFound) {
 // A sanidade cai 2x mais rápido que no solo normal (andar a andar e perto dela).
 export const DUO_PACE = { enraged: false, drainMultiplier: 2, chaseMs: 700, huntMs: 520, huntRadius: 7 };
 
+// Duo e vertical slice: pegar o repelente de sorrisos dispara o mesmo evento da
+// agente morta do solo (frase, clarão vermelho, tela avermelhada, música
+// intensa). A Bactéria fica furiosa no resto da fase: caça de mais longe, anda
+// mais rápido e a sanidade cai 1,5x mais que no duo normal.
+export const DUO_ENRAGED_PACE = { enraged: true, drainMultiplier: 3, chaseMs: 580, huntMs: 470, huntRadius: 9 };
+export const REPELLENT_MESSAGE = 'A ENTIDADE NÃO QUERIA QUE VOCÊ O ENCONTRASSE.\nAGORA ELA ESTÁ FURIOSA.\nCORRA.';
+
 export function isFinalFloor(floor) {
   return floor >= CAMPAIGN.finalFloor;
 }

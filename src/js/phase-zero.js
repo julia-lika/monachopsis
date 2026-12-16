@@ -35,9 +35,11 @@ import {
   CAMPAIGN,
   difficulty,
   DUO_PACE,
+  DUO_ENRAGED_PACE,
+  REPELLENT_MESSAGE,
   isFinalFloor,
   isHardFloor,
-} from './campaign.js?v=san1';
+} from './campaign.js?v=repelente1';
 import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=luz2';
 import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
@@ -341,6 +343,25 @@ function soloWorld() {
   return !coop() && !operatorMode();
 }
 
+// Duo e vertical slice: depois de pegar o repelente, o resto da última fase
+// fica como os andares depois da agente morta no solo.
+function duoEnraged() {
+  return Boolean(coop() && window.quantumPlayer.repellent && coop().kind === 'phase');
+}
+
+// Música intensa (a mesma dos andares 6 a 10 do solo): no solo, da agente morta
+// até a saída; no duo, do repelente até ele borrifar na sala do operador. Ela não
+// para nas passagens (noclip: queda e piscadas), nem quando a sanidade zera,
+// nem por baixo de nenhum efeito sonoro; só no pause, no limbo e no final.
+function intenseMusic() {
+  if (!started || paused || inLimbo || document.body.classList.contains('ending')) return false;
+  const floor = game.current.floor;
+  if (soloCampaign()) return floor > LOBBY_FLOOR && floor <= CAMPAIGN.finalFloor && (floor >= 6 || Boolean(game.current.agentFound));
+  const duo = coop();
+  if (!duo || !window.quantumPlayer.repellent || window.coopEndingMusic) return false;
+  return duo.kind === 'phase' || (duo.kind === 'arrival' && !duo.sprayed);
+}
+
 function isEnraged() {
   return Boolean(window.quantumPlayer.difficulty?.enraged);
 }
@@ -348,7 +369,7 @@ function isEnraged() {
 function syncCampaign() {
   const solo = soloCampaign();
   const floor = game.current.floor;
-  const pace = coop() ? { ...DUO_PACE } : difficulty(solo ? floor : 0, solo && game.current.agentFound);
+  const pace = coop() ? { ...(duoEnraged() ? DUO_ENRAGED_PACE : DUO_PACE) } : difficulty(solo ? floor : 0, solo && game.current.agentFound);
   window.quantumPlayer.difficulty = pace;
   const free = exploring();
   window.quantumPlayer.agent = {
@@ -1379,10 +1400,25 @@ function bindGameEvents() {
   });
   // Duo: o explorador achou o repelente de sorrisos na última fase.
   scene.addEventListener('repellent-collected', () => {
+    if (window.quantumPlayer.repellent) return;
     window.quantumPlayer.repellent = true;
-    scene.emit('screen-effect', { type: 'flash', color: '#ff4fd8', duration: 600, peak: 0.3 });
-    setHint('ACHOU O REPELENTE — Agora é achar a porta e levar até o operador.');
     coop()?.send({ t: 'repellent' });
+    // O mesmo evento da agente morta do solo (onAgentFound): música intensa,
+    // clarão vermelho, a entidade acorda perto e furiosa, tela avermelhada.
+    syncMusic();
+    syncCampaign();
+    syncAtmosphere();
+    flash('agent-found', 2600);
+    scene.emit('screen-effect', { type: 'flash', color: '#c4001a', duration: 2600, peak: 0.85 });
+    scene.emit('entity-enraged');
+    showScare(REPELLENT_MESSAGE);
+    setHint(game.current.measured
+      ? 'ACHOU O REPELENTE — CORRA: volte para a porta e leve até o operador.'
+      : 'ACHOU O REPELENTE — CORRA: ache a porta e leve até o operador.', true);
+    window.setTimeout(() => {
+      if (duoEnraged()) setHint('CORRA — Ela está atrás de você. Leve o repelente até o operador.');
+    }, 7500);
+    renderTelemetry();
   });
   scene.addEventListener('operator-qps-linked', () => {
     setHint('Pronto. O mapa está no telão.');
@@ -1859,6 +1895,8 @@ window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 let soloAmbience = null;
 let poolAmbience = null;
 let lateFloorsMusic = null;
+// Alta o bastante para ficar por cima dos efeitos sonoros (passos, criaturas, noclip).
+const LATE_MUSIC_VOLUME = 0.8;
 // Solo e explorador do duo (normal e vertical slice): a Bactéria chegando perto
 // toca o mesmo som da criatura do corredor do operador, mais alto quanto mais
 // perto ela está (até ~7 m).
@@ -1884,8 +1922,10 @@ function syncMusic() {
   // e o de nado tocam no lugar, ver syncPoolSound).
   const pool = (soloWorld() || slice()) && floor > 0 && currentTheme() === 'poolrooms' && isActive();
   // Música dos andares 6 a 10: começa assim que o jogador acha a agente morta
-  // (nas Backrooms e nas Poolrooms, por cima do som da piscina).
-  const late = soloCampaign() && isActive() && floor <= 10 && (floor >= 6 || Boolean(game.current.agentFound));
+  // (ou pega o repelente no duo), nas Backrooms e nas Poolrooms, por cima do
+  // som da piscina. Ver intenseMusic().
+  const late = intenseMusic();
+  window.quantumPlayer.intenseMusic = late;
   const calm = ((soloCampaign() && floor <= 5) || exploring()) && isActive() && !pool && !late;
   if (calm && !soloAmbience) {
     soloAmbience = new SeamlessLoop('assets/audio/operator-ambience.mp3', 0.4);
@@ -1896,7 +1936,7 @@ function syncMusic() {
   }
   const on = late;
   if (on && !lateFloorsMusic) {
-    lateFloorsMusic = new SeamlessLoop('assets/audio/solo-floors-6-10.mp3', 0.5);
+    lateFloorsMusic = new SeamlessLoop('assets/audio/solo-floors-6-10.mp3', LATE_MUSIC_VOLUME);
   }
   if (!lateFloorsMusic) return;
   if (on && lateFloorsMusic.paused) lateFloorsMusic.play().catch(() => {});
