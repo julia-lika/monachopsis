@@ -77,6 +77,7 @@ export class SeamlessLoop {
     this.url = url;
     this.spatial = spatial;
     this.relative = [0, 0, -1];
+    this.toneHz = 20000;
     this.wanted = false;
     this.source = null;
     this.gainValue = volume;
@@ -99,7 +100,13 @@ export class SeamlessLoop {
   set volume(value) {
     this.gainValue = value;
     if (this.gain) this.gain.gain.value = value;
-    if (this.fallback) this.fallback.volume = value;
+    if (this.fallback) this.fallback.volume = Math.min(1, value);
+  }
+
+  // Só no spatial: corte do passa-baixa em Hz (som mais abafado quanto menor).
+  setTone(hz) {
+    this.toneHz = hz;
+    if (this.filter) this.filter.frequency.setTargetAtTime(hz, this.filter.context.currentTime, 0.08);
   }
 
   setPosition(x, y, z) {
@@ -135,8 +142,21 @@ export class SeamlessLoop {
       this.panner.panningModel = 'HRTF';
       this.panner.distanceModel = 'linear';
       this.panner.rolloffFactor = 0;
-      this.gain.connect(this.panner);
-      this.panner.connect(ctx.destination);
+      // Passa-baixa (longe = abafado, perto = cheio, ver setTone) e um
+      // limitador no fim, para o volume acima de 1 de perto não estourar.
+      this.filter = ctx.createBiquadFilter();
+      this.filter.type = 'lowpass';
+      this.filter.frequency.value = this.toneHz;
+      this.limiter = ctx.createDynamicsCompressor();
+      this.limiter.threshold.value = -6;
+      this.limiter.knee.value = 0;
+      this.limiter.ratio.value = 12;
+      this.limiter.attack.value = 0.003;
+      this.limiter.release.value = 0.25;
+      this.gain.connect(this.filter);
+      this.filter.connect(this.panner);
+      this.panner.connect(this.limiter);
+      this.limiter.connect(ctx.destination);
       this.setPosition(...this.relative);
     } else if (!this.spatial) {
       this.gain.connect(ctx.destination);
@@ -155,7 +175,7 @@ export class SeamlessLoop {
       this.fallback = new Audio(this.url);
       this.fallback.loop = true;
     }
-    this.fallback.volume = this.gainValue;
+    this.fallback.volume = Math.min(1, this.gainValue);
     return this.fallback.play();
   }
 
