@@ -173,8 +173,9 @@ Source: https://sketchfab.com/3d-models/partygoer-from-backrooms-updated-472b932
 animations (Source engine `partygoer.mdl`, exported with Blender), provided by
 the project owner as `partygoer.zip`; the original author and license were not
 included in the zip. Textures were resized to 1024 px and converted to WebP
-with gltf-transform (15.8 MB → 2.0 MB). It waits behind the corner at the end
-of the operator's corridor with only the balloon showing (operator-corridor.js).
+with gltf-transform (15.8 MB → 2.0 MB). Every so often it
+appears crouched at the corner at the end of the operator's corridor, two
+thirds of it peeking out with the balloon, for a few seconds (operator-corridor.js).
 
 ## Duo sounds
 

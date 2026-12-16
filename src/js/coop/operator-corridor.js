@@ -13,16 +13,18 @@
 // embora se a porta ficar fechada por 10 s seguidos enquanto ele está lá. Se
 // chegar à porta aberta, fica parado no vão encarando o operador e o telão perde
 // um pouco do sinal (estática leve por cima do mapa) até a porta ser fechada pelos 10 s.
-// ?corredor=rapido: primeira visita em ~15 s e as seguintes a cada ~30 s (testes).
+// ?corredor=rapido: primeira visita em ~15 s e as seguintes a cada ~30 s, e a
+// espiada da quina em poucos segundos (testes).
 //
 // Final do duo: quando o explorador passa da fase 5, ele aparece no corredor,
 // do lado de fora, e um bando de partygoers bloqueia a porta (as luzes do
 // corredor acendem). Ele borrifa o repelente de sorrisos (repellent-spray.js),
 // os partygoers fogem pelo corredor, a porta abre e os dois se encontram.
 //
-// Enquanto ninguém vem, um partygoer fica esperando escondido atrás da quina
-// da curva, no fim do corredor: só o balão vermelho aparece para fora da
-// parede. Quando uma visita começa ele some (é ele quem vem) e volta depois.
+// De vez em quando, sem aviso e sem vir até a porta, um partygoer aparece
+// agachado na quina da curva, no fim do corredor, com 2/3 do corpo (e o
+// balão) para fora da parede, espiando por alguns segundos, e some de novo.
+// É só um susto: não conta como visita e não acontece durante uma.
 import { SeamlessLoop } from '../seamless-loop.js?v=20261216-umi2';
 import { buildWallGeometry } from '../components/level-geometry.js?v=20261207-swim2';
 import { glitchFlash, glitchSound, corrupt } from './glitch-text.js?v=1';
@@ -58,11 +60,19 @@ const MONSTER_MODEL = 'url(assets/models/partygoer.glb)';
 // Partygoer que espera atrás da quina da curva (modelo com animações; o balão
 // é um osso, e o fio também). Só o balão passa da quina, para o corredor.
 const LURKER_MODEL = 'url(assets/models/partygoer-espreita.glb)';
-const LURKER_CLIP = 'partygoer.mdl/@Idle';
-// Quanto o centro do balão passa da quina, para dentro do corredor (m), e
-// quanto o corpo fica afastado da quina, para o fundo da curva (m).
-const LURKER_BALLOON_OUT = 0.3;
-const LURKER_BACK = 0.25;
+// Agachado, parado, espiando a porta da sala.
+const LURKER_CLIP = 'partygoer.mdl/@CIdle';
+// Quanto da largura do corpo passa da quina para o corredor (2/3 à mostra) e
+// quanto ele fica afastado da quina, para o fundo da curva (m).
+const LURKER_OUT = 2 / 3;
+const LURKER_BACK = 0.5;
+// Sustos da espiada (ms): a primeira depois de FIRST, as outras a cada GAP,
+// e cada uma dura STAY. Não aparece se uma visita vai começar em seguida.
+// No ?corredor=rapido (testes) a espiada vem bem antes e mais vezes.
+const LURK_FIRST = new URLSearchParams(location.search).get('corredor') === 'rapido' ? [3000, 6000] : [20000, 45000];
+const LURK_GAP = new URLSearchParams(location.search).get('corredor') === 'rapido' ? [8000, 15000] : [30000, 80000];
+const LURK_STAY = [2500, 5500];
+const LURK_CLEAR_MS = 5000;
 // Limbo do anjo (angel-limbo.js): enquanto o explorador tenta levar Waldosia
 // (o anjo) até Opia (a flor), Opia vem enorme pelo corredor até a porta do
 // operador, no mesmo minuto do relógio do explorador. A porta não fecha
@@ -534,6 +544,8 @@ AFRAME.registerComponent('operator-corridor', {
     const parentInverse = holder.parent ? holder.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
     const body = new THREE.Box3();
     const balloon = new THREE.Box3();
+    // Mede ao carregar, ainda na pose de descanso (em pé): a animação agachada
+    // só mexe nos ossos no próximo quadro.
     mesh.traverse((node) => {
       if (!node.isMesh) return;
       node.frustumCulled = false;
@@ -559,39 +571,57 @@ AFRAME.registerComponent('operator-corridor', {
     holder.quaternion.copy(saved.q);
     if (body.isEmpty()) return;
     const scale = MONSTER_HEIGHT / Math.max(body.max.y - body.min.y, 0.01);
-    this.lurkerBody.object3D.scale.setScalar(scale);
+    // Espelhado (X negativo): o balão vai para a mão do lado do corredor.
+    this.lurkerBody.object3D.scale.set(-scale, scale, scale);
     this.lurkerBody.object3D.position.y = -body.min.y * scale;
-    const center = (balloon.isEmpty() ? body : balloon).getCenter(new THREE.Vector3());
-    this.lurkerBalloon = { x: center.x * scale, z: center.z * scale };
+    const center = body.getCenter(new THREE.Vector3());
+    // Largura (ombro a ombro, com os braços) e centro do corpo, já espelhado.
+    this.lurkerBalloon = { x: -center.x * scale, z: center.z * scale, width: (body.max.x - body.min.x) * scale };
     this.placeLurker();
   },
 
-  // Atrás da quina da curva: o corpo fica no começo da curva, longe da linha
-  // de visão da sala e da câmera do corredor, e o balão (que flutua atrás
-  // dele) passa da quina para dentro do corredor.
+  // Na curva, agachado e virado para a porta da sala: 1/3 do corpo fica atrás
+  // da quina e 2/3 (com o balão) aparecem no corredor, espiando o operador.
   placeLurker() {
     const spot = this.lurkerSpot;
-    if (!spot || !this.lurkerBalloon) return;
-    // De costas para o corredor (o modelo olha para -X): o balão, que fica
-    // atrás dele, aponta para o corredor.
-    const yaw = Math.PI / 2;
-    const { x, z } = this.lurkerBalloon;
-    const balloonX = x * Math.cos(yaw) + z * Math.sin(yaw);
-    const balloonZ = -x * Math.sin(yaw) + z * Math.cos(yaw);
+    const fit = this.lurkerBalloon;
+    if (!spot || !fit) return;
+    // O modelo olha para +Z; girado -90° ele olha para -X (para a porta), e a
+    // largura do corpo fica ao longo de Z, atravessando a quina.
+    const yaw = -Math.PI / 2;
+    const centerX = fit.x * Math.cos(yaw) + fit.z * Math.sin(yaw);
+    const centerZ = -fit.x * Math.sin(yaw) + fit.z * Math.cos(yaw);
     this.lurker.object3D.rotation.set(0, yaw, 0);
     this.lurker.object3D.position.set(
-      spot.x + LURKER_BACK - balloonX,
+      spot.x + LURKER_BACK - centerX,
       0,
-      spot.cornerZ - LURKER_BALLOON_OUT - balloonZ,
+      spot.cornerZ - (LURKER_OUT - 0.5) * fit.width - centerZ,
     );
     this.updateLurker();
   },
 
-  // Some enquanto um partygoer vem pelo corredor ou a flor do limbo passa (é
-  // o mesmo caminho); volta quando o corredor fica vazio de novo.
-  updateLurker() {
-    const show = Boolean(this.placed && this.lurkerSpot && this.lurkerBalloon)
-      && this.monsterState === 'away' && !this.bloom.object3D.visible;
+  // Espiada aleatória: aparece por uns segundos e some. Nunca junto com uma
+  // visita do partygoer ou com a flor do limbo (é o mesmo caminho).
+  updateLurker(now = performance.now()) {
+    const pick = ([min, max]) => min + Math.random() * (max - min);
+    const ready = Boolean(this.placed && this.lurkerSpot && this.lurkerBalloon);
+    const clear = this.monsterState === 'away' && !this.bloom.object3D.visible;
+    if (!ready) {
+      this.nextLurk = null;
+      this.lurkUntil = 0;
+    } else if (this.nextLurk == null) {
+      this.nextLurk = now + pick(LURK_FIRST);
+    } else if (!clear) {
+      this.lurkUntil = 0;
+    } else if (!this.lurkUntil && now >= this.nextLurk) {
+      // Uma visita logo em seguida: deixa para depois, para não confundir.
+      if (this.nextVisit != null && this.nextVisit - now < LURK_CLEAR_MS) this.nextLurk = now + pick(LURK_FIRST);
+      else this.lurkUntil = now + pick(LURK_STAY);
+    } else if (this.lurkUntil && now >= this.lurkUntil) {
+      this.lurkUntil = 0;
+      this.nextLurk = now + pick(LURK_GAP);
+    }
+    const show = ready && clear && Boolean(this.lurkUntil);
     if (this.lurker.object3D.visible !== show) this.lurker.object3D.visible = show;
   },
 
@@ -1654,7 +1684,7 @@ AFRAME.registerComponent('operator-corridor', {
     }
     this.updateFinale(now, dt);
     this.updateAlarm(now);
-    this.updateLurker();
+    this.updateLurker(now);
 
     // Luzes acesas piscam como fluorescentes velhas (e falham quando ele chega).
     const glitch = now < (this.lightGlitchUntil || 0);
