@@ -92,7 +92,7 @@ function regionOf(state, point) {
 function wrap(ctx, text, maxWidth) {
   const lines = [];
   let line = '';
-  String(text).split(/\s+/).forEach((word) => {
+  (window.t || String)(String(text)).split(/\s+/).forEach((word) => {
     const next = line ? `${line} ${word}` : word;
     if (ctx.measureText(next).width > maxWidth && line) {
       lines.push(line);

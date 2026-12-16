@@ -7,7 +7,7 @@
 
   function wrapText(ctx, text, maxWidth) {
     const lines = [];
-    String(text).split('\n').forEach((paragraph) => {
+    (window.t || String)(String(text)).split('\n').forEach((paragraph) => {
       if (paragraph.trim() === '') {
         lines.push('');
         return;
@@ -260,6 +260,11 @@
       if (!this.image.complete) {
         this.image.addEventListener('load', () => { if (this.data.image === src) this.draw(); }, { once: true });
       }
+    },
+
+    // Trocou o idioma no menu (js/i18n.js).
+    i18nRefresh() {
+      if (this.drawn) this.draw();
     },
 
     draw() {

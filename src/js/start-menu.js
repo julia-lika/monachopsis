@@ -83,7 +83,7 @@ function sync() {
   // Jogo salvo: aparece no cartão UM JOGADOR (o CONTINUAR fica no passo do mapa).
   if (save && continueButton) {
     save.hidden = continueButton.hidden;
-    save.textContent = continueButton.hidden ? '' : continueButton.textContent.replace(/^CONTINUAR\s*—\s*/, 'JOGO SALVO: ');
+    save.textContent = continueButton.hidden ? '' : (window.i18n?.source(continueButton) ?? continueButton.textContent).replace(/^CONTINUAR\s*—\s*/, 'JOGO SALVO: ');
   }
   syncExplore();
 }

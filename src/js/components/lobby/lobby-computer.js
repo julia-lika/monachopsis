@@ -162,6 +162,11 @@ AFRAME.registerComponent('lobby-computer', {
     return index < count - 1 ? `> CLIQUE: ARQUIVO ${index + 2}/${count}` : '> CLIQUE PARA FECHAR';
   },
 
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
+    this.drawScreen();
+  },
+
   drawScreen() {
     const story = this.story();
     const screens = {

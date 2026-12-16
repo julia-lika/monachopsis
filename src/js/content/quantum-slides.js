@@ -58,7 +58,7 @@ export const QUANTUM_SLIDES = [
     cards: [
       { label: 'ENTRADA', heading: 'O que você tem', text: 'Os ingredientes. No computador, uma fileira de bits.' },
       { label: 'PASSOS', heading: 'A receita', text: 'Instruções bem claras, uma depois da outra, sem pular nenhuma.' },
-      { label: 'SAÍDA', heading: 'O resultado', text: 'O bolo pronto. No computador, outra fileira de bits: a resposta.' },
+      { label: 'SAÍDA', labelEn: 'OUTPUT', heading: 'O resultado', text: 'O bolo pronto. No computador, outra fileira de bits: a resposta.' },
     ],
     note: 'Algoritmo é só uma receita passo a passo. Organizar cartas, achar o caminho mais curto, montar um labirinto: tudo isso é algoritmo.',
   },

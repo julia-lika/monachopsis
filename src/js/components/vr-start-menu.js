@@ -168,7 +168,7 @@ AFRAME.registerComponent('vr-start-menu', {
       // Exploração livre (pós-jogo): bloqueada até a primeira vitória.
       const explore = $('mode-explore');
       const exploreOpen = explore?.getAttribute('aria-disabled') === 'false';
-      const exploreNote = $('mode-explore-desc')?.textContent || '';
+      const exploreNote = window.i18n?.source($('mode-explore-desc')) ?? $('mode-explore-desc')?.textContent ?? '';
       add('mode-slice', 'VERTICAL SLICE · 2 MIN 30', 538, 546, 458, 104, () => $('mode-slice')?.click(), {
         sub: 'O DUO EM 3 MINUTOS E MEIO',
       });
@@ -176,6 +176,12 @@ AFRAME.registerComponent('vr-start-menu', {
         disabled: !exploreOpen,
         sub: exploreOpen ? exploreNote.replace(/^.*Liberado:\s*/, 'LIBERADO: ').replace(/\.$/, '') : 'BLOQUEADA — VENÇA O SOLO OU O COOPERATIVO',
       });
+      // Idioma (js/i18n.js), no canto de cima à direita como no menu do PC.
+      if (window.i18n) {
+        const english = window.i18n.lang === 'en';
+        add('lang', english ? 'LANGUAGE: EN' : 'IDIOMA: PT', CANVAS_W - 34 - 200, 60, 200, 48,
+          () => window.i18n.setLang(english ? 'pt' : 'en'), { small: true });
+      }
       return buttons;
     }
 
@@ -250,7 +256,7 @@ AFRAME.registerComponent('vr-start-menu', {
       add('start', 'ENTRAR COMO EXPLORADOR', left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
         () => this.enterAsExplorer(), { primary: true });
     } else {
-      const failed = /^ERRO|FALHOU/.test($('coop-status')?.textContent || '');
+      const failed = /^ERRO|FALHOU/.test(window.i18n?.source($('coop-status')) ?? $('coop-status')?.textContent ?? '');
       const busy = Boolean($('coop-connect')?.disabled);
       const label = busy ? 'CONECTANDO...' : (failed ? 'TENTAR DE NOVO' : 'CONECTAR');
       add('connect', label, left + 428, rowY, cols * keyW + (cols - 1) * gap - 428, 84,
@@ -269,7 +275,7 @@ AFRAME.registerComponent('vr-start-menu', {
   wrap(ctx, text, width) {
     const lines = [];
     let line = '';
-    String(text || '').split(/\s+/).filter(Boolean).forEach((word) => {
+    (window.t || String)(String(text || '')).split(/\s+/).filter(Boolean).forEach((word) => {
       const next = line ? `${line} ${word}` : word;
       if (ctx.measureText(next).width > width && line) {
         lines.push(line);
@@ -392,7 +398,7 @@ AFRAME.registerComponent('vr-start-menu', {
         return;
       }
       ctx.textAlign = 'center';
-      const big = button.key ? 56 : (button.sub ? 42 : 46);
+      const big = button.key ? 56 : (button.small ? 30 : (button.sub ? 42 : 46));
       ctx.font = ui.font(big);
       const midY = button.y + button.h / 2 + 2;
       if (button.sub) {
@@ -408,7 +414,7 @@ AFRAME.registerComponent('vr-start-menu', {
     if (step === 'coop') {
       // Status inteiro, em até 2 ou 3 linhas (antes cortava no meio e parecia travado).
       const status = $('coop-status')?.textContent || '';
-      const failed = /^ERRO|FALHOU/.test(status);
+      const failed = /^ERRO|FALHOU/.test(window.i18n?.source($('coop-status')) ?? status);
       ctx.font = `30px ${MONO}`;
       ctx.fillStyle = failed ? '#ff3b4e' : INK;
       const lines = this.wrap(ctx, status, W - 90);

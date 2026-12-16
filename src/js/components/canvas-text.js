@@ -66,6 +66,12 @@ AFRAME.registerComponent('canvas-text', {
     this.mesh.renderOrder = this.data.overlay === false ? 0 : 999;
     this.el.setObject3D('canvas-text', this.mesh);
     if (this.data.style === 'vhs' || this.data.style === 'subtitle') whenVhsFontReady(() => this.update());
+    // Trocou o idioma no menu (js/i18n.js): redesenha na língua nova.
+    this.onLang = () => {
+      this.typedValue = null;
+      this.update();
+    };
+    window.addEventListener('langchange', this.onLang);
   },
 
   update() {
@@ -91,7 +97,7 @@ AFRAME.registerComponent('canvas-text', {
         : `600 ${CANVAS_TEXT_FONT_PX}px system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
     ctx.font = font;
 
-    const lines = this.wrap(ctx, value.replace(/\\n/g, '\n'), canvasWidth - 24);
+    const lines = this.wrap(ctx, (window.t || String)(value.replace(/\\n/g, '\n')), canvasWidth - 24);
     const canvasHeight = Math.max(1, lines.length) * linePx + 16;
     // O three.js aloca a textura com tamanho fixo: se o canvas muda de tamanho,
     // a textura antiga precisa ser descartada, senão sobra texto velho nela.
@@ -133,7 +139,7 @@ AFRAME.registerComponent('canvas-text', {
     const { value, color, width } = this.data;
     const ctx = this.canvas.getContext('2d');
     const canvasWidth = Math.round(width * CANVAS_TEXT_PX_PER_METER);
-    const text = value.replace(/\\n/g, ' ').trim();
+    const text = (window.t || String)(value.replace(/\\n/g, '\n')).replace(/\n/g, ' ').trim();
     const split = text.indexOf(' — ');
     let title = split > 0 ? text.slice(0, split).trim() : '';
     let body = split > 0 ? text.slice(split + 3).trim() : text;
@@ -233,6 +239,7 @@ AFRAME.registerComponent('canvas-text', {
   },
 
   remove() {
+    window.removeEventListener('langchange', this.onLang);
     this.el.removeObject3D('canvas-text');
     this.texture.dispose();
     this.material.dispose();

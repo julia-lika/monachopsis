@@ -160,6 +160,11 @@ AFRAME.registerComponent('wrist-hud', {
     }
   },
 
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
+    this.draw();
+  },
+
   draw() {
     const ctx = this.canvas.getContext('2d');
     const { width, height } = this.canvas;
@@ -286,7 +291,7 @@ AFRAME.registerComponent('wrist-hud', {
     ctx.fillStyle = C.dim;
     ctx.fillText('OBJETIVO', pad + 48, objectiveY + 6);
     ctx.font = font(30);
-    ui.ghost(ctx, `> ${String(objective || 'AGUARDANDO SINAL').toUpperCase().slice(0, 50)}`, pad + 48, objectiveY + 28, 1.5);
+    ui.ghost(ctx, `> ${(window.t || String)(String(objective || 'AGUARDANDO SINAL')).toUpperCase().slice(0, 50)}`, pad + 48, objectiveY + 28, 1.5);
 
     // Rodapé: carimbo de fita.
     const hint = window.quantumCoop?.active ? '[V] OU TOQUE NO MIC' : '[H] FECHA NO DESKTOP';

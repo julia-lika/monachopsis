@@ -781,6 +781,45 @@
 
       #start-screen:not([data-step="solo"]) .dream-grain { opacity: 0.22; }
 
+      /* Idioma (js/i18n.js): PT / EN no canto superior direito do menu. */
+      #start-screen .lang-switch {
+        position: absolute;
+        top: 50px;
+        right: 22px;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font: 1.35rem "VT323", "Courier New", monospace;
+        letter-spacing: 0.12em;
+        color: var(--dream-faint);
+      }
+
+      #start-screen .lang-switch button {
+        padding: 2px 8px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: none;
+        color: var(--dream-faint);
+        font: inherit;
+        letter-spacing: inherit;
+        cursor: pointer;
+      }
+
+      #start-screen .lang-switch button:hover,
+      #start-screen .lang-switch button:focus-visible {
+        outline: none;
+        color: var(--dream-ink);
+        border-color: var(--dream-line);
+      }
+
+      #start-screen .lang-switch button[aria-pressed="true"] {
+        color: #f4f1ff;
+        border-color: var(--dream-line);
+        background: rgba(255, 255, 255, 0.06);
+        text-shadow: 2px 0 rgba(255, 60, 120, 0.55), -2px 0 rgba(60, 200, 255, 0.55);
+      }
+
       @keyframes vhs-roll {
         from { top: -14%; }
         to { top: 100%; }
@@ -1004,6 +1043,10 @@
         letter-spacing: 0.18em;
         animation: floor-transition-fade 2400ms ease-in-out;
       }
+
+      /* Inglês (js/i18n.js): o texto desses avisos vem do CSS. */
+      html[data-lang="en"] body.floor-transition::after { content: "GOING DOWN // RECONFIGURING THE FLOOR"; }
+      html[data-lang="en"] body.sanity-lost::after { content: "SANITY LOST // YOU NO LONGER KNOW WHERE YOU ARE"; }
 
       /* Andares difíceis (entidade furiosa): tela meio avermelhada. No VR o
          mesmo efeito vem do vr-effects. */
@@ -1656,6 +1699,8 @@
       }
       body.floor-transition::after { color: var(--vhs-ink); }
     </style>
+    <script src="js/i18n.js?v=idioma1"></script>
+    <script src="js/i18n-en.js?v=idioma1"></script>
     <script src="js/audio-tap.js?v=1"></script>
     <script src="js/debug-overlay.js"></script>
     <script src="js/sfx.js?v=20261216-sons1"></script>
@@ -1667,26 +1712,26 @@
     <script type="module" src="js/map-generator.js?v=sair1"></script>
     <script type="module" src="js/quantum-bank.js?v=20261124-13"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
-    <script type="module" src="js/start-menu.js?v=umcada1"></script>
+    <script type="module" src="js/start-menu.js?v=idioma1"></script>
     <script type="module" src="js/phase-zero.js?v=pego1"></script>
     <script src="js/components/xr-hands.js?v=20261207-limbo1"></script>
     <script src="js/components/hand-gestures.js?v=semsalto1"></script>
     <script src="js/components/player-locomotion.js?v=20261214-ciano2"></script>
     <script src="js/components/swim-controller.js?v=20261216-noclip1"></script>
     <script src="js/vhs-ui.js?v=dialogo1"></script>
-    <script src="js/components/canvas-text.js?v=vhs-ui2"></script>
-    <script src="js/components/terminal-panel.js?v=20261208-vhs"></script>
-    <script src="js/components/wrist-hud.js?v=vhs-ui2"></script>
-    <script src="js/components/qps-map.js?v=vhs-ui2"></script>
+    <script src="js/components/canvas-text.js?v=idioma1"></script>
+    <script src="js/components/terminal-panel.js?v=idioma1"></script>
+    <script src="js/components/wrist-hud.js?v=idioma1"></script>
+    <script src="js/components/qps-map.js?v=idioma1"></script>
     <script src="js/components/visor-hud.js?v=20261202-screen1"></script>
-    <script src="js/components/vr-start-menu.js?v=umcada1"></script>
+    <script src="js/components/vr-start-menu.js?v=idioma1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-metal.js?v=luz2"></script>
     <script src="js/components/lobby/lobby-furniture.js?v=metal1"></script>
-    <script src="js/components/lobby/lobby-computer.js?v=itens1"></script>
-    <script src="js/components/lobby/training-wall.js?v=20261208-mapa"></script>
-    <script type="module" src="js/components/lobby/quantum-slides.js?v=20261204-name1"></script>
-    <script src="js/components/lobby/training-tape.js?v=leitura1"></script>
+    <script src="js/components/lobby/lobby-computer.js?v=idioma1"></script>
+    <script src="js/components/lobby/training-wall.js?v=idioma1"></script>
+    <script type="module" src="js/components/lobby/quantum-slides.js?v=idioma1"></script>
+    <script src="js/components/lobby/training-tape.js?v=idioma1-leitura1"></script>
     <script src="js/creepy-gait.js?v=20261124-1"></script>
     <script src="js/components/entity-tv.js?v=metal1"></script>
     <script src="js/components/vr-effects.js?v=20261216-noclip1"></script>
@@ -1704,7 +1749,7 @@
     <script src="js/components/water-monster.js?v=limbo2"></script>
     <script type="module" src="js/components/quantum-map.js?v=luz2-fita2"></script>
     <script src="js/components/save-point.js?v=fita2"></script>
-    <script src="js/components/save-hud.js?v=vhs-ui2-fita2"></script>
+    <script src="js/components/save-hud.js?v=idioma1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
     <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
@@ -1723,6 +1768,11 @@
       <div class="dream-layer dream-grain" aria-hidden="true"></div>
       <div class="dream-layer dream-vhs" aria-hidden="true"></div>
       <div class="vhs-osd" aria-hidden="true"><span>▶ PLAY</span><span>DEZ. 07 1999 · 03:14</span></div>
+      <div class="lang-switch" role="group" aria-label="Idioma / Language" data-i18n-skip>
+        <button type="button" data-lang-option="pt" aria-pressed="true" title="Português">PT</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" data-lang-option="en" aria-pressed="false" title="English">EN</button>
+      </div>
       <div class="dream-whisper" aria-hidden="true">
         <span>você já esteve aqui antes</span>
         <span>a luz continua acesa</span>
@@ -1959,8 +2009,8 @@
     </a-scene>
 
     <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
-    <script type="module" src="js/coop/coop-explorer.js?v=pego1"></script>
-    <script type="module" src="js/coop/operator-lobby.js?v=colapso1"></script>
+    <script type="module" src="js/coop/coop-explorer.js?v=idioma1"></script>
+    <script type="module" src="js/coop/operator-lobby.js?v=idioma1"></script>
     <!-- Tutorial do duo: legendas contextuais na parte de baixo da tela. -->
     <script type="module" src="js/coop/coop-tutorial.js?v=itens1"></script>
   </body>

@@ -219,6 +219,11 @@ AFRAME.registerComponent('qps-map', {
     return floor > 0 ? `ANDAR ${String(floor).padStart(2, '0')}` : 'LOBBY';
   },
 
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
+    this.draw();
+  },
+
   draw() {
     // Duo, operador com o QPS: o mapa é o do labirinto do explorador (operator-lobby.js).
     if (window.quantumCoop?.role === 'operator' && window.quantumPlayer?.qpsLinked && window.quantumOperatorQps) {

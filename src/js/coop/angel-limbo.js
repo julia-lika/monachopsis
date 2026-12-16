@@ -832,7 +832,7 @@ class AngelLimbo {
       ctx.font = font;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const words = text.split(' ');
+      const words = (window.t || String)(text).split(' ');
       const lines = [];
       let line = '';
       words.forEach((word) => {

@@ -25,6 +25,10 @@ Feito com A-Frame e WebXR (antes se chamava Quantum Backrooms VR).
 - Entregas de cada semana: https://julia-lika.github.io/monachopsis/docs/semanas/
 - Devlog: https://julia-lika.github.io/monachopsis/docs/devlog/
 
+O jogo está em português e inglês: clique em PT / EN no canto superior direito do menu
+(no VR, no botão IDIOMA do menu do headset) ou abra com `?lang=en`. As frases em inglês
+ficam em `src/js/i18n-en.js`, indexadas pela frase original em português.
+
 ## Rodar localmente
 
 ```bash

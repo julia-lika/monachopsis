@@ -62,18 +62,25 @@ AFRAME.registerComponent('training-wall', {
     plateCanvas.width = 512;
     plateCanvas.height = 160;
     const ctx = plateCanvas.getContext('2d');
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, 0, 512, 160);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 8;
-    ctx.setLineDash([26, 14]);
-    ctx.strokeRect(8, 8, 496, 144);
-    ctx.fillStyle = color;
-    ctx.font = 'bold 40px system-ui, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(this.data.floorText, 256, 80);
+    // Redesenhada também quando o idioma muda (i18nRefresh).
+    this.drawPlate = () => {
+      ctx.clearRect(0, 0, 512, 160);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 8;
+      ctx.setLineDash([26, 14]);
+      ctx.strokeRect(8, 8, 496, 144);
+      ctx.fillStyle = color;
+      ctx.font = 'bold 40px system-ui, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.data.floorText, 256, 80);
+      this.plateTexture.needsUpdate = true;
+    };
     const plateTexture = new THREE.CanvasTexture(plateCanvas);
+    this.plateTexture = plateTexture;
+    this.drawPlate();
     if ('colorSpace' in plateTexture) plateTexture.colorSpace = THREE.SRGBColorSpace;
     const plate = new THREE.Mesh(
       new THREE.PlaneGeometry(width, width * (160 / 512)),
@@ -87,6 +94,11 @@ AFRAME.registerComponent('training-wall', {
     glow.setAttribute('light', `type: point; color: ${color}; intensity: 0.7; distance: 3`);
     glow.setAttribute('position', `0 ${height * 0.6} 0.6`);
     this.el.appendChild(glow);
+  },
+
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
+    this.drawPlate?.();
   },
 
   drawField() {

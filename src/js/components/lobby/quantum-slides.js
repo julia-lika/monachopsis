@@ -3,7 +3,7 @@
 // ilustrações de moedas e gatos). O conteúdo está em js/content/quantum-slides.js.
 // Desktop: clique nos botões (ou na metade esquerda/direita da tela) ou use [ e ].
 // VR: toque os botões com a mão.
-import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../../content/quantum-slides.js?v=20261204-name1';
+import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../../content/quantum-slides.js?v=idioma1';
 
 const CANVAS = { width: 1600, height: 900 };
 const PAD = 72;
@@ -30,7 +30,7 @@ function loadImages(onLoad) {
 
 function wrap(ctx, text, maxWidth) {
   const lines = [];
-  String(text).split('\n').forEach((paragraph) => {
+  (window.t || String)(String(text)).split('\n').forEach((paragraph) => {
     if (!paragraph.trim()) {
       lines.push('');
       return;
@@ -400,7 +400,7 @@ function drawCard(ctx, card, rect, theme, time) {
   ctx.fillStyle = theme.card;
   ctx.fill();
 
-  if (card.label) y += textBlock(ctx, card.label, x, y, width, { size: 22, color: theme.kicker, bold: true }) + 10;
+  if (card.label) y += textBlock(ctx, (window.i18n?.lang === 'en' && card.labelEn) || card.label, x, y, width, { size: 22, color: theme.kicker, bold: true }) + 10;
   if (card.heading) y += textBlock(ctx, card.heading, x, y, width, { size: 38, color: theme.text, bold: true, lineHeight: 1.2 }) + 16;
 
   const hasVisual = Boolean(card.image || card.diagram);
@@ -605,6 +605,11 @@ AFRAME.registerComponent('quantum-slides', {
     if (now - this.lastFlip < 350) return;
     this.lastFlip = now;
     this.index = (this.index + direction + QUANTUM_SLIDES.length) % QUANTUM_SLIDES.length;
+    this.draw(this.el.sceneEl.time);
+  },
+
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
     this.draw(this.el.sceneEl.time);
   },
 

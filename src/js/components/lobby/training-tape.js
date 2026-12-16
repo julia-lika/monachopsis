@@ -678,19 +678,8 @@ AFRAME.registerComponent('training-tape', {
     skipCanvas.width = 512;
     skipCanvas.height = 48;
     const skipCtx = skipCanvas.getContext('2d');
-    skipCtx.fillStyle = 'rgba(3, 4, 3, 0.85)';
-    skipCtx.fillRect(0, 0, 512, 48);
-    skipCtx.strokeStyle = 'rgba(233, 240, 220, 0.5)';
-    skipCtx.lineWidth = 1.5;
-    skipCtx.strokeRect(1, 1, 510, 46);
-    skipCtx.fillStyle = 'rgba(233, 240, 220, 0.7)';
-    skipCtx.font = '28px VT323, "Courier New", monospace';
-    skipCtx.textAlign = 'center';
-    skipCtx.textBaseline = 'middle';
-    skipCtx.fillText('PINÇA NAS DUAS MÃOS (2 s): PULAR TUTORIAL', 256, 25);
-    this.skipTexture = new THREE.CanvasTexture(skipCanvas);
-    // A VT323 chega depois do primeiro desenho: refaz a etiqueta e a faixa.
-    window.vhsUi?.whenFont(() => {
+    // Etiqueta redesenhada quando a VT323 carrega e quando o idioma muda.
+    this.drawSkipLabel = () => {
       skipCtx.clearRect(0, 0, 512, 48);
       skipCtx.fillStyle = 'rgba(3, 4, 3, 0.85)';
       skipCtx.fillRect(0, 0, 512, 48);
@@ -699,10 +688,16 @@ AFRAME.registerComponent('training-tape', {
       skipCtx.strokeRect(1, 1, 510, 46);
       skipCtx.fillStyle = 'rgba(233, 240, 220, 0.7)';
       skipCtx.font = '28px VT323, "Courier New", monospace';
+      skipCtx.textAlign = 'center';
+      skipCtx.textBaseline = 'middle';
       skipCtx.fillText('PINÇA NAS DUAS MÃOS (2 s): PULAR TUTORIAL', 256, 25);
-      this.skipTexture.needsUpdate = true;
+      if (this.skipTexture) this.skipTexture.needsUpdate = true;
       this.overlayKey = '';
-    });
+    };
+    this.drawSkipLabel();
+    this.skipTexture = new THREE.CanvasTexture(skipCanvas);
+    // A VT323 chega depois do primeiro desenho: refaz a etiqueta e a faixa.
+    window.vhsUi?.whenFont(() => this.drawSkipLabel());
     const skipGeometry = new THREE.PlaneGeometry(1, 48 / 512);
     const skipMaterial = hudMaterial(this.skipTexture);
     const skipLabels = [[VR_TAPE.width * 0.42, -(tapeHeight / 2 + 0.16)], [VR_BANNER.width * 0.8, -(VR_BANNER.width * (OVERLAY.height / OVERLAY.width) / 2 + 0.06)]].map(([w, y]) => {
@@ -1224,7 +1219,8 @@ AFRAME.registerComponent('training-tape', {
   // legenda de baixo. "TÍTULO — texto" vira título e texto.
   showNotice(message) {
     if (tapeDone[this.data.role]) return false;
-    const text = String(message || '').trim();
+    // Traduz a frase inteira antes de separar título e corpo (js/i18n.js).
+    const text = (window.t || String)(String(message || '').trim());
     if (!text) return true;
     // Com o arquivo da missão aberto, a faixa fica no "Leia com calma".
     if (briefingOpen(this.data.role)) return true;
@@ -1375,6 +1371,12 @@ AFRAME.registerComponent('training-tape', {
 
   // Faixa "SUA VEZ": aparece quando a fita para e espera o comando, e o ✓
   // quando o jogador cumpre (aí o vídeo volta).
+  // Trocou o idioma no menu (js/i18n.js chama em todo componente que tiver).
+  i18nRefresh() {
+    this.drawSkipLabel?.();
+    this.overlayKey = '';
+  },
+
   drawOverlay(time) {
     const checking = performance.now() < this.checkUntil;
     const waiting = this.state === 'waiting' && this.chapter && !this.passed.has(this.chapter.check);
@@ -1502,7 +1504,7 @@ AFRAME.registerComponent('training-tape', {
     ctx.fillStyle = TAPE_INK;
     ctx.font = tapeFont(size);
     const max = width - 48;
-    const words = text.split(' ');
+    const words = (window.t || String)(text).split(' ');
     const lines = [''];
     words.forEach((word) => {
       const line = lines[lines.length - 1];

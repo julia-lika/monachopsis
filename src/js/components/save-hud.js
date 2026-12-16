@@ -186,6 +186,7 @@
 
     // Fala digitada aos poucos na caixa do desktop, com o cursor de bloco.
     typeHtml(text) {
+      text = (window.t || String)(text);
       const line = this.root.querySelector('.save-line');
       // Só redigita quando a fala muda (abriu, gravou ou falhou).
       const key = `${this.typeSince}|${text}`;
@@ -273,7 +274,7 @@
       ctx.font = ui.font(44);
       // A fala do interfone, entre aspas, digitada aos poucos (como uma caixa
       // de diálogo de jogo antigo), terminando no cursor de bloco.
-      const words = `“${this.saved ? (info.savedLine || SAVED_LINE) : info.line}” ▮`.split(/\s+/);
+      const words = `“${(window.t || String)(this.saved ? (info.savedLine || SAVED_LINE) : info.line)}” ▮`.split(/\s+/);
       const lines = [];
       let line = '';
       words.forEach((word) => {
