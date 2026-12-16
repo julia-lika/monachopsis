@@ -159,7 +159,8 @@ function tidySliceLobby() {
   // Itens do explorador no lobby dele: o relógio e os óculos do Visor Zeta
   // nas mesas (a fita de treinamento pede para pegar e ligar).
   keepStations([STATION_Z.qlink, STATION_Z.visor]);
-  document.querySelectorAll('[data-item="qps"], [data-item="almond-water"]').forEach((el) => el.remove());
+  // A Água de Amêndoa de treino fica, como no duo (pegar e beber).
+  document.querySelectorAll('[data-item="qps"]').forEach((el) => el.remove());
 }
 
 // Duas TVs lado a lado na parede da direita: a de sempre fica com a Bactéria
