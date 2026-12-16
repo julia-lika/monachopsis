@@ -344,6 +344,7 @@ function handleMessage(message) {
       // O operador apertou PRONTO na fita de treinamento (training-tape.js).
       window.quantumCoop.partnerTapeReady = true;
       if (message.skipped) window.quantumCoop.partnerTapeSkipped = true;
+      if (message.started) window.quantumCoop.partnerTapeStarted = true;
       break;
     case 'partygoer-attack':
       partygoerAttack();

@@ -178,7 +178,8 @@ function waitingFor(role) {
   // A contagem do espectador não recomeça se o parceiro piscar fora por um instante.
   // Parceiro que pulou o tutorial não precisa estar na sala: a fita segue sem ele.
   if (!partnerSkipped(role) && !partnerReady(role) && partnerSince === null) return role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
-  if (spectatorReady() || spectatorGaveUp) return null;
+  // Parceiro já assistindo (este jogador caiu e voltou): o espectador já foi esperado.
+  if (spectatorReady() || spectatorGaveUp || partnerStarted(role)) return null;
   partnerSince ??= performance.now();
   if (performance.now() - partnerSince > SPECTATOR_GRACE_MS) {
     spectatorGaveUp = true;
@@ -212,11 +213,19 @@ function inLobby(role) {
   if (role === 'operator') return window.coopOperator?.world?.state?.kind !== 'phase';
   return coop.kind === 'lobby' && (window.quantumPlayer?.floor ?? 0) === 0;
 }
+// Quem já começou a fita (os dois apertaram PRONTO) também fica repetindo o
+// aviso: se o parceiro cair e entrar de novo, a fita dele não espera um PRONTO
+// que já foi dado (ele aperta o dele e assiste sozinho).
+const tapeSkipped = {};
 function broadcastSkip(role) {
+  tapeSkipped[role] = true;
+  broadcastTape(role);
+}
+function broadcastTape(role) {
   if (role !== 'operator' && role !== 'explorer') return;
   if (skipTimers[role]) return;
   const send = () => {
-    const message = { t: 'tape-ready', skipped: true };
+    const message = tapeSkipped[role] ? { t: 'tape-ready', skipped: true } : { t: 'tape-ready', started: true };
     if (role === 'operator') window.coopOperator?.send?.(message);
     else window.quantumCoop?.send?.(message);
   };
@@ -230,6 +239,10 @@ function broadcastSkip(role) {
     }
     send();
   }, READY_RESEND_MS);
+}
+function partnerStarted(role) {
+  if (role === 'operator') return Boolean(window.coopOperator?.partnerTapeStarted);
+  return Boolean(window.quantumCoop?.partnerTapeStarted);
 }
 function partnerTapeReady(role) {
   if (role === 'operator') return Boolean(window.coopOperator?.partnerTapeReady);
@@ -1274,7 +1287,10 @@ AFRAME.registerComponent('training-tape', {
         if (!this.readySelf) {
           window.tutorialSfx('step');
           const other = this.data.role === 'operator' ? 'EXPLORADOR' : 'OPERADOR';
-          this.el.sceneEl.emit('interaction-hint', { text: `O ${other} ESTÁ PRONTO — Aperte PRONTO para começar a fita.`, tutorial: true });
+          const text = partnerStarted(this.data.role)
+            ? `O ${other} JÁ ESTÁ NA FITA — Aperte PRONTO para começar a sua.`
+            : `O ${other} ESTÁ PRONTO — Aperte PRONTO para começar a fita.`;
+          this.el.sceneEl.emit('interaction-hint', { text, tutorial: true });
         }
       }
       if (this.readySelf && nowMs - this.lastReadySent > READY_RESEND_MS) {
@@ -1283,6 +1299,7 @@ AFRAME.registerComponent('training-tape', {
       }
       if (this.readySelf && partnerTapeReady(this.data.role)) {
         this.state = 'playing';
+        broadcastTape(this.data.role);
         this.bed.pause();
         window.tutorialSfx('step');
       } else {
