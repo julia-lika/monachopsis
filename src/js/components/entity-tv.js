@@ -7,7 +7,9 @@ const TV_FRAME_MS = 66;
 const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
 const TV_WALK_SPEED = 0.9;
-const TV_CORRIDOR = { near: -1.2, far: -11 };
+// Ela some passando por baixo da câmera e reaparece no fundo, dentro da névoa,
+// para a volta do loop não aparecer como um salto.
+const TV_CORRIDOR = { near: 1.2, far: -13.5 };
 // Poolrooms: o umibozu na piscina de um salão das Poolrooms. Um ciclo: sobe da
 // água no fundo do salão, os olhos acendem, fica olhando e afunda de novo.
 const POOL_CYCLE_MS = 26000;
@@ -333,7 +335,7 @@ AFRAME.registerComponent('entity-tv', {
       this.body = new THREE.Group();
       this.body.add(root);
       this.entity.add(this.body);
-      this.gait = window.creepyGait?.create(performance.now());
+      this.gait = window.creepyGait?.create(0);
       // Luz fraca junto da entidade para ela se destacar na imagem escura.
       const rim = new THREE.PointLight('#d8c8ff', 2.6, 3.5, 1.5);
       rim.position.set(0.4, 1.6, 0.8);
@@ -460,17 +462,21 @@ AFRAME.registerComponent('entity-tv', {
 
     // A entidade vem do fundo do corredor até perto da câmera e recomeça.
     if (this.entity) {
-      // Anda em zigue-zague: o corpo vira para a direção do passo.
+      // Anda em velocidade constante, num zigue-zague leve; o corpo vira
+      // suavemente para a direção do passo.
       const sway = Math.sin(time * 0.0021);
-      const pose = this.gait
-        ? window.creepyGait.update(this.gait, time, elapsed * 1000, { moving: true, targetYaw: Math.cos(time * 0.0021) * 0.45 })
-        : null;
-      if (!pose?.frozen) this.walkZ += TV_WALK_SPEED * elapsed * (pose?.catchUp ?? 1);
+      const swayVelocity = Math.cos(time * 0.0021) * 0.0021 * 0.25 * 1000;
+      this.walkZ += TV_WALK_SPEED * elapsed;
       if (this.walkZ > TV_CORRIDOR.near) this.walkZ = TV_CORRIDOR.far;
       this.entity.position.set(sway * 0.25, 0, this.walkZ);
+      const pose = this.gait
+        ? window.creepyGait.update(this.gait, elapsed * 1000, {
+          speed: Math.hypot(TV_WALK_SPEED, swayVelocity),
+          targetYaw: Math.atan2(swayVelocity, TV_WALK_SPEED),
+        })
+        : null;
       if (pose) window.creepyGait.apply(this.body, pose);
-      // Corrida de zumbi mais lenta, no ritmo do passo da câmera.
-      if (this.mixer && !pose?.frozen) this.mixer.update(elapsed * 0.7);
+      if (this.mixer && pose) this.mixer.update(pose.animSeconds);
     }
     this.flicker.forEach((light, index) => {
       light.intensity = index === 1 && Math.random() < 0.3 ? 0.15 : 1.4;

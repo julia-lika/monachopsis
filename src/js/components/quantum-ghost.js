@@ -14,9 +14,9 @@ const LIMBO_RETURN_HOLD_MS = 3000;
 const MAX_GHOST_MESH_EXTENT = 30;
 // O GLB tem 1,77 m com a origem nos pés; um pouco maior que o jogador assusta mais.
 const SKIN_STEALER_SCALE = 1.1;
-// Velocidade da corrida de zumbi (o ciclo do arquivo tem ~0,46 s): de longe ela
-// anda mais devagar, caçando corre no ritmo original.
-const RUN_TIME_SCALE = { chase: 0.7, hunt: 1 };
+// Troca de ritmo (longe/caçando, parada/andando) sem solavanco: a velocidade
+// chega na nova em ~0,35 s.
+const SPEED_SMOOTH_MS = 350;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
 const FROZEN_SPAWN_CELLS = 8;
@@ -78,6 +78,8 @@ AFRAME.registerComponent('quantum-ghost', {
     this.body.appendChild(model);
     this.el.appendChild(this.body);
     this.gait = window.creepyGait?.create(0);
+    // Velocidade atual em m/ms (suavizada).
+    this.speed = 0;
 
     // Exploração livre (window.quantumPlayer.frozen): ela nasce a meio caminho,
     // para o jogador cruzar com ela parada no corredor.
@@ -245,32 +247,44 @@ AFRAME.registerComponent('quantum-ghost', {
     const pace = shared.difficulty || {};
     const hunting = window.quantumPhysics.cellDistance(this.cell, player) <= (pace.huntRadius ?? HUNT_RADIUS_CELLS);
     const interval = hunting ? (pace.huntMs ?? HUNT_INTERVAL_MS) : (pace.chaseMs ?? CHASE_INTERVAL_MS);
-    if (shared.active && time > this.holdUntil && time - this.lastStep > interval) {
+    // Anda sem parar de célula em célula: a velocidade média é a de sempre
+    // (uma célula por intervalo), mas constante. Ao chegar no centro de uma
+    // célula ela já escolhe a próxima e segue com o que sobrou do passo, em vez
+    // de esperar o próximo intervalo parada.
+    const dt = Math.min(100, delta);
+    const canMove = shared.active && time > this.holdUntil;
+    const targetSpeed = canMove ? world.cellSize / interval : 0;
+    this.speed += (targetSpeed - this.speed) * (1 - Math.exp(-dt / SPEED_SMOOTH_MS));
+    const position = this.el.object3D.position;
+    const before = this.toGhost.copy(position);
+    let travel = this.speed * dt;
+    for (let guard = 0; travel > 0 && guard < 4; guard += 1) {
+      const goal = window.quantumPhysics.cellToWorld(world, this.cell.x, this.cell.z);
+      this.target.set(goal.x, 0, goal.z);
+      const remaining = position.distanceTo(this.target);
+      if (remaining > travel) {
+        position.lerp(this.target, travel / remaining);
+        break;
+      }
+      position.copy(this.target);
+      travel -= remaining;
+      if (!canMove) break;
+      const from = this.cell;
       this.lastStep = time;
       this.step(player);
+      if (this.cell.x === from.x && this.cell.z === from.z) break;
     }
-
-    // Anda em velocidade constante até a próxima célula (sem o atraso do lerp).
-    const goal = window.quantumPhysics.cellToWorld(world, this.cell.x, this.cell.z);
-    this.target.set(goal.x, 0, goal.z);
-    const position = this.el.object3D.position;
-    const remaining = position.distanceTo(this.target);
-    const moving = remaining > 0.02;
+    const moved = position.distanceTo(before);
+    const moving = moved > 1e-4;
     // Vira o corpo para onde anda; parada, encara o jogador.
     const look = moving ? this.target : this.data.player.object3D.position;
     const targetYaw = Math.atan2(look.x - position.x, look.z - position.z);
     const pose = this.gait
-      ? window.creepyGait.update(this.gait, time, delta, { moving, targetYaw, pace: hunting ? 1.35 : 1 })
+      ? window.creepyGait.update(this.gait, dt, { speed: dt > 0 ? (moved / dt) * 1000 : 0, targetYaw })
       : null;
     if (pose) window.creepyGait.apply(this.body.object3D, pose);
-    // Corrida de zumbi só enquanto anda; nas congeladas ela trava no meio do passo.
-    if (this.mixer && moving && !pose?.frozen) {
-      this.mixer.update((delta / 1000) * (hunting ? RUN_TIME_SCALE.hunt : RUN_TIME_SCALE.chase));
-    }
-    // Congelada súbita: não sai do lugar; depois arranca para recuperar.
-    const stepLength = pose?.frozen ? 0 : (world.cellSize / interval) * delta * 1.15 * (pose?.catchUp ?? 1);
-    if (remaining <= stepLength) position.copy(this.target);
-    else if (stepLength > 0) position.lerp(this.target, stepLength / remaining);
+    // A corrida avança no ritmo do deslocamento; parada, desacelera até parar.
+    if (this.mixer && pose) this.mixer.update(pose.animSeconds);
 
     const headWorld = this.data.player.object3D.position;
     const ghostEyes = this.el.object3D.position.clone().setY(headWorld.y);
