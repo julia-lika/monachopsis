@@ -806,6 +806,8 @@ AFRAME.registerComponent('operator-corridor', {
     timers.splice(0).forEach((id) => window.clearTimeout(id));
     const later = (ms, fn) => timers.push(window.setTimeout(fn, ms));
     this.preloadSound('bloom-scare', OPIA_SCREAM);
+    // O explorador fica sabendo que o operador foi pego (coop-explorer.js).
+    window.coopOperator?.operatorCaught?.('opia');
     // 1) Apagão: as luzes morrem e ela fica parada na porta, tremendo.
     this.blackoutUntil = now + OPIA_STARE_MS;
     this.shakeOffset = this.shakeOffset || new THREE.Vector3();
