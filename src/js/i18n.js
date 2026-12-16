@@ -110,7 +110,7 @@
       if (found != null) return lead + (sym[1] || '') + found + (sym[3] || '') + trail;
     }
     // Várias linhas, ou partes juntadas com " — ", " · ", " // ", " | ".
-    for (const sep of ['\n', ' — ', ' · ', ' // ', ' | ', ': ']) {
+    for (const sep of ['\n', ' — ', ' · ', ' // ', ' | ', ': ', ', ']) {
       if (!body.includes(sep)) continue;
       const pieces = body.split(sep);
       const out = pieces.map((piece) => core(piece, depth + 1));

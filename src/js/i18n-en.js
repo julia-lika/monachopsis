@@ -986,6 +986,31 @@
   "INVENÇÃO DO JOGO": "GAME INVENTION",
   "• A entidade, a sanidade e a energia\n• As paredes que piscam\n• O tempo e o raio para um trecho mudar\n• Montar as salas a partir do código": "• The entity, sanity and energy\n• The flickering walls\n• The time and radius for a section to change\n• Building the rooms from the code",
   "Boa sorte, agente. A porta amarela no fundo do salão leva ao ANDAR 01.": "Good luck, agent. The yellow door at the back of the hall leads to FLOOR 01.",
+
+  // ---------- Avisos que faltavam (lobby, relógio, rede do duo) ----------
+  "ARQUIVO {} DE {} — {}. {}": "FILE {} OF {} — {}. {}",
+  "SEM Q-LINK — Pegue o relógio na mesa do lobby.": "NO Q-LINK — Take the watch from the lobby table.",
+  "O OPERADOR ESTÁ USANDO ENERGIA — A porta e a luz dele puxam da mesma reserva do seu visor.": "THE OPERATOR IS USING ENERGY — Their door and light draw from the same reserve as your visor.",
+  "PeerJS não carregou": "PeerJS didn't load",
+  "PeerJS não carregou (sem internet?)": "PeerJS didn't load (no internet?)",
+  "PROCURANDO A SALA (TESTE LOCAL)": "LOOKING FOR THE ROOM (LOCAL TEST)",
+  "PROCURANDO A SALA": "LOOKING FOR THE ROOM",
+  "teste local não tem voz": "local test has no voice",
+  "sem getUserMedia": "no getUserMedia",
+  "clique na página para liberar o áudio": "click the page to enable audio",
+  "EXPLORADOR TENTANDO CONECTAR — {}": "EXPLORER TRYING TO CONNECT — {}",
+  "CHAMANDO A SALA — {}": "CALLING THE ROOM — {}",
+  "CONECTADO PELO SERVIDOR (a rede bloqueou a conexão direta; pode haver um pouco de atraso)": "CONNECTED THROUGH THE SERVER (the network blocked the direct connection; there may be a little delay)",
+  "este navegador não toca voz pelo servidor": "this browser can't play voice through the server",
+  "A REDE BLOQUEOU A CONEXÃO DIRETA — tentando pelo servidor de pareamento...": "THE NETWORK BLOCKED THE DIRECT CONNECTION — trying through the pairing server...",
+  "aguardando a permissão do microfone": "waiting for microphone permission",
+  "microfone negado: você ouve, mas não fala": "microphone denied: you can hear, but not talk",
+  "TENTANDO PELO SERVIDOR — o operador ainda não respondeu, esperando mais 20 s": "TRYING THROUGH THE SERVER — the operator hasn't answered yet, waiting 20 more s",
+  "CHAMANDO A SALA — a rota está demorando, esperando mais 20 s": "CALLING THE ROOM — the route is taking a while, waiting 20 more s",
+  "código de sala em uso": "room code already in use",
+  "A CONEXÃO COM O SERVIDOR DE PAREAMENTO CAIU — reconectando...": "THE CONNECTION TO THE PAIRING SERVER DROPPED — reconnecting...",
+  "CONECTANDO...": "CONNECTING...",
+  "ENTRAR COMO EXPLORADOR": "ENTER AS EXPLORER",
   };
   if (window.i18n) window.i18n.register(EN);
   else (window.I18N_PENDING = window.I18N_PENDING || []).push(EN);
