@@ -473,7 +473,7 @@ const ENDING_STEPS = [
   { text: 'VOCÊ ESCAPOU DAS BACKROOMS.', color: '#fff4d6', ms: 4000 },
   { text: 'A AGENTE NÃO TEVE A MESMA SORTE.\nELA AINDA ESTÁ LÁ EMBAIXO.\nE A ENTIDADE AGORA SABE O SEU NOME.', color: '#ff5a4f', ms: 5500 },
   {
-    text: 'MONACHOPSIS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, jake25916, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\n\nobrigada por jogar',
+    text: 'MONACHOPSIS\num jogo de Júlia Lika Ishikawa\n\nos andares nasceram de medições reais do ibm_fez\nmodelos 3D: OHR3D, jake25916, CrZ, PSX Liminal Kit, Oxygen\ntexturas: Yasu // sons: godbi_3, arcaneaxolotl, moodmode\nsom do Skin Stealer: Escape the Backrooms (Fancy Games), via Voicemod\n\nobrigada por jogar',
     color: '#f4dda1',
     ms: 7500,
     credits: true,
@@ -1751,14 +1751,14 @@ let lateFloorsMusic = null;
 // Alta o bastante para ficar por cima dos efeitos sonoros (passos, criaturas, noclip).
 const LATE_MUSIC_VOLUME = 0.8;
 // Solo e explorador do duo (normal e vertical slice): o Skin Stealer chegando perto
-// toca o mesmo som da criatura do corredor do operador, mais alto quanto mais
-// perto ela está (até ~7 m).
+// toca o som de perseguição dele (Escape the Backrooms, via Voicemod; créditos em
+// assets/README.md), mais alto quanto mais perto ele está (até ~7 m).
 const MONSTER_NEAR_CELLS = 6.5;
 let monsterNearSound = null;
 function updateMonsterNear() {
   const distance = window.quantumPlayer?.ghost?.distance ?? Infinity;
   const near = (soloCampaign() || coop()) && isActive() && game.current.floor > 0 && distance < MONSTER_NEAR_CELLS;
-  if (near && !monsterNearSound) monsterNearSound = new SeamlessLoop('assets/audio/partygoer-approach.mp3', 0);
+  if (near && !monsterNearSound) monsterNearSound = new SeamlessLoop('assets/audio/skin-stealer-chase.mp3', 0);
   if (!monsterNearSound) return;
   if (near) {
     const t = 1 - distance / MONSTER_NEAR_CELLS;

@@ -190,6 +190,15 @@ Provided by the project owner (original file names kept as reference):
 - `audio/partygoer-approach.mp3`: "creature screams in the distance"
   (distancingmyselffromthis, 223558). Plays while the partygoer walks down the
   operator's corridor.
+- `audio/skin-stealer-chase.mp3`: "skinstealer chase | escape the backrooms"
+  from the Voicemod sound library, provided by the project owner. Loops louder
+  as the Skin Stealer gets closer (single player and duo explorer); converted
+  to mono, +5 dB with a limiter. The sound comes from the game Escape the
+  Backrooms (Fancy Games). **Rights: not cleared.** It is a sound from a
+  commercial game, re-uploaded to Voicemod by a user, with no license that
+  covers redistribution or public demos; credited in the game's ending
+  credits. Replace it before any public build or publication (CHI) unless
+  Fancy Games gives permission.
 - `audio/walls-closing.mp3`: "high tension retro monster sfx" (kuzu420, 627754).
   Plays for the explorer when the AI starts closing walls around them.
 - `audio/sanity-jumpscare.mp3`: "backrooms smiler jumpscare" (unr3al_backr00ms,
