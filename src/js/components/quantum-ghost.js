@@ -30,13 +30,6 @@ const GHOST_RUN_FACTOR = 1;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
 const FROZEN_SPAWN_CELLS = 8;
-// Silhueta do Visor Zeta através das paredes: lilás, pulsando devagar, um
-// pouco mais fraca de longe (mas nunca some).
-const XRAY_COLOR = '#c44dff';
-const XRAY_PULSE_MS = 1400;
-const XRAY_NEAR_OPACITY = 0.6;
-const XRAY_FAR_OPACITY = 0.45;
-const XRAY_FADE_CELLS = 20;
 
 AFRAME.registerComponent('quantum-ghost', {
   schema: {
@@ -56,14 +49,12 @@ AFRAME.registerComponent('quantum-ghost', {
     model.setAttribute('scale', `${SKIN_STEALER_SCALE} ${SKIN_STEALER_SCALE} ${SKIN_STEALER_SCALE}`);
     model.addEventListener('model-loaded', () => {
       this.parts = [];
-      this.xrayMeshes = [];
       const mesh = model.getObject3D('mesh');
       const clip = mesh?.animations?.[0];
       if (clip) {
         this.mixer = new THREE.AnimationMixer(mesh);
         this.mixer.clipAction(clip).play();
       }
-      const xrayTargets = [];
       model.object3D.traverse((object) => {
         if (!object.isMesh || object.userData.xray) return;
         // Malha com esqueleto: a caixa da pose de repouso não acompanha a corrida.
@@ -87,26 +78,16 @@ AFRAME.registerComponent('quantum-ghost', {
           material.blending = THREE.NormalBlending;
           this.parts.push(material);
         });
-        xrayTargets.push(object);
       });
       // Cópia da malha (mesmo esqueleto, então corre junto) que o Visor Zeta
       // desenha por cima das paredes.
-      xrayTargets.forEach((object) => this.addXray(object));
+      this.xray.attach(model.object3D);
       this.lookKey = null;
       this.updateLook(0, window.quantumPlayer?.visor, Infinity);
     });
     this.parts = [];
-    this.xrayMeshes = [];
-    this.xrayMaterial = new THREE.MeshBasicMaterial({
-      color: XRAY_COLOR,
-      transparent: true,
-      opacity: XRAY_NEAR_OPACITY,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-    });
+    // Silhueta através das paredes com o Visor Zeta (visor-xray.js).
+    this.xray = window.visorXray.create();
     // Corpo: pivô no chão que gira para onde anda e faz o andar assustador.
     this.body = document.createElement('a-entity');
     this.body.appendChild(model);
@@ -158,33 +139,7 @@ AFRAME.registerComponent('quantum-ghost', {
     this.el.sceneEl.removeEventListener('entity-enraged', this.onEnraged);
     this.el.sceneEl.removeEventListener('limbo-returned', this.onLimboReturn);
     this.el.sceneEl.removeEventListener('maze-region-shifted', this.onShift);
-    this.xrayMaterial?.dispose();
-  },
-
-  addXray(object) {
-    const xray = object.isSkinnedMesh
-      ? new THREE.SkinnedMesh(object.geometry, this.xrayMaterial)
-      : new THREE.Mesh(object.geometry, this.xrayMaterial);
-    if (object.isSkinnedMesh) xray.bind(object.skeleton, object.bindMatrix);
-    xray.userData.xray = true;
-    xray.position.copy(object.position);
-    xray.quaternion.copy(object.quaternion);
-    xray.scale.copy(object.scale);
-    xray.frustumCulled = false;
-    xray.renderOrder = 999;
-    xray.visible = false;
-    object.parent.add(xray);
-    this.xrayMeshes.push(xray);
-  },
-
-  updateXray(time, visor, distance) {
-    const on = Boolean(visor);
-    this.xrayMeshes.forEach((xray) => { xray.visible = on; });
-    if (!on) return;
-    const far = Number.isFinite(distance) ? Math.min(1, distance / XRAY_FADE_CELLS) : 1;
-    const base = XRAY_NEAR_OPACITY + (XRAY_FAR_OPACITY - XRAY_NEAR_OPACITY) * far;
-    const pulse = 0.8 + 0.2 * Math.sin((time / XRAY_PULSE_MS) * Math.PI * 2);
-    this.xrayMaterial.opacity = base * pulse;
+    this.xray?.dispose();
   },
 
   playerCell() {
@@ -401,7 +356,7 @@ AFRAME.registerComponent('quantum-ghost', {
   },
 
   updateLook(time, visor, distance) {
-    this.updateXray(time, visor, distance);
+    this.xray.update(time, visor, distance);
     // Mantém a pele do modelo (textura); o visor soma o brilho violeta.
     const tint = '#ffffff';
     const emissive = visor ? 0.6 : 0;

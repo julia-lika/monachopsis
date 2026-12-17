@@ -72,7 +72,10 @@ AFRAME.registerComponent('water-monster', {
         object.material.emissive.set('#000000');
         object.material.needsUpdate = true;
       });
+      // Visor Zeta: silhueta lilás através das paredes (visor-xray.js).
+      this.xray.attach(this.model.object3D);
     });
+    this.xray = window.visorXray.create();
     this.el.appendChild(this.model);
     // Halo branco em cada olho: aparece através da névoa, como os dois pontos
     // de luz da silhueta (posição dos olhos no modelo, que vai de -1 a 1).
@@ -160,6 +163,7 @@ AFRAME.registerComponent('water-monster', {
     this.el.sceneEl.removeEventListener('maze-world-updated', this.onWorld);
     this.el.sceneEl.removeEventListener('limbo-returned', this.onLimboReturn);
     if (window.quantumPlayer) window.quantumPlayer.waterMonster = null;
+    this.xray?.dispose();
   },
 
   active() {
@@ -325,6 +329,12 @@ AFRAME.registerComponent('water-monster', {
 
   tick(time, delta) {
     if (!this.el.object3D.visible || !this.cell || !this.active()) return;
+    {
+      const head = this.data.player.object3D.getWorldPosition(this.headPosition);
+      const p = this.el.object3D.position;
+      const cells = Math.hypot(head.x - p.x, head.z - p.z) / (window.quantumWorld?.cellSize || 1.8);
+      this.xray.update(time, window.quantumPlayer?.visor, cells);
+    }
     // Exploração livre: paralisado no meio da piscina, cabeça e ombros para
     // fora da água, sem nadar, sem relâmpagos e sem tirar sanidade.
     if (window.quantumPlayer?.frozen) {
