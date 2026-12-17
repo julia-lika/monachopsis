@@ -40,7 +40,7 @@ AFRAME.registerComponent('player-locomotion', {
     swingDeadzone: { type: 'number', default: 0.35 },
     swingGain: { type: 'number', default: 1.5 },
     maxSwingSpeed: { type: 'number', default: 2.6 },
-    // Quanto o balanço dos braços acelera a marcha (sem passos, braços não andam).
+    // (Não usado desde a corrida do VR; ver computeSwingSpeed.)
     armBoost: { type: 'number', default: 0.5 },
     runMultiplier: { type: 'number', default: 1.9 },
     // Marcha no lugar: velocidade vertical média da cabeça acima da zona morta.
@@ -210,8 +210,12 @@ AFRAME.registerComponent('player-locomotion', {
         Math.max(0, swing - this.data.swingDeadzone) * this.data.swingGain * oneHandPenalty
       );
     }
+    // Corrida no VR (o Shift do PC): marchar anda; marchar balançando os braços
+    // com força corre, até o mesmo runMultiplier do teclado (~5,4 m/s nas
+    // Backrooms), para dar para fugir do Skin Stealer caçando (~4,2 m/s).
+    const armRun = Math.min(1, target / this.data.maxSwingSpeed);
     target = step > 0 && !gestures?.isBusy()
-      ? Math.min(this.data.maxSwingSpeed, step + target * this.data.armBoost)
+      ? Math.min(this.data.maxStepSpeed, step) * (1 + (this.data.runMultiplier - 1) * armRun)
       : 0;
 
     const smoothing = Math.min(1, dt * (target > this.swingSpeed ? 5 : 3));
@@ -255,7 +259,10 @@ AFRAME.registerComponent('player-locomotion', {
       // Fallback para controles: analógico esquerdo para frente/trás.
       const stickY = tracker.hands.left.thumbstick.y;
       if (Math.abs(stickY) > 0.25) {
-        move.addScaledVector(this.forward, -stickY * this.data.keyboardSpeed * 0.7 * land * dt);
+        // Analógico até ~60% anda (0,7x); empurrado até o fim, corre como o Shift.
+        const push = Math.min(1, (Math.abs(stickY) - 0.25) / 0.75);
+        const pace = 0.7 + (this.data.runMultiplier - 0.7) * Math.max(0, (push - 0.6) / 0.4);
+        move.addScaledVector(this.forward, -Math.sign(stickY) * push * this.data.keyboardSpeed * pace * land * dt);
       }
     }
 
