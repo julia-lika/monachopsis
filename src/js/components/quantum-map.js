@@ -2,7 +2,7 @@ import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, build
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
 import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
 import { slicePathCells } from '../coop/slice-path.js?v=lugar1';
-import { pickSafePlace, safePlaceArea } from '../safe-place.js?v=lugar1';
+import { SAFE_PLACE, pickSafePlace, safePlaceArea, safePlaceScale } from '../safe-place.js?v=lugar1';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;
@@ -286,6 +286,8 @@ AFRAME.registerComponent('quantum-map', {
 
     this.el.replaceChildren();
     this.clearStaticMeshes();
+    // O lugar seguro do andar anterior deixa de valer (addSavePoint publica o novo).
+    window.quantumSafePlace = null;
     // Andar 0 = lobby de treinamento (sala fixa); os outros vêm do bitstring.
     const lobby = this.data.floor === 0 && typeof window.generateLobbyMap === 'function';
     // Duo: o lobby do operador tem a porta do corredor no lugar da sala de treino.
@@ -668,7 +670,19 @@ AFRAME.registerComponent('quantum-map', {
     const point = document.createElement('a-entity');
     point.setAttribute('position', `${origin + cell.x * cellSize} 0 ${origin + cell.z * cellSize}`);
     point.setAttribute('rotation', `0 ${turn * 90} 0`);
-    point.setAttribute('save-point', { span: cell.span || 1, cellSize, wallHeight: this.mapInfo?.height || 2.8 });
+    const wallHeight = this.mapInfo?.height || 2.8;
+    point.setAttribute('save-point', { span: cell.span || 1, cellSize, wallHeight });
+    // As entidades não entram no canteiro (quantum-ghost.js, water-monster.js)
+    // e, com o jogador dentro dele, não tiram sanidade.
+    const span = cell.span || 1;
+    const radius = (SAFE_PLACE.width / 2) * safePlaceScale(span, cellSize, wallHeight);
+    const center = { x: origin + cell.x * cellSize, z: origin + cell.z * cellSize };
+    window.quantumSafePlace = {
+      center,
+      radius,
+      cells: new Set(safePlaceArea(cell, span).map((c) => `${c.x},${c.z}`)),
+      contains: (x, z, margin = 0) => Math.hypot(x - center.x, z - center.z) <= radius + margin,
+    };
     point.dataset.savePoint = `${cell.x},${cell.z}`;
     point.id = 'save-point';
     this.el.appendChild(point);

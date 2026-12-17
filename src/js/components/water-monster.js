@@ -350,7 +350,11 @@ AFRAME.registerComponent('water-monster', {
     const player = this.playerCell();
     const playing = Boolean(window.quantumPlayer?.active);
     const cellGap = Math.hypot(player.x - this.cell.x, player.z - this.cell.z);
-    const hunting = playing && cellGap <= this.data.senseCells;
+    // Jogador dentro do LUGAR SEGURO (save-point.js): ele perde o rastro e
+    // não encosta (o canteiro já fica fora da água; isto cobre a borda).
+    this.data.player.object3D.getWorldPosition(this.headPosition);
+    const sheltered = Boolean(window.quantumSafePlace?.contains(this.headPosition.x, this.headPosition.z, 0.15));
+    const hunting = playing && !sheltered && cellGap <= this.data.senseCells;
 
     if (!this.target) this.target = this.chooseNext(hunting, player);
     const position = this.el.object3D.position;
@@ -435,8 +439,8 @@ AFRAME.registerComponent('water-monster', {
 
     if (window.quantumPlayer) {
       // touching: encostou no jogador (e não está mergulhando para sumir).
-      const touching = gap < this.data.touchRadius && this.dive < 0.5;
-      window.quantumPlayer.waterMonster = playing ? { distance: gap, risen: Math.max(0, this.rise - this.dive), touching } : null;
+      const touching = !sheltered && gap < this.data.touchRadius && this.dive < 0.5;
+      window.quantumPlayer.waterMonster = playing && !sheltered ? { distance: gap, risen: Math.max(0, this.rise - this.dive), touching } : null;
     }
   },
 
