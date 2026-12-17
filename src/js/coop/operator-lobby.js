@@ -5,7 +5,7 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1-lugar2';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=semrotulo1';
-import { MEASURED_LINE, drawRegionOverlay, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps5';
+import { MEASURED_LINE, drawChips, drawRegionOverlay, regionsWithBits, replayAt, replayCaption } from '../qps-quantum-view.js?v=qps6';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1-lugar2';
@@ -635,20 +635,30 @@ AFRAME.registerComponent('operator-lobby', {
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     const playing = host.playing();
-    // Visão quântica: cada área do mapa pintada com o que o qubit dela sorteou
-    // (verde-água = corredores, âmbar = sala aberta), sem rótulos.
+    // Visão quântica (como no QPS do solo): embaixo do mapa, as 12 moedas
+    // (qubits), ligadas à área onde o explorador está; cada área pintada com o
+    // que o qubit dela sorteou (verde-água = corredores, âmbar = sala aberta).
+    // O mapa encolhe um pouco (760 -> 690) para caber a fileira.
     const quantum = operatorQuantum(state, { linked, playing });
-    const mapSize = 760;
+    const mapSize = quantum ? 690 : 760;
+    let timeline = null;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [], regionGrid: !quantum }, now);
     let focusRegion = null;
     if (quantum) {
       focusRegion = nearestRegionOf(quantum.regions, state.explorer);
-      // Fase nova: as áreas se pintam uma por uma (replay do sorteio) e param.
+      const focus = focusRegion ? focusRegion.qubit : null;
+      // Fase nova (ele entrou): as moedas giram e param uma por uma (replay do
+      // sorteio), uma vez só.
       if (this.qpsBits !== state.bitstring) this.qpsReplayStart = now;
       this.qpsBits = state.bitstring;
+      timeline = replayAt(now - this.qpsReplayStart);
+      const anchors = drawChips(ctx, {
+        x: 20, y: 20 + mapSize + 12, w: mapSize, h: 56, bits: quantum.bits, focus, timeline,
+        flash: NO_FLASH, now, hits: null,
+      });
       drawRegionOverlay(ctx, {
-        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size,
-        focus: focusRegion ? focusRegion.qubit : null, timeline: replayAt(now - this.qpsReplayStart),
+        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size, focus, timeline, now, anchors,
+        linkY: 20 + mapSize + 6, anchorSide: 'top', hits: null,
       });
     } else {
       this.qpsBits = null;
@@ -689,7 +699,7 @@ AFRAME.registerComponent('operator-lobby', {
     }
 
     // Painel lateral no estilo do menu: VT323 com aberração cromática, só o essencial.
-    const x = 806;
+    const x = mapSize + 46;
     const w = CANVAS_W - x - 20;
     let y = 40;
     ctx.textAlign = 'left';
@@ -703,7 +713,13 @@ AFRAME.registerComponent('operator-lobby', {
     // Visão quântica: uma frase fixa sobre de onde vem o mapa (as cores das
     // áreas estão na legenda).
     if (quantum) {
-      line(MEASURED_LINE, 26, 'rgba(244, 244, 240, 0.75)', 1.1, 1);
+      // Durante o replay, as duas frases das moedas (as mesmas do solo); depois, a frase fixa.
+      if (timeline && timeline.phase !== 'done') {
+        line('▶ COMO ESTE ANDAR FOI SORTEADO', 26, '#39ff88', 1.1, 1);
+        replayCaption(timeline.phase).forEach((text, index) => line(text, index === 0 ? 28 : 24, index === 0 ? '#f4f4f0' : 'rgba(244, 244, 240, 0.7)', 1.1, 1));
+      } else {
+        line(MEASURED_LINE, 26, 'rgba(244, 244, 240, 0.75)', 1.1, 1);
+      }
       y += 6;
     }
     // Onde estão ele, a saída e os itens aparece só no mapa (sem a lista de células).
@@ -967,6 +983,7 @@ const LEGEND = [
 ];
 
 // Telão com a visão quântica: as cores dos bits entram na legenda.
+const NO_FLASH = Array(12).fill(0);
 const QUANTUM_LEGEND = [
   ...LEGEND,
   ['region', '#4fe8d4', 'Corredores'],
