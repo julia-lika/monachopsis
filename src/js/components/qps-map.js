@@ -10,11 +10,11 @@
 // Desktop: M abre/fecha um painel fixo na tela.
 // Duo: o explorador não tem QPS; com o visor ligado, o visor mede no lugar dele.
 const CANVAS_WIDTH = 600;
-// Mais alto que antes: o painel agora traz o circuito e os 12 resultados em cima do mapa.
-const CANVAS_HEIGHT = 980;
+// Um pouco mais alto que o mapa sozinho: em cima dele vêm as duas linhas do sorteio do andar.
+const CANVAS_HEIGHT = 840;
 const MAP_PANEL_WIDTH = 0.2;
 const MAP_PANEL_HEIGHT = (MAP_PANEL_WIDTH * CANVAS_HEIGHT) / CANVAS_WIDTH;
-// 100 ms: as animações curtas do circuito precisam de ~10 quadros por segundo.
+// 100 ms: o replay do sorteio (áreas se pintando) precisa de ~10 quadros por segundo.
 const MAP_REDRAW_MS = 100;
 const MAP_GREEN = '#39ff88';
 const MAP_DIM = 'rgba(244, 244, 240, 0.58)';
@@ -56,7 +56,6 @@ AFRAME.registerComponent('qps-map', {
     this.hover = null;
     this.pinned = null;
     this.hits = [];
-    this.flash = Array(12).fill(0);
     this.lastBits = null;
     // Começo do replay do sorteio (andar novo ou clique em REVER); null = parado no resultado.
     this.replayStart = null;
@@ -359,29 +358,23 @@ AFRAME.registerComponent('qps-map', {
 
     const size = memory.cells.length;
     const player = this.playerCell();
-    const inVr = Boolean(this.el.parentEl?.components['xr-hands']?.inVr);
-    // Visão quântica simples: como os 12 qubits sortearam o andar, as 12 "moedas"
-    // e a ligação com as áreas do mapa. Só nos andares (o lobby não tem 12 regiões).
+    // Visão quântica simples: uma frase fixa (tudo foi medido antes, num computador
+    // quântico) e cada área do mapa pintada com o bit do seu qubit (0 corredores,
+    // 1 sala aberta). Só nos andares (o lobby não tem 12 regiões).
     const view = window.qpsQuantumView;
     const quantum = view ? this.quantumData() : null;
     const now = performance.now();
     let top = pad + 84;
     let focus = { qubit: null, source: null };
-    let strip = null;
     let timeline = null;
     if (quantum) {
       const here = player ? view.regionAtCell(quantum.regions, Math.round(player.x), Math.round(player.z)) : null;
       focus = view.pickFocus({ hover: this.hover, pinned: this.pinned, here: here ? here.qubit : null });
-      this.flash = view.nextFlash(this.lastBits, quantum.bits, this.flash, now);
       // Andar novo (ou primeira vez que o QPS vê este andar): toca o replay uma vez.
       if (!this.lastBits || this.lastBits.join('') !== quantum.bits.join('')) this.replayStart = now;
       this.lastBits = quantum.bits;
       timeline = view.replayAt(this.replayStart === null ? null : now - this.replayStart);
-      strip = view.drawPlainStrip(ctx, {
-        x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, focus: focus.qubit, timeline,
-        flash: this.flash, now, hits: this.hits, replayHint: inVr ? null : 'CLIQUE: REVER',
-      });
-      top = strip.bottom + 16;
+      top = view.drawMeasuredLine(ctx, { x: pad, y: top + 4, w: width - pad * 2, hits: this.hits }) + 10;
     } else {
       this.lastBits = null;
     }
@@ -437,8 +430,7 @@ AFRAME.registerComponent('qps-map', {
 
     if (quantum) {
       view.drawRegionOverlay(ctx, {
-        regions: quantum.regions, left, top, cell, focus: focus.qubit, timeline,
-        now, anchors: strip.anchors, linkY: top - 8, hits: this.hits,
+        regions: quantum.regions, left, top, cell, focus: focus.qubit, timeline, hits: this.hits,
       });
     }
 

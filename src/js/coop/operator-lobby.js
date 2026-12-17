@@ -5,7 +5,7 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1-lugar2';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=qps1';
-import { drawChips, drawRegionOverlay, nextFlash, operatorReadout, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps3';
+import { MEASURED_LINE, drawRegionOverlay, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps4';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1-lugar2';
@@ -640,32 +640,24 @@ AFRAME.registerComponent('operator-lobby', {
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     const playing = host.playing();
-    // Com a visão quântica o mapa encolhe um pouco (760 -> 690) para caber,
-    // embaixo dele, uma fileira com os 12 qubits (A1..C4 e o 0 ou 1 de cada
-    // área), ligada à área onde o explorador está.
+    // Visão quântica: cada área do mapa pintada com o que o qubit dela sorteou
+    // (verde-água = corredores, âmbar = sala aberta), com o rótulo A1..C4.
     const quantum = operatorQuantum(state, { linked, playing });
-    const mapSize = quantum ? 690 : 760;
+    const mapSize = 760;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [], regionGrid: !quantum }, now);
     let focusRegion = null;
     if (quantum) {
       focusRegion = nearestRegionOf(quantum.regions, state.explorer);
-      const focus = focusRegion ? focusRegion.qubit : null;
-      this.qpsFlash = nextFlash(this.qpsLastBits, quantum.bits, this.qpsFlash || Array(12).fill(0), now);
-      // Fase nova: o sorteio do andar toca uma vez e para no resultado.
-      if (!this.qpsLastBits || this.qpsLastBits.join('') !== quantum.bits.join('')) this.qpsReplayStart = now;
-      this.qpsLastBits = quantum.bits;
-      const timeline = replayAt(now - this.qpsReplayStart);
-      const labels = new Map(quantum.regions.map((region) => [region.qubit, region.label]));
-      const anchors = drawChips(ctx, {
-        x: 20, y: 20 + mapSize + 12, w: mapSize, h: 56, bits: quantum.bits, focus, timeline,
-        flash: this.qpsFlash, now, labelOf: (q) => labels.get(q),
-      });
+      // Fase nova: as áreas se pintam uma por uma (replay do sorteio) e param.
+      if (this.qpsBits !== state.bitstring) this.qpsReplayStart = now;
+      this.qpsBits = state.bitstring;
       drawRegionOverlay(ctx, {
-        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size, focus, timeline, now, anchors,
-        linkY: 20 + mapSize + 6, anchorSide: 'top', labelOf: (region) => region.label,
+        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size,
+        focus: focusRegion ? focusRegion.qubit : null, timeline: replayAt(now - this.qpsReplayStart),
+        labelOf: (region) => region.label,
       });
     } else {
-      this.qpsLastBits = null;
+      this.qpsBits = null;
     }
     // Sem o explorador no jogo, o código da sala ocupa a tela (sem texto atrás).
     const showCode = !playing && !host.limbo;
@@ -703,7 +695,7 @@ AFRAME.registerComponent('operator-lobby', {
     }
 
     // Painel lateral no estilo do menu: VT323 com aberração cromática, só o essencial.
-    const x = mapSize + 46;
+    const x = 806;
     const w = CANVAS_W - x - 20;
     let y = 40;
     ctx.textAlign = 'left';
@@ -715,19 +707,14 @@ AFRAME.registerComponent('operator-lobby', {
     const door = state.doorCandidates[state.door];
     line(menuPhase(state.floor, state.phases), 52, '#f4f4f0', 1.15, 3);
     y += 8;
-    // Visão quântica: em que região ele está, qual qubit decide aquela região e o que saiu.
-    const readout = quantum ? operatorReadout(focusRegion) : null;
-    if (readout) {
-      ctx.font = `34px ${MENU_FONT}`;
-      let rx = x;
-      readout.forEach((part) => {
-        vhs(ctx, part.text, rx, y, 2, part.color);
-        rx += ctx.measureText(part.text).width + 14;
-      });
-      y += 34 * 1.15 + 6;
+    // Visão quântica: uma frase fixa sobre de onde vem o mapa (as cores das
+    // áreas estão na legenda).
+    if (quantum) {
+      line(MEASURED_LINE, 26, 'rgba(244, 244, 240, 0.75)', 1.1, 1);
+      y += 6;
     }
     if (state.kind === 'phase') {
-      if (!readout) line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
+      line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
       line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, DOOR_YELLOW);
       // Quanto tempo a sanidade dele dura no ritmo de agora (o tempo para achar a porta).
       const left = playing ? host.explorerTimeLeft : null;
@@ -784,7 +771,7 @@ AFRAME.registerComponent('operator-lobby', {
     }
 
     // Legenda do mapa, no pé do painel.
-    drawLegend(ctx, x, CANVAS_H - 150, w, quantum ? QUANTUM_LEGEND : LEGEND, quantum ? 3 : 2, quantum ? 26 : 30);
+    drawLegend(ctx, x, CANVAS_H - 150, w, quantum ? QUANTUM_LEGEND : LEGEND, quantum ? 3 : 2, quantum ? 28 : 30);
     this.texture.needsUpdate = true;
   },
 });
@@ -1001,8 +988,8 @@ const LEGEND = [
 // Telão com a visão quântica: as cores dos bits entram na legenda.
 const QUANTUM_LEGEND = [
   ...LEGEND,
-  ['region', '#4fe8d4', '0 Corredores'],
-  ['region', '#ffb23f', '1 Sala aberta'],
+  ['region', '#4fe8d4', 'Corredores'],
+  ['region', '#ffb23f', 'Sala aberta'],
 ];
 
 function drawLegend(ctx, x, y, w, items = LEGEND, columns = 2, size = 30) {
