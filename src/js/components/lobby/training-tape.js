@@ -870,6 +870,34 @@ AFRAME.registerComponent('training-tape', {
     this.el.sceneEl.emit('screen-effect', { type: 'flash', color: '#39ff88', duration: 260, peak: 0.18 });
   },
 
+  // Água de Amêndoa acesa pela fita (explorador): pisca sozinha, com o vídeo
+  // rodando ou parado, até ser bebida ou a fita acabar. Luz forte e garrafa um
+  // pouco maior, depois fraca, duas vezes por segundo.
+  blinkWater() {
+    const bottle = this.revealed?.has('water') && this.data.role !== 'operator'
+      ? document.querySelector('[data-item="almond-water"]:not([data-consumed])')
+      : null;
+    if (!bottle?.object3D) {
+      if (this.waterBlink) {
+        this.waterBlink.light.parent?.remove(this.waterBlink.light);
+        this.waterBlink.object3D.scale.setScalar(this.waterBlink.scale);
+        this.waterBlink = null;
+      }
+      return;
+    }
+    if (this.waterBlink?.object3D !== bottle.object3D) {
+      const light = new THREE.PointLight('#9ff7ff', 0, 2.6, 1.4);
+      light.userData.training = true;
+      light.position.set(0, 0.6, 0);
+      bottle.object3D.add(light);
+      this.waterBlink = { object3D: bottle.object3D, light, scale: bottle.object3D.scale.x || 1, since: performance.now() };
+    }
+    const { object3D, light, scale, since } = this.waterBlink;
+    const lit = Math.floor((performance.now() - since) / 250) % 2 === 0;
+    light.intensity = lit ? 4.5 : 0.4;
+    object3D.scale.setScalar(lit ? scale * 1.15 : scale);
+  },
+
   // O repelente de festas no trecho dele. Explorador: flutuando no escuro, à
   // frente dele. Operador (duo e vertical slice): em cima da mesa dele, ao lado
   // do notebook, piscando (a luz e a lata acendem e apagam).
@@ -939,6 +967,12 @@ AFRAME.registerComponent('training-tape', {
   finish(reason) {
     if (tapeDone[this.data.role]) return;
     tapeDone[this.data.role] = true;
+    // A garrafa para de piscar com o fim da fita.
+    if (this.waterBlink) {
+      this.waterBlink.light.parent?.remove(this.waterBlink.light);
+      this.waterBlink.object3D.scale.setScalar(this.waterBlink.scale);
+      this.waterBlink = null;
+    }
     this.endBlackout();
     this.video.pause();
     this.bed.pause();
@@ -979,6 +1013,7 @@ AFRAME.registerComponent('training-tape', {
     const reading = briefingOpen(this.data.role);
     const turn = this.state === 'waiting' || this.state === 'partner' || this.state === 'ready' || reading;
     const bannerOn = turn || performance.now() < this.checkUntil || this.noticeActive();
+    this.blinkWater();
     this.updateFocus(turn && !bigTextOpen() && Boolean(this.chapter?.check) && !this.passed.has(this.chapter.check), dt);
 
     this.dom.style.display = vr ? 'none' : 'block';
