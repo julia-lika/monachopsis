@@ -44,9 +44,7 @@
         isolation: isolate;
       }
 
-      #start-screen[hidden],
-      #hud[hidden],
-      #phase-telemetry[hidden] {
+      #start-screen[hidden] {
         display: none;
       }
 
@@ -875,22 +873,6 @@
         .dream-whisper span:first-child { opacity: 1; }
       }
 
-      #hud {
-        position: fixed;
-        z-index: 10;
-        top: 18px;
-        left: 20px;
-        pointer-events: none;
-        min-width: 220px;
-        padding: 10px 12px;
-        border-left: 2px solid #b89551;
-        background: rgba(8, 8, 4, 0.58);
-        color: #d8bc75;
-        font: 0.65rem/1.7 "Courier New", monospace;
-        letter-spacing: 0.12em;
-        text-shadow: 0 1px 4px #000;
-      }
-
       /* Q-LINK (H) e mapa do QPS (M) no desktop: painéis fixos na tela. */
       .hud-screen {
         position: fixed;
@@ -931,62 +913,6 @@
           bottom: auto;
           top: 18px;
         }
-      }
-
-      #phase-telemetry {
-        position: fixed;
-        z-index: 10;
-        top: 18px;
-        right: 20px;
-        width: min(310px, 34vw);
-        padding: 12px 14px;
-        border: 1px solid rgba(228, 199, 125, 0.28);
-        border-left: 2px solid #b89551;
-        background: rgba(8, 8, 4, 0.72);
-        color: #d8bc75;
-        font: 0.6rem/1.65 "Courier New", monospace;
-        letter-spacing: 0.08em;
-        text-shadow: 0 1px 4px #000;
-      }
-
-      #phase-telemetry .phase-heading {
-        color: #ffe69b;
-        margin-bottom: 6px;
-      }
-
-      #phase-telemetry .phase-value {
-        color: #f4dda1;
-      }
-
-      #phase-telemetry canvas {
-        display: block;
-        width: 100%;
-        height: auto;
-        margin: 2px 0 4px;
-      }
-
-      #phase-telemetry #qubit-board {
-        width: 72%;
-        margin: 2px auto 4px;
-      }
-
-      #phase-telemetry .phase-caption {
-        color: #a99a6c;
-        font-size: 0.52rem;
-        margin-bottom: 6px;
-      }
-
-      #hud .hud-heading {
-        color: #ffe69b;
-      }
-
-      #hud .hud-value {
-        color: #f4dda1;
-      }
-
-      #phase-telemetry.zeta-visor {
-        border-color: #d8a8ff;
-        box-shadow: 0 0 18px rgba(177, 98, 255, 0.35);
       }
 
       body.phase-shift::after {
@@ -1141,11 +1067,6 @@
         animation: ending-fade 2.4s ease-in forwards;
       }
 
-      body.ending #hud,
-      body.ending #phase-telemetry {
-        visibility: hidden;
-      }
-
       @keyframes ending-fade {
         0% { opacity: 0; background: #fff; }
         30% { opacity: 1; background: #fff; }
@@ -1160,10 +1081,6 @@
         pointer-events: none;
         background: radial-gradient(circle, rgba(200, 0, 20, 0.35) 0%, rgba(40, 0, 2, 0.92) 100%);
         animation: phase-shift-flash 2600ms ease-out;
-      }
-
-      body.zeta-visor #hud {
-        border-left-color: #c44dff;
       }
 
       body.zeta-visor::before {
@@ -1678,31 +1595,6 @@
         #save-hud .save-options button.selected::after { animation: none; }
       }
 
-      /* Painéis de texto do desktop (andar/string medida e circuito): mesma fita. */
-      #hud,
-      #phase-telemetry {
-        border: 2px solid var(--vhs-frame);
-        box-shadow: 0 0 10px rgba(233, 240, 220, 0.2);
-        background: var(--vhs-vignette), var(--vhs-lines), var(--vhs-dots), var(--vhs-bg);
-        color: var(--vhs-dim);
-        font-family: var(--vhs-font);
-        font-size: 1.02rem;
-        line-height: 1.25;
-        letter-spacing: 0.04em;
-        text-shadow: none;
-      }
-      #hud .hud-heading::before,
-      #phase-telemetry .phase-heading::before { content: "/// "; color: #8dff9a; text-shadow: 0 0 6px rgba(141, 255, 154, 0.6); }
-      #hud .hud-heading,
-      #phase-telemetry .phase-heading {
-        color: var(--vhs-ink);
-        font-size: 1.25rem;
-        text-shadow: var(--vhs-ghost-sm);
-      }
-      #hud .hud-value,
-      #phase-telemetry .phase-value { color: var(--vhs-ink); }
-      #phase-telemetry .phase-caption { color: var(--vhs-dim); font-size: 0.92rem; }
-      #phase-telemetry.zeta-visor { border-color: #c9a3ff; box-shadow: 0 0 18px rgba(177, 98, 255, 0.3); }
       .hud-screen { filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.65)); }
 
       /* Telas de passagem (descendo / sanidade perdida): letreiro de fita. */
@@ -1729,7 +1621,7 @@
     <script type="module" src="js/qps-quantum-view.js?v=qps5"></script>
     <script type="module" src="js/components/backrooms-wall.js"></script>
     <script type="module" src="js/start-menu.js?v=idioma1"></script>
-    <script type="module" src="js/phase-zero.js?v=umibozu2-lugar1"></script>
+    <script type="module" src="js/phase-zero.js?v=semhud1-lugar1"></script>
     <script src="js/components/xr-hands.js?v=20261216-maos1"></script>
     <script src="js/components/hand-gestures.js?v=20261216-maos1"></script>
     <script src="js/components/player-locomotion.js?v=20261216-rapido-lugar1"></script>
@@ -1739,7 +1631,7 @@
     <script src="js/components/terminal-panel.js?v=idioma1"></script>
     <script src="js/components/wrist-hud.js?v=idioma1"></script>
     <script src="js/components/qps-map.js?v=qps5"></script>
-    <script src="js/components/visor-hud.js?v=qps5"></script>
+    <script src="js/components/visor-hud.js?v=semhud1"></script>
     <script src="js/components/vr-start-menu.js?v=bandeira1"></script>
     <script src="js/components/door-proximity.js?v=20261203-fnaf1"></script>
     <script src="js/components/lobby/lobby-metal.js?v=luz2"></script>
@@ -1767,7 +1659,6 @@
     <script src="js/components/save-point.js?v=seguro1"></script>
     <script src="js/components/save-hud.js?v=idioma1-lugar1"></script>
     <script type="module" src="js/components/maze-decoherence.js?v=20261125-coop1"></script>
-    <script src="js/qubit-board.js?v=20261207-swim1"></script>
     <script src="js/components/scatter-props.js?v=20261130-pool1"></script>
   </head>
   <body>
@@ -1873,29 +1764,6 @@
     <div id="scare-overlay" aria-live="assertive"></div>
     <div id="eyelid-top" class="eyelid"></div>
     <div id="eyelid-bottom" class="eyelid"></div>
-
-    <div id="hud" hidden>
-      <div id="hud-floor" class="hud-heading">MONACHOPSIS // LOBBY</div>
-      <div>STRING MEDIDA: <span id="hud-bits" class="hud-value">--</span></div>
-      <div id="hud-origin">ORIGEM: --</div>
-    </div>
-
-    <!-- Painel quântico simplificado: o circuito usado e o estado do andar.
-         Sanidade, energia e objetivo ficam no Q-LINK (pulso esquerdo). -->
-    <div id="phase-telemetry" hidden>
-      <div class="phase-heading">CIRCUITO // 12 QUBITS</div>
-      <canvas id="circuit-canvas" width="560" height="250"></canvas>
-      <div class="phase-caption">gira (RY) → amarra em fila (CX) → gira → anel de fase (CZ) → gira → mede</div>
-      <div id="qubit-board-wrap" hidden>
-        <div class="phase-heading">QUBIT → REGIÃO DO ANDAR</div>
-        <canvas id="qubit-board" width="460" height="460"></canvas>
-        <div class="phase-caption">1 = sala aberta // 0 = corredores // bits vizinhos iguais: a parede entre eles some</div>
-        <div id="qubit-board-pool" class="phase-caption" hidden><span style="color:#5a9cf0">■ azul = piscina funda (não dá para andar)</span> // <span style="color:#96c8f5">■ azul-claro = ponte</span></div>
-        <div id="qubit-board-here" class="phase-value">--</div>
-      </div>
-      <div id="phase-door" class="phase-value">PORTA: --</div>
-      <div id="phase-shifts">TRECHOS QUE EVOLUÍRAM: 0</div>
-    </div>
 
     <a-scene
       id="backrooms-scene"
@@ -2024,9 +1892,9 @@
       <a-sky color="#0a0805"></a-sky>
     </a-scene>
 
-    <script src="js/quantum-measurement.js?v=20261203-hud1"></script>
+    <script src="js/quantum-measurement.js?v=semhud1"></script>
     <script type="module" src="js/coop/coop-explorer.js?v=idioma1"></script>
-    <script type="module" src="js/coop/operator-lobby.js?v=qps5-lugar2"></script>
+    <script type="module" src="js/coop/operator-lobby.js?v=semhud1-lugar2"></script>
     <!-- Tutorial do duo: legendas contextuais na parte de baixo da tela. -->
     <script type="module" src="js/coop/coop-tutorial.js?v=itens1"></script>
   </body>

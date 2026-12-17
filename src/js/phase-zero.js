@@ -157,13 +157,6 @@ function createPhaseState(bitstring) {
 
 function cacheElements() {
   [
-    'phase-telemetry',
-    'phase-door',
-    'phase-shifts',
-    'circuit-canvas',
-    'hud-floor',
-    'hud-bits',
-    'hud-origin',
     'quantum-map',
     'desktop-hint',
     'player',
@@ -171,10 +164,6 @@ function cacheElements() {
   ].forEach((id) => {
     elements[id] = document.getElementById(id);
   });
-}
-
-function formatBits(bitstring) {
-  return bitstring.match(/.{1,6}/g)?.join(' ') || bitstring;
 }
 
 function localBitstring() {
@@ -463,7 +452,6 @@ function onAgentFound() {
   window.setTimeout(() => {
     if (isEnraged()) setHint(`CORRA — Ela está atrás de você. Ainda faltam ${CAMPAIGN.finalFloor - CAMPAIGN.agentFloor} andares.`);
   }, 7500);
-  renderTelemetry();
 }
 
 // Último andar: a SAÍDA não fica em superposição. O QPS mede a porta assim
@@ -547,7 +535,6 @@ function escapeBackrooms() {
     setHint(`DE VOLTA AO LOBBY — Você sobreviveu aos 10 andares. EXPLORAÇÃO LIVRE DAS ${FREE_ROAM_MAPS[wonMap].label} LIBERADA no menu inicial (Esc).`);
     transitioning = false;
     window.quantumPlayer.active = isActive();
-    renderTelemetry();
     scene.emit('lobby-entered');
   }, total + 1500);
 }
@@ -600,119 +587,9 @@ function syncMap() {
   elements['backrooms-scene'].setAttribute('data-floor', game.current.floor);
 }
 
-// Painéis do desktop: a string medida do andar, de onde ela veio e o circuito
-// que a produziu. O resto (sanidade, energia, objetivo) fica no Q-LINK.
-function floorOrigin() {
-  if (game.current.floor === LOBBY_FLOOR) return 'ORIGEM: STRING FIXA DE TREINO (LOBBY)';
-  if (new URLSearchParams(location.search).has('live')) return 'ORIGEM: API QUÂNTICA (?live)';
-  const bank = window.quantumBank?.data;
-  if (!bank) return 'ORIGEM: SORTEIO CLÁSSICO (BANCO INDISPONÍVEL)';
-  const entry = window.quantumBank.pickEntry(bank, game.current.floor);
-  const where = window.quantumBank.describeOrigin(entry);
-  return `ORIGEM: ${where} // ${entry.shots} SHOTS GRAVADOS`;
-}
-
-// Desenho do circuito real (backend/quantum_circuit.py), em miniatura:
-// RY em todos, CX em fila, RY, CZ em anel, RY e medição.
-let circuitDrawn = false;
-function drawCircuit() {
-  const canvas = elements['circuit-canvas'];
-  if (!canvas || circuitDrawn) return;
-  circuitDrawn = true;
-  const ctx = canvas.getContext('2d');
-  const { width, height } = canvas;
-  const qubits = 12;
-  const top = 12;
-  const gap = (height - top * 2) / (qubits - 1);
-  const y = (q) => top + q * gap;
-  ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = 'rgba(216, 188, 117, 0.45)';
-  ctx.lineWidth = 1.5;
-  for (let q = 0; q < qubits; q += 1) {
-    ctx.beginPath();
-    ctx.moveTo(28, y(q));
-    ctx.lineTo(width - 10, y(q));
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#a99a6c';
-  ctx.font = '12px "Courier New", monospace';
-  ctx.textBaseline = 'middle';
-  for (let q = 0; q < qubits; q += 1) ctx.fillText(`q${q}`, 0, y(q));
-  const box = (x, q, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 9, y(q) - 7, 18, 14);
-  };
-  const dot = (x, q, color) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y(q), 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  const link = (x, a, b, color) => {
-    ctx.strokeStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x, y(a));
-    ctx.lineTo(x, y(b));
-    ctx.stroke();
-  };
-  const ry = '#e3cc4b';
-  const cx = '#44ffcc';
-  const cz = '#c45cff';
-  for (let q = 0; q < qubits; q += 1) box(52, q, ry);
-  // CX em fila (escada): q -> q+1.
-  for (let q = 0; q < qubits - 1; q += 1) {
-    const x = 80 + q * 16;
-    link(x, q, q + 1, cx);
-    dot(x, q, cx);
-    ctx.strokeStyle = cx;
-    ctx.beginPath();
-    ctx.arc(x, y(q + 1), 5, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  for (let q = 0; q < qubits; q += 1) box(272, q, ry);
-  // CZ em anel: q com q+1, e o último com o primeiro.
-  for (let q = 0; q < qubits; q += 1) {
-    const x = 300 + q * 14;
-    const other = (q + 1) % qubits;
-    link(x, q, other, cz);
-    dot(x, q, cz);
-    dot(x, other, cz);
-  }
-  for (let q = 0; q < qubits; q += 1) box(486, q, ry);
-  for (let q = 0; q < qubits; q += 1) {
-    ctx.strokeStyle = '#f4dda1';
-    ctx.strokeRect(514 - 9, y(q) - 7, 18, 14);
-    ctx.beginPath();
-    ctx.arc(514, y(q) + 4, 6, Math.PI, 0);
-    ctx.stroke();
-  }
-}
-
-function renderTelemetry() {
-  const lobby = game.current.floor === LOBBY_FLOOR;
-  elements['hud-floor'].textContent = lobby
-    ? 'MONACHOPSIS // LOBBY'
-    : `MONACHOPSIS // ${exploring() ? 'EXPLORAÇÃO LIVRE // ' : ''}${currentTheme() === 'poolrooms' ? 'POOLROOMS // ' : ''}ANDAR ${String(game.current.floor).padStart(2, '0')}${soloCampaign() && isFinalFloor(game.current.floor) ? ' // ÚLTIMO — A SAÍDA' : ''}`;
-  elements['hud-bits'].textContent = formatBits(game.current.currentBitstring);
-  elements['hud-origin'].textContent = floorOrigin();
-  drawCircuit();
-  const positions = doorCandidates().length;
-  elements['phase-door'].textContent = lobby
-    ? 'PORTA: FIXA (LOBBY DE TREINO)'
-    : (game.current.measured
-      ? `PORTA: MEDIDA // ${window.quantumMeasureStats?.door ? `POSIÇÃO ${window.quantumMeasureStats.door}` : 'DEFINIDA'}`
-      : `PORTA: EM SUPERPOSIÇÃO ENTRE ${positions} POSIÇÕES`);
-  const shifts = window.quantumDecoherence?.stats().shifts ?? 0;
-  elements['phase-shifts'].textContent = lobby
-    ? 'TRECHOS QUE EVOLUÍRAM: — (O LOBBY NÃO MUDA)'
-    : `TRECHOS QUE EVOLUÍRAM: ${shifts}`;
-  elements['phase-telemetry'].classList.toggle('zeta-visor', survival.visor);
-}
-
 function advanceStream() {
   if (!started || paused || transitioning) return;
   state.current = advanceQuantumStream(state.current, localBitstring());
-  renderTelemetry();
 }
 
 function setVisor(next) {
@@ -742,7 +619,6 @@ function toggleVisor() {
   }
 
   setVisor(next);
-  renderTelemetry();
   setHint(survival.visor
     ? 'VISOR LIGADO — As paredes roxas oscilam. Passe quando estiverem abertas.'
     : 'Visor desligado. Para ligar de novo: pinça na testa (VR) ou Z (PC).');
@@ -790,7 +666,6 @@ function resolvePhaseShift({ detail }) {
     ? 'SALTO DE FASE — Você atravessou a parede.'
     : 'SALTO DE FASE FALHOU — A parede voltou a ser sólida.');
   persistProgress();
-  renderTelemetry();
 }
 
 function bindControls() {
@@ -802,7 +677,6 @@ function bindControls() {
     if (event.code === 'KeyP') {
       paused = !paused;
       window.quantumPlayer.active = isActive();
-      renderTelemetry();
     }
   });
 }
@@ -913,11 +787,9 @@ function transitionToNextFloor() {
     syncAtmosphere();
     setHint(enterFloorHint());
     revealFinalExit();
-    renderTelemetry();
   }, () => {
     transitioning = false;
     window.quantumPlayer.active = isActive();
-    renderTelemetry();
   });
 }
 
@@ -967,7 +839,6 @@ function loseSanity() {
         setSanity(LIMBO_SANITY);
         window.quantumPlayer.active = isActive();
         syncAtmosphere();
-        renderTelemetry();
         // Voltou para onde caiu; o monstro recua um pouco (quantum-ghost.js e
         // water-monster.js ouvem 'limbo-returned') e ainda vem atrás.
         elements['backrooms-scene'].emit('limbo-returned');
@@ -1032,7 +903,6 @@ function loseSanity() {
     }
     transitioning = false;
     window.quantumPlayer.active = isActive();
-    renderTelemetry();
   }, 2400);
 }
 
@@ -1073,7 +943,6 @@ function updateSurvival() {
         visor: survival.visor,
         objective: objectiveText(),
       });
-      renderTelemetry();
     }
     return;
   }
@@ -1161,7 +1030,6 @@ function updateSurvival() {
       objective: objectiveText(),
       timeLeft: window.quantumPlayer.timeLeft,
     });
-    renderTelemetry();
   }
 }
 
@@ -1232,7 +1100,6 @@ function bindGameEvents() {
     }
     playedThisSession = true;
     window.quantumPlayer.active = isActive();
-    elements['phase-telemetry'].hidden = false;
     if (game.current.floor === LOBBY_FLOOR) {
       setHint(lobbyHint());
       scene.emit('lobby-entered');
@@ -1242,7 +1109,6 @@ function bindGameEvents() {
     }
     syncMap();
     syncAtmosphere();
-    renderTelemetry();
   }
 
   const continueButton = document.getElementById('continue-game');
@@ -1287,11 +1153,8 @@ function bindGameEvents() {
     started = false;
     paused = false;
     window.quantumPlayer.active = false;
-    elements['phase-telemetry'].hidden = true;
-    document.getElementById('hud').hidden = true;
     document.getElementById('start-screen').hidden = false;
     showContinue(game.current.floor);
-    renderTelemetry();
   }
 
   showContinue(resumableFloor);
@@ -1301,7 +1164,6 @@ function bindGameEvents() {
   document.querySelectorAll('#menu-explore [data-explore]').forEach((button) => button.addEventListener('click', () => {
     if (button.disabled || !isFreeRoamId(button.dataset.explore)) return;
     document.getElementById('start-screen').hidden = true;
-    document.getElementById('hud').hidden = false;
     beginGame('explore', button.dataset.explore);
   }));
   document.addEventListener('keydown', (event) => {
@@ -1330,7 +1192,6 @@ function bindGameEvents() {
     else if (coop() && gear === 'qlink') setHint(next);
     else if (coop()) setHint(`${next} Agora, a porta.`);
     else setHint(missing.length ? `${next} Falta: ${missing.join(', ')}.` : `${next} Tudo pronto. A porta amarela está aberta.`);
-    renderTelemetry();
   });
   scene.addEventListener('visor-toggle-request', toggleVisor);
   // Fita do single player: passou pela parede roxa. O visor desliga (no escuro
@@ -1339,7 +1200,6 @@ function bindGameEvents() {
   scene.addEventListener('training-step-passed', ({ detail }) => {
     if (detail?.role !== 'solo' || detail.check !== 'cross-purple' || game.current.floor !== LOBBY_FLOOR) return;
     setVisor({ ...survival, visor: false, energy: 100 });
-    renderTelemetry();
   });
   scene.addEventListener('lobby-briefing-opened', () => {
     if (exploring()) return;
@@ -1419,7 +1279,6 @@ function bindGameEvents() {
     window.setTimeout(() => {
       if (duoEnraged()) setHint('CORRA — Ela está atrás de você. Leve o repelente até o operador.');
     }, 7500);
-    renderTelemetry();
   });
   scene.addEventListener('operator-qps-linked', () => {
     setHint('Pronto. O mapa está no telão.');
@@ -1440,7 +1299,6 @@ function bindGameEvents() {
     setHint(detail?.training
       ? 'Sanidade e energia de volta.'
       : 'ÁGUA DE AMÊNDOA — sanidade e energia restauradas');
-    renderTelemetry();
   });
 
   window.addEventListener('quantum-measured', ({ detail }) => {
@@ -1492,14 +1350,12 @@ function bindGameEvents() {
     if (soloCampaign() && isFinalFloor(game.current.floor)) {
       setHint('A SAÍDA APARECEU — Siga a seta até a luz branca. Ela vai tentar te impedir.');
       persistProgress();
-      renderTelemetry();
       return;
     }
     setHint(near
       ? `PORTA MEDIDA — de ${candidates.length} posições possíveis, ela colapsou aqui perto${chanceText}`
       : `PORTA MEDIDA — de ${candidates.length} posições possíveis, ela colapsou em outro ponto do andar${chanceText}: veja no mapa (M ou pulso direito)`);
     persistProgress();
-    renderTelemetry();
   });
 
   // Ponto de save: o LUGAR SEGURO (save-point.js) abre a caixa de descanso
@@ -1566,7 +1422,6 @@ function bindGameEvents() {
     if (!paused) return;
     paused = false;
     window.quantumPlayer.active = isActive();
-    renderTelemetry();
   });
 
   elements['backrooms-scene'].addEventListener('stairs-reached', transitionToNextFloor);
@@ -1585,7 +1440,6 @@ function startFreeRoam(id) {
   window.quantumPlayer.gear = { qlink: true, visor: true, qps: true };
   window.quantumPlayer.hasQps = true;
   setVisor(createSurvivalState());
-  elements['phase-telemetry'].hidden = false;
   enterFreeRoamFloor(1);
   window.quantumPlayer.active = isActive();
 }
@@ -1607,7 +1461,6 @@ function enterFreeRoamFloor(floor) {
   setHint(corridor
     ? 'EXPLORAÇÃO LIVRE — CORREDOR DO OPERADOR. Os partygoers estão paralisados na porta: passe entre eles e entre na sala. A porta amarela volta para a fase 1. Esc volta ao menu.'
     : enterFloorHint());
-  renderTelemetry();
 }
 
 // Sala e corredor do operador (os mesmos do final do duo), em modo visita:
@@ -1675,11 +1528,6 @@ function beginCoopGame() {
   setGear({ qlink: false, visor: false, qps: false });
   setMissionRead(true);
   setVisor(createSurvivalState());
-  // O painel do circuito traz o mini-quadro das regiões (um mapa do andar):
-  // no cooperativo o mapa é só do operador.
-  elements['phase-telemetry'].hidden = true;
-  // No duo o andar não é quântico: some o painel da string medida.
-  document.getElementById('hud').hidden = true;
   const pending = coop().floor;
   try {
     if (pending) enterCoopFloor({ ...pending, reason: 'join' });
@@ -1694,7 +1542,6 @@ function beginCoopGame() {
     ? `${walk} Pegue o relógio e o visor e siga para a porta.`
     : 'Pegue o relógio e o visor e siga para a porta. WASD anda e o mouse olha.');
   syncAtmosphere();
-  renderTelemetry();
 }
 
 function coopDoorState(index, bits) {
@@ -1768,7 +1615,6 @@ function enterCoopFloor(message) {
     applyCoopWorld(message);
     syncAtmosphere();
     coopRequest = false;
-    renderTelemetry();
   };
 
   if (!started || message.reason === 'join' || message.reason === 'start') {
@@ -1788,7 +1634,6 @@ function enterCoopFloor(message) {
     }, () => {
       transitioning = false;
       window.quantumPlayer.active = isActive();
-      renderTelemetry();
     });
     return;
   }
@@ -1824,7 +1669,6 @@ function enterCoopFloor(message) {
     }
     transitioning = false;
     window.quantumPlayer.active = isActive();
-    renderTelemetry();
   }, duration);
 }
 
@@ -1851,7 +1695,6 @@ function coopDoorMeasured({ index, bits }) {
   elements['backrooms-scene'].emit('screen-effect', { type: 'flash', color: '#44ffcc', duration: 500, peak: 0.35 });
   syncMap();
   setHint('A PORTA APARECEU — O operador sabe onde ela está. Pergunte a ele.');
-  renderTelemetry();
 }
 
 // Efeitos que o operador manda junto com as mudanças do labirinto.
@@ -1897,7 +1740,6 @@ cacheElements();
 bindControls();
 bindGameEvents();
 syncMap();
-renderTelemetry();
 window.setInterval(advanceStream, 1600);
 window.setInterval(updateSurvival, SURVIVAL_TICK_MS);
 

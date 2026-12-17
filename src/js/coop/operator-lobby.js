@@ -834,11 +834,6 @@ async function startOperator() {
   }
   if ($('coop-study')) $('coop-study').hidden = false;
   $('continue-game').hidden = true;
-  // O painel do circuito e a string medida são do modo solo (quântico).
-  scene().addEventListener('lobby-entered', () => {
-    $('phase-telemetry').hidden = true;
-    $('hud').hidden = true;
-  });
   const entity = document.createElement('a-entity');
   entity.id = 'operator-lobby';
   entity.setAttribute('operator-lobby', '');
@@ -849,7 +844,6 @@ async function startOperator() {
   corridor.setAttribute('operator-corridor', '');
   scene().appendChild(corridor);
   $('start-game').click();
-  $('hud').hidden = true;
 }
 
 // ---------- registro do estudo: JSON (tudo) e CSV (uma linha por evento) ----------

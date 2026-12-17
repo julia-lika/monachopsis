@@ -19,8 +19,8 @@ export const SPIN_MS = 1800;
 export const REVEAL_MS = 2600;
 export const FLASH_MS = 900;
 
-// Cores: 0 (corredores) = verde-água, 1 (sala aberta) = âmbar, as mesmas do
-// quadro de qubits (qubit-board.js), nos qubits e nas áreas do mapa.
+// Cores: 0 (corredores) = verde-água, 1 (sala aberta) = âmbar, nos qubits
+// e nas áreas do mapa.
 export const BIT_STYLE = {
   0: { main: '#4fe8d4', label: 'CORREDORES' },
   1: { main: '#ffb23f', label: 'SALA ABERTA' },
