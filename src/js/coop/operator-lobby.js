@@ -91,11 +91,6 @@ function nearestRegionOf(regions, point) {
   return best?.region || null;
 }
 
-function regionOf(state, point) {
-  if (!point) return '--';
-  return nearestRegionOf(state.regions, point)?.label || '?';
-}
-
 // Visão quântica do telão: só num andar com os 12 bits medidos, com o QPS
 // ligado e o explorador jogando (fora disso o mapa ocupa a tela toda).
 function operatorQuantum(state, { linked, playing }) {
@@ -704,7 +699,6 @@ AFRAME.registerComponent('operator-lobby', {
       ctx.font = `${size}px ${MENU_FONT}`;
       wrap(ctx, text, w).forEach((part) => { vhs(ctx, part, x, y, offset, color); y += size * gap; });
     };
-    const door = state.doorCandidates[state.door];
     line(menuPhase(state.floor, state.phases), 52, '#f4f4f0', 1.15, 3);
     y += 8;
     // Visão quântica: uma frase fixa sobre de onde vem o mapa (as cores das
@@ -713,9 +707,8 @@ AFRAME.registerComponent('operator-lobby', {
       line(MEASURED_LINE, 26, 'rgba(244, 244, 240, 0.75)', 1.1, 1);
       y += 6;
     }
+    // Onde estão ele, a saída e os itens aparece só no mapa (sem a lista de células).
     if (state.kind === 'phase') {
-      line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
-      line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, DOOR_YELLOW);
       // Quanto tempo a sanidade dele dura no ritmo de agora (o tempo para achar a porta).
       const left = playing ? host.explorerTimeLeft : null;
       if (Number.isFinite(left)) {
@@ -725,11 +718,6 @@ AFRAME.registerComponent('operator-lobby', {
         else y += 38 * 1.1;
         line(`Sanidade ${Math.round(host.explorerSanity ?? 0)}%`, 30, 'rgba(244, 244, 240, 0.7)');
       }
-      const items = host.items || [];
-      const water = items.filter((item) => item.type === 'almond-water');
-      const spray = items.find((item) => item.type === 'repellent');
-      if (water.length) line(`Água: ${water.map((item) => regionOf(state, item)).join(', ')}`, 38, '#9fefff');
-      if (spray) line(`Repelente: ${regionOf(state, spray)}`, 38, '#ffb066');
     }
     y += 22;
 
