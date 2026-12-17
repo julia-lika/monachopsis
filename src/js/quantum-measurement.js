@@ -1,18 +1,16 @@
 // Tela inicial, medição quântica ao pegar o QPS (banco gravado ou ?live)
-// e HUD de métricas. Carregado no fim do <body>.
+// Carregado no fim do <body>.
 (function quantumMeasurement() {
   const scene = document.querySelector('#backrooms-scene');
   const hint = document.querySelector('#desktop-hint');
   const startScreen = document.querySelector('#start-screen');
   const startGame = document.querySelector('#start-game');
-  const hud = document.querySelector('#hud');
   let measured = false;
   let measuring = false;
 
 
   function hideStartScreen() {
     startScreen.hidden = true;
-    hud.hidden = false;
   }
 
   startGame.addEventListener('click', hideStartScreen);
