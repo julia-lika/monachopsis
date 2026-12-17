@@ -13,6 +13,11 @@
   "■ SALTO DE FASE (X)": "■ PHASE JUMP (X)",
   "? MUDOU LONGE DE VOCÊ": "? CHANGED AWAY FROM YOU",
   "TUDO FOI MEDIDO ANTES, NUM COMPUTADOR QUÂNTICO.": "EVERYTHING WAS MEASURED BEFOREHAND, ON A QUANTUM COMPUTER.",
+  "▶ COMO ESTE ANDAR FOI SORTEADO": "▶ HOW THIS FLOOR WAS DRAWN",
+  "Este andar foi sorteado por 12 qubits, como moedas girando.": "This floor was drawn by 12 qubits, like spinning coins.",
+  "Antes de medir, cada um podia dar 0 ou 1.": "Before measuring, each one could land on 0 or 1.",
+  "Quando o andar nasceu, cada qubit foi medido e parou em 0 ou 1.": "When the floor was born, each qubit was measured and landed on 0 or 1.",
+  "0 = corredores · 1 = sala aberta.": "0 = corridors · 1 = open room.",
   // Telão do operador (js/coop/operator-lobby.js): legenda das cores das áreas.
   "Corredores": "Corridors",
   "Sala aberta": "Open room",

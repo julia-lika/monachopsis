@@ -5,7 +5,7 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1-lugar2';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=qps1';
-import { MEASURED_LINE, drawRegionOverlay, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps4';
+import { MEASURED_LINE, drawRegionOverlay, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps5';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1-lugar2';

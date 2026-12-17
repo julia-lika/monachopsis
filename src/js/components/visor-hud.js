@@ -5,8 +5,8 @@
 const HUD_DISTANCE = 0.62;
 const HUD_DROP = 0.23;
 const HUD_SPREAD = 0.15;
-// Mesma proporção da textura do QPS (600x840, js/components/qps-map.js).
-const MAP_SIZE = { width: 0.19, height: (0.19 * 840) / 600 };
+// Mesma proporção da textura do QPS (600x900, js/components/qps-map.js).
+const MAP_SIZE = { width: 0.19, height: (0.19 * 900) / 600 };
 const CIRCUIT_SIZE = { width: 0.26, height: 0.116 };
 const FOLLOW = 5;
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   QUBITS, SPIN_MS, REVEAL_MS, BIT_STYLE, replayAt, isRevealed, pickFocus, hitTest, regionAtCell,
-  MEASURED_LINE, regionsWithBits,
+  MEASURED_LINE, replayCaption, regionsWithBits,
 } from '../src/js/qps-quantum-view.js';
 import { listRegions } from '../src/js/qubit-regions.js';
 import { MAZE_SIZE } from '../src/js/maze-physics.js';
@@ -37,9 +37,14 @@ test('uma frase só, fixa: tudo foi medido antes, num computador quântico (o ba
   bank.entries.forEach((entry) => assert.notEqual(entry.source, 'local-sim'));
 });
 
-test('a frase e a legenda têm tradução em inglês', () => {
+test('as frases do replay não usam jargão', () => {
+  [...replayCaption('spin'), ...replayCaption('reveal')]
+    .forEach((text) => assert.doesNotMatch(text, /\b(RY|CX|CZ|superposição|emaranh|circuito|q\d+)\b/i, text));
+});
+
+test('a frase, o replay e a legenda têm tradução em inglês', () => {
   const en = readFileSync(new URL('../src/js/i18n-en.js', import.meta.url), 'utf8');
-  [MEASURED_LINE, 'Corredores', 'Sala aberta', '■ 0 CORREDORES', '■ 1 SALA ABERTA', '? MUDOU LONGE DE VOCÊ', '■ PORTA']
+  [MEASURED_LINE, '▶ COMO ESTE ANDAR FOI SORTEADO', ...replayCaption('spin'), ...replayCaption('reveal'), 'Corredores', 'Sala aberta', '■ 0 CORREDORES', '■ 1 SALA ABERTA', '? MUDOU LONGE DE VOCÊ', '■ PORTA']
     .forEach((text) => assert.ok(en.includes(`"${text}":`), text));
 });
 
