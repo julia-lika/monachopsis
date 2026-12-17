@@ -23,6 +23,9 @@ const SPEED_SMOOTH_MS = 350;
 // Backrooms 30% mais rápidas para os dois (mesmo fator de player-locomotion.js):
 // os intervalos de cada ritmo (campaign.js) ficam divididos por ele.
 const GHOST_BACKROOMS_SPEED = 1.3;
+// Corrida do Skin Stealer 2x mais rápida que o ritmo antigo da entidade, mais
+// perto do sprint da animação (que, com os pés colados, roda a ~0,5x caçando).
+const GHOST_RUN_FACTOR = 2;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
 const FROZEN_SPAWN_CELLS = 8;
@@ -340,7 +343,7 @@ AFRAME.registerComponent('quantum-ghost', {
     // (anda mais rápido e caça de mais longe). phase-zero.js define o ritmo.
     const pace = shared.difficulty || {};
     const hunting = window.quantumPhysics.cellDistance(this.cell, player) <= (pace.huntRadius ?? HUNT_RADIUS_CELLS);
-    const interval = (hunting ? (pace.huntMs ?? HUNT_INTERVAL_MS) : (pace.chaseMs ?? CHASE_INTERVAL_MS)) / GHOST_BACKROOMS_SPEED;
+    const interval = (hunting ? (pace.huntMs ?? HUNT_INTERVAL_MS) : (pace.chaseMs ?? CHASE_INTERVAL_MS)) / (GHOST_BACKROOMS_SPEED * GHOST_RUN_FACTOR);
     // Anda sem parar de célula em célula: a velocidade média é a de sempre
     // (uma célula por intervalo), mas constante. Ao chegar no centro de uma
     // célula ela já escolhe a próxima e segue com o que sobrou do passo, em vez

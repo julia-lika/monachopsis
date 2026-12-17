@@ -6,7 +6,8 @@ const TV_FRAME_MS = 66;
 // Câmera ao vivo do corredor do operador (duo): desenha a cena inteira, mais devagar.
 const TV_LIVE_FRAME_MS = 120;
 const TV_ACTIVE_DISTANCE = 9;
-const TV_WALK_SPEED = 1.17; // 0,9 m/s x 1,3 (Backrooms mais rápidas)
+// Mesmo ritmo de quando ele caça no labirinto, com os pés colados no chão.
+const TV_WALK_SPEED = 3.2;
 // Ela some passando por baixo da câmera e reaparece no fundo, dentro da névoa,
 // para a volta do loop não aparecer como um salto.
 const TV_CORRIDOR = { near: 1.2, far: -13.5 };
