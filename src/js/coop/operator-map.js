@@ -5,8 +5,8 @@
 // A porta de saída é um quadrado amarelo em todos os mapas.
 export const DOOR_YELLOW = '#ffd23c';
 
-// regionGrid: false quando o telão desenha por cima as regiões dos qubits
-// (js/qps-quantum-view.js), que já trazem o rótulo A1..C4.
+// regionGrid: false quando o telão pinta por cima as regiões dos qubits
+// (js/qps-quantum-view.js).
 export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx, items = [], regionGrid = true }, now = performance.now()) {
   const size = state.size;
   const cell = sizePx / size;
@@ -81,18 +81,13 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
     ctx.strokeRect((x - 2) * cell, (z - 2) * cell, cell * 5, cell * 5);
   }
 
-  // Grade de referência (A1 a C4) para orientar o explorador pela voz.
-  ctx.font = `bold ${Math.round(cell * 0.62)}px "Courier New", monospace`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
+  // Contorno das áreas (sem rótulos), quando o telão não pinta as áreas por cima.
   if (regionGrid) state.regions.forEach((region) => {
     ctx.strokeStyle = 'rgba(57, 255, 136, 0.18)';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.strokeRect(region.minX * cell, region.minZ * cell, (region.maxX - region.minX + 1) * cell, (region.maxZ - region.minZ + 1) * cell);
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(57, 255, 136, 0.75)';
-    ctx.fillText(region.label, region.minX * cell + 4, region.minZ * cell + 3);
   });
 
   // Porta de saída: quadrado amarelo (a mesma cor da porta no mapa do QPS do

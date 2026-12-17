@@ -4,7 +4,7 @@
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1-lugar2';
-import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=qps1';
+import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=semrotulo1';
 import { MEASURED_LINE, drawRegionOverlay, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps5';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
@@ -636,7 +636,7 @@ AFRAME.registerComponent('operator-lobby', {
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     const playing = host.playing();
     // Visão quântica: cada área do mapa pintada com o que o qubit dela sorteou
-    // (verde-água = corredores, âmbar = sala aberta), com o rótulo A1..C4.
+    // (verde-água = corredores, âmbar = sala aberta), sem rótulos.
     const quantum = operatorQuantum(state, { linked, playing });
     const mapSize = 760;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [], regionGrid: !quantum }, now);
@@ -649,7 +649,6 @@ AFRAME.registerComponent('operator-lobby', {
       drawRegionOverlay(ctx, {
         regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size,
         focus: focusRegion ? focusRegion.qubit : null, timeline: replayAt(now - this.qpsReplayStart),
-        labelOf: (region) => region.label,
       });
     } else {
       this.qpsBits = null;
