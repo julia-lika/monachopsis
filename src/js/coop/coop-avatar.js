@@ -8,7 +8,17 @@ const MODEL = 'url(assets/models/hazmat-agent.glb)';
 const MODEL_SCALE = 0.57;
 // Braços: no arquivo o boneco está em T; parado, eles descem ao lado do corpo.
 const ARM_DOWN = 1.3;
-const WALK_SPEED = 0.25;
+// Começa a andar acima de START e só para abaixo de STOP (sem ficar piscando
+// entre parado e andando quando a velocidade oscila perto do limite).
+const WALK_START = 0.3;
+const WALK_STOP = 0.12;
+// Velocidade (m/s) em que a animação do arquivo roda em 1x: andando no VR
+// (~1,3 m/s) fica ~1,3x; o teclado do desktop (~2,2 m/s) chega no máximo.
+const STRIDE_SPEED = 1.0;
+const MIN_TIME_SCALE = 0.8;
+const MAX_TIME_SCALE = 1.8;
+// Sem posição nova (diferente da anterior) há esse tempo: está parando.
+const STALE_MS = 350;
 const SNAP_DISTANCE = 3;
 
 AFRAME.registerComponent('hazmat-avatar', {
@@ -17,7 +27,8 @@ AFRAME.registerComponent('hazmat-avatar', {
     this.yaw = 0;
     this.targetYaw = 0;
     this.speed = 0;
-    this.lastTargetAt = 0;
+    this.lastMoveAt = 0;
+    this.walking = false;
     this.walk = 0;
     this.arms = [];
     this.idleQ = new THREE.Quaternion();
@@ -42,17 +53,23 @@ AFRAME.registerComponent('hazmat-avatar', {
 
   setTarget(x, z, yaw) {
     const now = performance.now();
+    if (Number.isFinite(yaw)) this.targetYaw = yaw;
     if (!this.target || Math.hypot(this.target.x - x, this.target.z - z) > SNAP_DISTANCE) {
       this.el.object3D.position.set(x, 0, z);
       this.speed = 0;
-    } else {
-      const dt = Math.max(0.05, (now - this.lastTargetAt) / 1000);
-      const moved = Math.hypot(this.target.x - x, this.target.z - z) / dt;
-      this.speed += (moved - this.speed) * 0.5;
+      this.target = { x, z };
+      this.lastMoveAt = now;
+      return;
     }
+    const distance = Math.hypot(this.target.x - x, this.target.z - z);
+    // A mesma posição chega de novo (o operador chama isto a cada quadro e a
+    // rede repete a última pose): não é um passo de 0 m. Antes isso zerava a
+    // velocidade entre um pacote e outro e a caminhada só "ameaçava" começar.
+    if (distance < 1e-4) return;
+    const dt = THREE.MathUtils.clamp((now - this.lastMoveAt) / 1000, 0.05, 0.5);
+    this.speed += (distance / dt - this.speed) * 0.4;
     this.target = { x, z };
-    this.lastTargetAt = now;
-    if (Number.isFinite(yaw)) this.targetYaw = yaw;
+    this.lastMoveAt = now;
   },
 
   tick(time, delta) {
@@ -63,19 +80,20 @@ AFRAME.registerComponent('hazmat-avatar', {
     position.x += (this.target.x - position.x) * follow;
     position.z += (this.target.z - position.z) * follow;
     // Sem posição nova há um tempo: parou.
-    if (performance.now() - this.lastTargetAt > 400) this.speed *= 0.8;
+    if (performance.now() - this.lastMoveAt > STALE_MS) this.speed *= Math.exp(-dt * 8);
     let turn = this.targetYaw - this.yaw;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.yaw += turn * Math.min(1, dt * 8);
     this.el.object3D.rotation.set(0, this.yaw, 0);
 
-    const walking = this.speed > WALK_SPEED;
-    this.walk += ((walking ? 1 : 0) - this.walk) * Math.min(1, dt * 6);
+    if (this.walking ? this.speed < WALK_STOP : this.speed > WALK_START) this.walking = !this.walking;
+    this.walk += ((this.walking ? 1 : 0) - this.walk) * Math.min(1, dt * 5);
     if (this.mixer) {
       this.action.setEffectiveWeight(this.walk);
-      // A animação do arquivo é lenta: acelera com a velocidade (andando
-      // ~1,4x, correndo até ~2,6x) para não parecer câmera lenta.
-      this.action.timeScale = THREE.MathUtils.clamp(0.6 + this.speed * 0.6, 1.2, 2.6);
+      // O ritmo dos passos segue a velocidade real de quem anda (sem correr
+      // quando a pessoa está andando devagar).
+      const pace = THREE.MathUtils.clamp(this.speed / STRIDE_SPEED, MIN_TIME_SCALE, MAX_TIME_SCALE);
+      this.action.timeScale += (pace - this.action.timeScale) * Math.min(1, dt * 3);
       this.mixer.update(dt);
     }
     // Parado: braços para baixo (mistura com a caminhada enquanto para).
