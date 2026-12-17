@@ -337,7 +337,9 @@ Otimizado para o Quest com o glTF-Transform: saíram a mancha escura do chão
 (7,2 m, textura de 2048 px), a luz pontual do glTF (a lâmpada brilha pelo
 material, sem luz de verdade) e os vetores TANGENT; ficaram 40% das lâminas de
 grama (13.800 → 5.400 triângulos); texturas de cor e normal em 512 px JPEG e
-rugosidade em 256 px; posições quantizadas. 27,3 MB → 1,2 MB. No jogo o
+rugosidade em 256 px; posições quantizadas. 27,3 MB → 1,2 MB. O banco (com os
+riscos e a caneca) foi aumentado 1,6x a partir do encosto, para ficar na
+proporção do canteiro. No jogo o
 modelo é reduzido para caber num bloco livre do labirinto e embaixo do teto
 (~65% nas Backrooms, tamanho original nas Poolrooms). Nenhuma entidade entra
 no canteiro: o Skin Stealer contorna o bloco e o umibozu perde o rastro.
