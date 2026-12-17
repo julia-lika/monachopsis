@@ -23,9 +23,10 @@ const SPEED_SMOOTH_MS = 350;
 // Backrooms 30% mais rápidas para os dois (mesmo fator de player-locomotion.js):
 // os intervalos de cada ritmo (campaign.js) ficam divididos por ele.
 const GHOST_BACKROOMS_SPEED = 1.3;
-// Corrida do Skin Stealer 2x mais rápida que o ritmo antigo da entidade, mais
-// perto do sprint da animação (que, com os pés colados, roda a ~0,5x caçando).
-const GHOST_RUN_FACTOR = 2;
+// Skin Stealer como um gigante: passos lentos e pesados no ritmo antigo da
+// entidade (~1,5 m/s de longe, ~2,1 m/s caçando nas Backrooms). Com os pés
+// colados no chão, a corrida roda a ~0,2x: uma passada a cada ~1 s.
+const GHOST_RUN_FACTOR = 1;
 const VIEW_HALF_ANGLE = THREE.MathUtils.degToRad(37.5);
 // Exploração livre: a quantos passos do jogador a entidade paralisada aparece.
 const FROZEN_SPAWN_CELLS = 8;
