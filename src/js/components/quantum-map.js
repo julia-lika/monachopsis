@@ -1,8 +1,8 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
 import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
 import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
-import { slicePathCells } from '../coop/slice-path.js?v=lugar1';
-import { SAFE_PLACE, pickSafePlace, safePlaceArea, safePlaceScale } from '../safe-place.js?v=lugar1';
+import { slicePathCells } from '../coop/slice-path.js?v=lugar2';
+import { SAFE_PLACE, pickSafePlace, safePlaceArea, safePlaceScale } from '../safe-place.js?v=lugar2';
 
 // Altura da superfície da água nas Poolrooms (piscina funda e lâmina rasa).
 const POOL_WATER_LEVEL = 0.15;

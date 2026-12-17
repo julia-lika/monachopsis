@@ -91,24 +91,35 @@ export function pickSafePlace(maze, { seed = '', avoid = [] } = {}) {
   return null;
 }
 
-// Vertical slice: o lugar seguro fica no caminho até a porta, perto de `t`
-// (fração do caminho), num ponto com bloco livre em volta e sem cobrir `avoid`.
-// Só 3 x 3 por padrão: um canteiro maior no começo da fase tiraria da IA os
-// cortes da primeira lição (coop-world.js protege as células dele).
-// Sem bloco livre no trecho, fica no próprio caminho em tamanho de uma célula.
-export function pickSafePlaceOnPath(maze, path, { t = 0.2, from = 0.1, to = 0.45, avoid = [], radii = [1] } = {}) {
+// Vertical slice: o lugar seguro fica perto do caminho até a porta, por volta
+// de `t` (fração do caminho), no centro de um bloco livre que não cubra `avoid`.
+// Os corredores do labirinto têm uma célula de largura, então quase nunca há
+// bloco livre em cima do próprio caminho: vale um bloco a até `reach` células
+// dele (o explorador vê a lâmpada do corredor). Prefere 3 x 3: um canteiro
+// maior no começo da fase tiraria cortes da IA (coop-world.js protege as
+// células dele). Sem bloco nenhum, fica no caminho em tamanho de uma célula.
+export function pickSafePlaceOnPath(maze, path, { t = 0.3, from = 0.2, to = 0.55, reach = 4, avoid = [], radii = [1] } = {}) {
   if (!path?.length) return null;
   const blocked = new Set(avoid.filter(Boolean).map((cell) => key(cell.x, cell.z)));
   const last = path.length - 1;
   const target = t * last;
+  const stretch = path
+    .map((cell, index) => ({ ...cell, index }))
+    .filter(({ index }) => index >= from * last && index <= to * last);
   for (const radius of radii) {
     let best = null;
-    path.forEach((cell, index) => {
-      if (index < from * last || index > to * last) return;
-      if (!isOpenBlock(maze, cell, radius)) return;
-      if (safePlaceArea(cell, 2 * radius + 1).some((c) => blocked.has(key(c.x, c.z)))) return;
-      const distance = Math.abs(index - target);
-      if (!best || distance < best.distance) best = { cell, distance };
+    maze.forEach((row, z) => {
+      [...row].forEach((_, x) => {
+        const cell = { x, z };
+        if (!isOpenBlock(maze, cell, radius)) return;
+        if (safePlaceArea(cell, 2 * radius + 1).some((c) => blocked.has(key(c.x, c.z)))) return;
+        stretch.forEach((step) => {
+          const gap = Math.max(0, Math.abs(step.x - x) + Math.abs(step.z - z) - radius);
+          if (gap > reach) return;
+          const score = gap + 0.35 * Math.abs(step.index - target);
+          if (!best || score < best.score) best = { cell, score };
+        });
+      });
     });
     if (best) return { ...best.cell, span: 2 * radius + 1 };
   }

@@ -1,9 +1,9 @@
-import { pickSafePlaceOnPath, safePlaceArea } from '../safe-place.js?v=lugar1';
+import { pickSafePlaceOnPath, safePlaceArea } from '../safe-place.js?v=lugar2';
 
 // Vertical slice do duo (coop-world.js SLICE): células do caminho mais curto
 // da entrada da fase (1,1) até a porta, em frações do caminho. A lata do
 // repelente fica a ~45%, uma garrafa de Água de Amêndoa a ~75% e o ponto de
-// save (o LUGAR SEGURO, safe-place.js) perto dos ~30%, num bloco livre em volta
+// save (o LUGAR SEGURO, safe-place.js) perto dos ~30%, num bloco livre ao lado
 // do caminho (quantum-map.js); a IA não corta em cima deles (coop-world.js). Sem dependências: roda no
 // operador, no explorador e nos testes, com a mesma busca nos dois lados.
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -36,6 +36,6 @@ export function slicePathCells(maze, door) {
   const pick = (t) => path[Math.max(2, Math.min(path.length - 3, Math.round(t * (path.length - 1))))];
   const repellent = pick(0.45);
   const water = pick(0.75);
-  const save = pickSafePlaceOnPath(maze, path, { t: 0.3, from: 0.25, to: 0.4, avoid: [repellent, water, path[0], door] });
+  const save = pickSafePlaceOnPath(maze, path, { avoid: [repellent, water, path[0], door] });
   return { repellent, water, save, saveArea: save ? safePlaceArea(save, save.span) : [] };
 }

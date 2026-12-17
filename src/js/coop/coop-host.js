@@ -3,7 +3,7 @@
 // (registro, avisos, recarga da varredura) e o REGISTRO DO ESTUDO (cada evento
 // de cada fase, com a semente). Não desenha nada: o monitor do lobby
 // (operator-lobby.js) lê o estado daqui.
-import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=rlslice1';
+import { COOP, SLICE, createCoopWorld } from './coop-world.js?v=rlslice1-lugar2';
 import { unlockFreeRoam } from '../free-roam.js?v=20261207-livre2';
 import { createAgent, seededRandom } from './coop-rl.js?v=ia3';
 import { collapseOrigin, createCollapseSource, loadCollapseBank } from '../collapse-bank.js?v=1';
