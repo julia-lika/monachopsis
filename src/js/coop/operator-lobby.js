@@ -5,7 +5,7 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=qps1';
-import { BIT_STYLE, STAGE_TEXT, drawOperatorQuantum, drawRegionOverlay, nextFlash, operatorReadout, regionsWithBits } from '../qps-quantum-view.js?v=qps2';
+import { drawChips, drawRegionOverlay, nextFlash, operatorReadout, regionsWithBits, replayAt } from '../qps-quantum-view.js?v=qps3';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1';
@@ -98,23 +98,9 @@ function regionOf(state, point) {
 
 // Visão quântica do telão: só num andar com os 12 bits medidos, com o QPS
 // ligado e o explorador jogando (fora disso o mapa ocupa a tela toda).
-// Ângulos e chances vêm da mesma entrada do banco que mediu o andar
-// (coop-host.js chama measureFromBank com o número da fase).
 function operatorQuantum(state, { linked, playing }) {
   if (!linked || !playing || host.limbo || host.summary || state.kind !== 'phase') return null;
-  const data = regionsWithBits(state.regions, state.bitstring);
-  if (!data) return null;
-  let marginals = null;
-  let params = null;
-  const bank = window.quantumBank;
-  if (bank?.data && !new URLSearchParams(location.search).has('live')) {
-    const entry = bank.pickEntry(bank.data, state.floor);
-    if (entry) {
-      marginals = bank.qubitMarginals(entry.counts);
-      params = entry.params || null;
-    }
-  }
-  return { ...data, marginals, params };
+  return regionsWithBits(state.regions, state.bitstring);
 }
 
 function wrap(ctx, text, maxWidth) {
@@ -654,28 +640,30 @@ AFRAME.registerComponent('operator-lobby', {
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     const playing = host.playing();
-    // Com a visão quântica o mapa encolhe (760 -> 560) e embaixo dele entram
-    // os 12 resultados, o circuito e o caminho CIRCUITO -> MEDIÇÃO -> MAPA.
+    // Com a visão quântica o mapa encolhe um pouco (760 -> 690) para caber,
+    // embaixo dele, uma fileira com os 12 qubits (A1..C4 e o 0 ou 1 de cada
+    // área), ligada à área onde o explorador está.
     const quantum = operatorQuantum(state, { linked, playing });
-    const mapSize = quantum ? 560 : 760;
+    const mapSize = quantum ? 690 : 760;
     drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [], regionGrid: !quantum }, now);
     let focusRegion = null;
-    let quantumStage = 0;
     if (quantum) {
       focusRegion = nearestRegionOf(quantum.regions, state.explorer);
       const focus = focusRegion ? focusRegion.qubit : null;
       this.qpsFlash = nextFlash(this.qpsLastBits, quantum.bits, this.qpsFlash || Array(12).fill(0), now);
+      // Fase nova: o sorteio do andar toca uma vez e para no resultado.
+      if (!this.qpsLastBits || this.qpsLastBits.join('') !== quantum.bits.join('')) this.qpsReplayStart = now;
       this.qpsLastBits = quantum.bits;
-      const strip = drawOperatorQuantum(ctx, {
-        x: 20, y: 20 + mapSize + 12, w: mapSize, bits: quantum.bits, marginals: quantum.marginals,
-        params: quantum.params, focus, flash: this.qpsFlash, now,
+      const timeline = replayAt(now - this.qpsReplayStart);
+      const labels = new Map(quantum.regions.map((region) => [region.qubit, region.label]));
+      const anchors = drawChips(ctx, {
+        x: 20, y: 20 + mapSize + 12, w: mapSize, h: 56, bits: quantum.bits, focus, timeline,
+        flash: this.qpsFlash, now, labelOf: (q) => labels.get(q),
       });
       drawRegionOverlay(ctx, {
-        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size, focus, stage: strip.stage,
-        progress: strip.progress, now, anchors: strip.anchors, linkY: 20 + mapSize + 6, hits: [],
-        anchorSide: 'top', labelOf: (region) => region.label,
+        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size, focus, timeline, now, anchors,
+        linkY: 20 + mapSize + 6, anchorSide: 'top', labelOf: (region) => region.label,
       });
-      quantumStage = strip.stage;
     } else {
       this.qpsLastBits = null;
     }
@@ -795,29 +783,8 @@ AFRAME.registerComponent('operator-lobby', {
       drawAiPanel(ctx, x, y, w, host.rl, now);
     }
 
-    // Sobrando espaço: como o mapa nasce, com a etapa do momento acesa
-    // (a mesma que acende embaixo do mapa).
-    const legendTop = quantum ? CANVAS_H - 118 : CANVAS_H - 150;
-    if (quantum && y + 24 < legendTop - 130) {
-      y = Math.max(y + 16, legendTop - 150);
-      ctx.font = `24px ${MENU_FONT}`;
-      vhs(ctx, 'COMO O MAPA NASCE', x, y, 1, '#39ff88');
-      y += 30;
-      STAGE_TEXT.forEach((text, index) => {
-        const active = index === quantumStage;
-        ctx.font = `22px ${MENU_FONT}`;
-        const color = active ? '#f4f4f0' : 'rgba(244, 244, 240, 0.5)';
-        if (active) vhs(ctx, '>', x, y, 1, '#39ff88');
-        wrap(ctx, text, w - 18).forEach((part) => {
-          vhs(ctx, part, x + 18, y, 1, color);
-          y += 23;
-        });
-      });
-    }
-
-    // Legenda do mapa, no pé do painel (com os bits, mais larga e mais baixa).
-    if (quantum) drawLegend(ctx, x, CANVAS_H - 118, w, QUANTUM_LEGEND, 4, 26);
-    else drawLegend(ctx, x, CANVAS_H - 150, w);
+    // Legenda do mapa, no pé do painel.
+    drawLegend(ctx, x, CANVAS_H - 150, w, quantum ? QUANTUM_LEGEND : LEGEND, quantum ? 3 : 2, quantum ? 26 : 30);
     this.texture.needsUpdate = true;
   },
 });
@@ -1034,8 +1001,8 @@ const LEGEND = [
 // Telão com a visão quântica: as cores dos bits entram na legenda.
 const QUANTUM_LEGEND = [
   ...LEGEND,
-  ['region', BIT_STYLE[0].main, '0 Corredores'],
-  ['region', BIT_STYLE[1].main, '1 Sala aberta'],
+  ['region', '#4fe8d4', '0 Corredores'],
+  ['region', '#ffb23f', '1 Sala aberta'],
 ];
 
 function drawLegend(ctx, x, y, w, items = LEGEND, columns = 2, size = 30) {

@@ -19,6 +19,9 @@ const MAP_REDRAW_MS = 100;
 const MAP_GREEN = '#39ff88';
 const MAP_DIM = 'rgba(244, 244, 240, 0.58)';
 const MAP_WARN = '#ffd23f';
+// Mesmas cores dos bits em js/qps-quantum-view.js (0 corredores, 1 sala aberta).
+const BIT_STYLE_0 = '#4fe8d4';
+const BIT_STYLE_1 = '#ffb23f';
 // Mesma fonte e painel de fita dos outros aparelhos (js/vhs-ui.js).
 const MAP_MONO = 'VT323, "Courier New", ui-monospace, monospace';
 
@@ -55,6 +58,8 @@ AFRAME.registerComponent('qps-map', {
     this.hits = [];
     this.flash = Array(12).fill(0);
     this.lastBits = null;
+    // Começo do replay do sorteio (andar novo ou clique em REVER); null = parado no resultado.
+    this.replayStart = null;
     this.target = new THREE.Vector3();
     this.forward = new THREE.Vector3();
 
@@ -90,7 +95,7 @@ AFRAME.registerComponent('qps-map', {
       const point = toCanvas(event);
       const hit = view.hitTest(this.hits, point.x, point.y);
       this.screen.style.cursor = hit ? 'pointer' : 'default';
-      const next = hit ? hit.qubit : null;
+      const next = hit && hit.type !== 'replay' ? hit.qubit : null;
       if (next !== this.hover) {
         this.hover = next;
         this.draw();
@@ -106,7 +111,9 @@ AFRAME.registerComponent('qps-map', {
       if (!view) return;
       const point = toCanvas(event);
       const hit = view.hitTest(this.hits, point.x, point.y);
-      this.pinned = hit && hit.qubit !== this.pinned ? hit.qubit : null;
+      // Clique na linha "ANDAR SORTEADO": reprisa o sorteio do andar.
+      if (hit?.type === 'replay') this.replayStart = performance.now();
+      else this.pinned = hit && hit.qubit !== this.pinned ? hit.qubit : null;
       this.draw();
     };
     this.screen.addEventListener('pointermove', this.onPointerMove);
@@ -353,22 +360,26 @@ AFRAME.registerComponent('qps-map', {
     const size = memory.cells.length;
     const player = this.playerCell();
     const inVr = Boolean(this.el.parentEl?.components['xr-hands']?.inVr);
-    // Visão quântica: circuito, os 12 resultados e a ligação com as regiões do mapa.
-    // Só aparece nos andares (no lobby de treino não há 12 regiões).
+    // Visão quântica simples: como os 12 qubits sortearam o andar, as 12 "moedas"
+    // e a ligação com as áreas do mapa. Só nos andares (o lobby não tem 12 regiões).
     const view = window.qpsQuantumView;
     const quantum = view ? this.quantumData() : null;
     const now = performance.now();
     let top = pad + 84;
     let focus = { qubit: null, source: null };
     let strip = null;
+    let timeline = null;
     if (quantum) {
       const here = player ? view.regionAtCell(quantum.regions, Math.round(player.x), Math.round(player.z)) : null;
       focus = view.pickFocus({ hover: this.hover, pinned: this.pinned, here: here ? here.qubit : null });
       this.flash = view.nextFlash(this.lastBits, quantum.bits, this.flash, now);
+      // Andar novo (ou primeira vez que o QPS vê este andar): toca o replay uma vez.
+      if (!this.lastBits || this.lastBits.join('') !== quantum.bits.join('')) this.replayStart = now;
       this.lastBits = quantum.bits;
-      strip = view.drawQuantumStrip(ctx, {
-        x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, marginals: quantum.marginals,
-        params: quantum.params, focus: focus.qubit, flash: this.flash, now, hits: this.hits,
+      timeline = view.replayAt(this.replayStart === null ? null : now - this.replayStart);
+      strip = view.drawPlainStrip(ctx, {
+        x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, focus: focus.qubit, timeline,
+        flash: this.flash, now, hits: this.hits, replayHint: inVr ? null : 'CLIQUE: REVER',
       });
       top = strip.bottom + 16;
     } else {
@@ -376,7 +387,7 @@ AFRAME.registerComponent('qps-map', {
     }
     // A legenda (3 ou 4 linhas, mais as da visão quântica) precisa caber embaixo do mapa.
     const pool = memory.cells.some((row) => row.some((value) => value === 'W' || value === 'B'));
-    const legendLines = (pool ? 5 : 4) + (quantum ? 2 + (inVr ? 0 : 1) : 0);
+    const legendLines = pool ? 4 : 3;
     const legendH = legendLines * 20 + 4;
     const cell = Math.max(2, Math.floor(Math.min(width - pad * 2, height - top - legendH - pad) / size));
     const left = Math.round((width - cell * size) / 2);
@@ -426,7 +437,7 @@ AFRAME.registerComponent('qps-map', {
 
     if (quantum) {
       view.drawRegionOverlay(ctx, {
-        regions: quantum.regions, left, top, cell, focus: focus.qubit, stage: strip.stage, progress: strip.progress,
+        regions: quantum.regions, left, top, cell, focus: focus.qubit, timeline,
         now, anchors: strip.anchors, linkY: top - 8, hits: this.hits,
       });
     }
@@ -529,44 +540,28 @@ AFRAME.registerComponent('qps-map', {
       ctx.restore();
     }
 
+    // Legenda curta: só o que aparece no mapa, em palavras simples.
     const legendY = top + cell * size + 10;
     ctx.font = `22px ${MAP_MONO}`;
-    ctx.fillStyle = MAP_DIM;
-    ctx.fillText('CLARO: MEDINDO AGORA   APAGADO: ÚLTIMA LEITURA', pad, legendY);
-    ctx.fillText(`? EVOLUIU SEM MEDIÇÃO   ${tracker?.inVr ? '' : '[M] FECHA'}`, pad, legendY + 20);
-    ctx.fillStyle = 'rgb(68, 255, 220)';
-    ctx.fillText('■ CIANO: SALTO DE FASE (X)', pad, legendY + 40);
-    ctx.fillStyle = 'rgb(201, 163, 255)';
-    ctx.fillText('■ LILÁS: SUPERPOSIÇÃO (Z)', pad + 280, legendY + 40);
-    ctx.fillStyle = 'rgb(70, 130, 255)';
-    ctx.fillText('● AZUL: OBJETOS', pad, legendY + 60);
-    ctx.fillStyle = '#e3cc4b';
-    ctx.fillText('■ AMARELO: PORTA  ┆ POSSÍVEL', pad + 200, legendY + 60);
+    const row = (y, items) => items.forEach(([text, color], index) => {
+      ctx.fillStyle = color;
+      ctx.fillText(text, pad + index * 190, y);
+    });
+    row(legendY, quantum
+      ? [['■ 0 CORREDORES', BIT_STYLE_0], ['■ 1 SALA ABERTA', BIT_STYLE_1], ['■ PORTA', '#e3cc4b']]
+      : [['■ PORTA', '#e3cc4b'], ['● OBJETOS', 'rgb(70, 130, 255)']]);
+    row(legendY + 20, [
+      ['■ SUPERPOSIÇÃO (Z)', 'rgb(201, 163, 255)'],
+      ['■ SALTO DE FASE (X)', 'rgb(68, 255, 220)'],
+      ...(quantum ? [['● OBJETOS', 'rgb(70, 130, 255)']] : []),
+    ]);
+    row(legendY + 40, [['? MUDOU LONGE DE VOCÊ', MAP_DIM], ['', MAP_DIM], [tracker?.inVr ? '' : '[M] FECHA', MAP_DIM]]);
     if (pool) {
-      ctx.fillStyle = 'rgb(60, 140, 240)';
-      ctx.fillText('■ PISCINA (NÃO ANDA)', pad, legendY + 80);
-      ctx.fillStyle = 'rgb(150, 200, 245)';
-      ctx.fillText('■ PONTE', pad + 215, legendY + 80);
-      ctx.fillStyle = '#ff4d5e';
-      ctx.fillText('● MONSTRO', pad + 310, legendY + 80);
-    }
-    if (quantum) {
-      // Mesmas cores dos resultados e dos contornos das regiões no mapa.
-      const qy = legendY + (pool ? 100 : 80);
-      ctx.fillStyle = view.BIT_STYLE[0].main;
-      ctx.fillText('■ 0 CORREDORES', pad, qy);
-      ctx.fillStyle = view.BIT_STYLE[1].main;
-      ctx.fillText('■ 1 SALA ABERTA', pad + 200, qy);
-      ctx.fillStyle = MAP_DIM;
-      ctx.fillText('? AINDA NÃO MEDIDO', pad + 390, qy);
-      ctx.fillStyle = MAP_GREEN;
-      ctx.fillText('= VIZINHOS IGUAIS: SE ABREM', pad, qy + 20);
-      ctx.fillStyle = '#ff8a70';
-      ctx.fillText('≠ DIFERENTES: PAREDE', pad + 300, qy + 20);
-      if (!inVr) {
-        ctx.fillStyle = MAP_DIM;
-        ctx.fillText('CURSOR: QUBIT ↔ REGIÃO // CLIQUE FIXA', pad, qy + 40);
-      }
+      row(legendY + 60, [
+        ['■ PISCINA (NÃO ANDA)', 'rgb(60, 140, 240)'],
+        ['■ PONTE', 'rgb(150, 200, 245)'],
+        ['● MONSTRO', '#ff4d5e'],
+      ]);
     }
     this.texture.needsUpdate = true;
   },
