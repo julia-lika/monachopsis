@@ -145,7 +145,7 @@ AFRAME.registerComponent('quantum-ghost', {
     let farthest = null;
     world.maze.forEach((row, z) => {
       row.forEach((cell, x) => {
-        if (cell !== '.') return;
+        if (cell !== '.' || window.quantumSafePlace?.cells.has(`${x},${z}`)) return;
         // Longe do jogador e também da entrada: no primeiro andar a cabeça
         // ainda pode estar na origem quando o mapa é desenhado.
         const distance = Math.min(
@@ -183,9 +183,12 @@ AFRAME.registerComponent('quantum-ghost', {
           if (seen.has(key) || world.maze[z]?.[x] !== '.') return;
           seen.add(key);
           next.push({ x, z });
+          // Não reaparece dentro do lugar seguro (mas atravessa a busca por ele).
+          if (window.quantumSafePlace?.cells.has(key)) next[next.length - 1].sheltered = true;
         });
       });
-      if (next.length) best = next[Math.floor(Math.random() * next.length)];
+      const outside = next.filter((cell) => !cell.sheltered);
+      if (outside.length) best = outside[Math.floor(Math.random() * outside.length)];
       frontier = next;
     }
 
@@ -203,7 +206,41 @@ AFRAME.registerComponent('quantum-ghost', {
   step(player) {
     const world = window.quantumWorld;
     this.previousCell = this.cell;
-    this.cell = window.quantumPhysics.nextStepToward(world.maze, this.cell, player);
+    const safe = window.quantumSafePlace;
+    this.cell = safe
+      ? this.stepAroundSafePlace(world.maze, this.cell, player, safe.cells)
+      : window.quantumPhysics.nextStepToward(world.maze, this.cell, player);
+  },
+
+  // LUGAR SEGURO (save-point.js): ela não pisa nas células do canteiro. Com o
+  // jogador lá dentro, vai até a célula livre mais perto dele e fica rondando
+  // a borda. Se nasceu dentro (antes do canteiro existir), sai pelo caminho mais curto.
+  stepAroundSafePlace(maze, from, player, blocked) {
+    const key = (c) => `${c.x},${c.z}`;
+    const escaping = blocked.has(key(from));
+    const parent = new Map([[key(from), null]]);
+    const queue = [from];
+    const score = (c) => (c.x - player.x) ** 2 + (c.z - player.z) ** 2;
+    let best = null;
+    for (let i = 0; i < queue.length; i += 1) {
+      const cell = queue[i];
+      if (!blocked.has(key(cell))) {
+        if (escaping) { best = cell; break; }
+        if (!best || score(cell) < score(best)) best = cell;
+      }
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => {
+        const next = { x: cell.x + dx, z: cell.z + dz };
+        const k = key(next);
+        if (parent.has(k) || maze[next.z]?.[next.x] !== '.') return;
+        if (!escaping && blocked.has(k)) return;
+        parent.set(k, cell);
+        queue.push(next);
+      });
+    }
+    if (!best || key(best) === key(from)) return from;
+    let step = best;
+    while (parent.get(key(step)) && key(parent.get(key(step))) !== key(from)) step = parent.get(key(step));
+    return step;
   },
 
   // Linha de visão simples: amostra o segmento e para em paredes sólidas.
@@ -297,7 +334,11 @@ AFRAME.registerComponent('quantum-ghost', {
     const angle = forward ? this.toGhost.angleTo(forward) : Math.PI;
     const inView = angle < VIEW_HALF_ANGLE && this.hasLineOfSight(headWorld, ghostEyes);
 
-    shared.ghost = { distance, inView, hunting };
+    // Jogador dentro do lugar seguro: ela não o alcança (nem pelo olhar).
+    const sheltered = Boolean(window.quantumSafePlace?.contains(headWorld.x, headWorld.z, 0.15));
+    shared.ghost = sheltered
+      ? { distance: Infinity, inView: false, hunting: false, sheltered: true }
+      : { distance, inView, hunting };
     this.updateLook(time, shared.visor, distance);
   },
 

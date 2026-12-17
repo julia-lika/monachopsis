@@ -9,6 +9,8 @@
 // no canteiro e faça a pinça / aperte o gatilho). Abre a caixa de descanso
 // (save-hud.js) pelo evento 'save-point-open'; quem decide se pode gravar é o
 // phase-zero.js. Ao descansar, a lâmpada acende mais forte por um instante.
+// As entidades não entram no canteiro (window.quantumSafePlace, publicado por
+// quantum-map.js e lido por quantum-ghost.js e water-monster.js).
 (() => {
   // Medidas do modelo no tamanho original (as mesmas de js/safe-place.js).
   const MODEL_WIDTH = 4.82;
@@ -140,8 +142,8 @@
       if (near && !this.near && performance.now() > this.quietUntil) {
         this.el.sceneEl.emit('interaction-hint', {
           text: tracker?.inVr
-            ? 'LUGAR SEGURO — Encoste a mão no poste (ou faça a pinça) para descansar e deixar sua marca no banco.'
-            : 'LUGAR SEGURO — Aperte E para descansar e deixar sua marca no banco.',
+            ? 'LUGAR SEGURO — Aqui nenhuma entidade entra. Encoste a mão no poste (ou faça a pinça) para descansar e deixar sua marca no banco.'
+            : 'LUGAR SEGURO — Aqui nenhuma entidade entra. Aperte E para descansar e deixar sua marca no banco.',
         });
       }
       this.near = near;
