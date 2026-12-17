@@ -1,12 +1,19 @@
-// Slides do telão do lobby: computação quântica do zero, no visual da
-// apresentação do projeto (moedas, gato de Schrödinger, caixas). Pensados para
-// quem nunca estudou computação. O texto segue o que o código faz de verdade:
-// circuito em backend/quantum_circuit.py, banco em data/quantum-bank.json,
-// gerador em js/map-generator.js.
+// Slides do telão do lobby: computação quântica e aprendizado por reforço do
+// zero, no visual da apresentação do projeto (moedas, gato de Schrödinger,
+// caixas). Pensados para quem nunca estudou computação. O texto segue o que o
+// código faz de verdade: circuito em backend/quantum_circuit.py, banco em
+// data/quantum-bank.json (medido na ibm_fez), gerador em js/map-generator.js,
+// colapso em js/collapse-bank.js e a IA do duo em js/coop/coop-rl.js.
 //
-// Cada slide: theme ('dark' | 'cream' | 'yellow'), title, cards (1 a 3, lado a
-// lado), note opcional (faixa embaixo), flow (setas entre os cards) ou table.
-// Card: label, heading, text, image (assets/slides/...), diagram, caption.
+// Três partes (section vira o selo no topo do slide):
+//   1. QUÂNTICA DO ZERO: bit, qubit, superposição, medição, emaranhamento.
+//   2. DO QUÂNTICO AO JOGO: mapa, mudanças, QPS, Visor Zeta, salto de fase.
+//   3. A IA QUE APRENDE: reforço, tabela Q, explorar x aproveitar, colapso.
+//
+// Cada slide: theme ('dark' | 'cream' | 'yellow'), section, title, cards (1 a
+// 3, lado a lado), note opcional (faixa embaixo), flow (setas entre os cards)
+// ou table. Card: label, heading, text, image (assets/slides/...), diagram,
+// caption. Todo texto em português precisa da tradução em js/i18n-en.js.
 
 export const SLIDE_IMAGES = {
   coins: 'assets/slides/moedas.png',
@@ -16,21 +23,32 @@ export const SLIDE_IMAGES = {
   bars: 'assets/slides/barras.png',
 };
 
+export const SLIDE_SECTIONS = {
+  quantum: 'QUÂNTICA DO ZERO',
+  game: 'DO QUÂNTICO AO JOGO',
+  rl: 'A IA QUE APRENDE',
+};
+
 export const QUANTUM_SLIDES = [
+  // ---------- Abertura ----------
   {
     theme: 'dark',
+    section: 'quantum',
     title: 'Como este jogo pensa',
     cards: [
       {
         heading: 'Relaxa: não tem conta',
-        text: 'Nos próximos slides a gente sai de moedas e gatos e chega no labirinto onde você está agora.\n\nVocê não precisa saber nada de computação. Se souber jogar cara ou coroa, já dá.',
+        text: 'Este labirinto tem dois cérebros. Um computador quântico sorteia como cada andar nasce e muda. Uma IA que aprende sozinha decide onde fechar o seu caminho.\n\nVocê não precisa saber nada de computação. Se souber jogar cara ou coroa, já dá.',
       },
-      { image: 'coins', caption: 'Moedas, caixas e um gato. É só disso que vamos precisar.' },
+      { image: 'coins', caption: 'Moedas, caixas, um gato e um cachorro. É só disso que vamos precisar.' },
     ],
-    note: 'Para passar: clique em ▶ e ◀ (ou numa metade da tela), use [ e ], ou toque nos botões com a mão no VR.',
+    note: 'Para passar: no VR, aponte a mão para o telão e faça a pinça (metade direita avança, esquerda volta) ou toque nos botões. No PC: clique ▶ e ◀ ou use [ e ].',
   },
+
+  // ---------- Parte 1: quântica do zero ----------
   {
     theme: 'cream',
+    section: 'quantum',
     title: 'O que é um bit?',
     cards: [
       {
@@ -42,6 +60,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'dark',
+    section: 'quantum',
     title: 'Vários bits juntos',
     cards: [
       {
@@ -52,29 +71,8 @@ export const QUANTUM_SLIDES = [
     ],
   },
   {
-    theme: 'cream',
-    title: 'O que é um algoritmo?',
-    flow: true,
-    cards: [
-      { label: 'ENTRADA', heading: 'O que você tem', text: 'Os ingredientes. No computador, uma fileira de bits.' },
-      { label: 'PASSOS', heading: 'A receita', text: 'Instruções bem claras, uma depois da outra, sem pular nenhuma.' },
-      { label: 'SAÍDA', labelEn: 'OUTPUT', heading: 'O resultado', text: 'O bolo pronto. No computador, outra fileira de bits: a resposta.' },
-    ],
-    note: 'Algoritmo é só uma receita passo a passo. Organizar cartas, achar o caminho mais curto, montar um labirinto: tudo isso é algoritmo.',
-  },
-  {
     theme: 'dark',
-    title: 'Portas lógicas: os tijolinhos do computador',
-    cards: [
-      {
-        heading: 'Entram bits, sai um bit',
-        text: '• NOT: inverte. 0 vira 1 e 1 vira 0.\n• AND (E): só dá 1 se as duas entradas forem 1.\n• OR (OU): dá 1 se pelo menos uma for 1.\n\nUm processador tem bilhões dessas portinhas. Juntando todas, ele soma, compara e roda qualquer programa, inclusive o que monta as salas deste jogo.',
-      },
-      { diagram: 'logicGates', caption: 'Cada porta com a sua tabelinha: o que entra e o que sai.' },
-    ],
-  },
-  {
-    theme: 'dark',
+    section: 'quantum',
     title: 'Um bit é uma moeda parada.\nUm qubit é uma moeda girando.',
     cards: [
       { label: 'BIT COMUM', image: 'coins', text: 'Cara ou coroa. É 0 ou 1, sempre, e dá para ver qual é.' },
@@ -83,6 +81,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'cream',
+    section: 'quantum',
     title: 'Superposição: as duas coisas ao mesmo tempo',
     cards: [
       {
@@ -94,6 +93,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'cream',
+    section: 'quantum',
     title: 'O gato de Schrödinger: vivo e morto até abrir a caixa',
     cards: [
       {
@@ -105,6 +105,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'dark',
+    section: 'quantum',
     title: 'Abrir a caixa é medir',
     flow: true,
     cards: [
@@ -112,21 +113,35 @@ export const QUANTUM_SLIDES = [
       { label: 'MEDIR', heading: 'Abrir a caixa', text: 'Olhar obriga o gato a "escolher".' },
       { label: 'DEPOIS', heading: 'Um resultado só', text: 'Vivo ou morto. Nunca os dois.' },
     ],
-    note: 'É como bater a mão numa moeda girando: ela para em cara ou em coroa. Faça isso muitas vezes e você descobre as chances, tipo 70% cara e 30% coroa.',
+    note: 'É como bater a mão numa moeda girando: ela para em cara ou em coroa. Medir de novo um qubit recém-medido dá o mesmo resultado.',
   },
   {
     theme: 'cream',
+    section: 'quantum',
+    title: 'Regra de Born: a chance vira resultado',
+    cards: [
+      {
+        heading: 'Quem manda é a chance',
+        text: 'Ninguém escolhe o que sai na medição. Mas as chances estão certas: uma moeda com 90% de cara, medida 10 vezes, dá cara umas 9 vezes. Isso é a regra de Born.\n\nNo jogo, cada parede tremendo tem uma chance de virar parede e o resto de virar passagem. O qubit medido decide qual.',
+      },
+      { diagram: 'born', caption: '10 medições de uma parede com 90% de chance: 9 paredes e 1 passagem.' },
+    ],
+  },
+  {
+    theme: 'cream',
+    section: 'quantum',
     title: 'Emaranhamento: duas caixas combinadas',
     cards: [
       { image: 'cats', caption: 'Dois gatos, duas caixas, e os resultados andam juntos.' },
       {
         heading: 'Destinos amarrados',
-        text: 'Emaranhar dois gatos é combinar as caixas. Nenhum dos dois tem resultado próprio, mas eles andam juntos: abriu uma caixa e viu o gato vivo? Já sabe o que tem na outra.\n\nNo jogo, os 12 qubits ficam amarrados em fila, então cada bit costuma combinar com o vizinho.',
+        text: 'Emaranhar dois gatos é combinar as caixas. Nenhum dos dois tem resultado próprio, mas eles andam juntos: abriu uma caixa e viu o gato vivo? Já sabe o que tem na outra.\n\nNo jogo, os 12 qubits de cada andar ficam amarrados em fila, e as paredes "em dois lugares" usam 2 qubits amarrados: fecha um lado ou o outro, nunca os dois.',
       },
     ],
   },
   {
     theme: 'cream',
+    section: 'quantum',
     title: 'Algoritmo quântico = circuito com portas',
     cards: [
       {
@@ -138,6 +153,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'yellow',
+    section: 'quantum',
     title: 'Clássico x quântico',
     table: [
       ['', 'Computador clássico', 'Computador quântico'],
@@ -147,61 +163,42 @@ export const QUANTUM_SLIDES = [
       ['Resultado', 'Sempre o mesmo', 'Um sorteio: roda várias vezes'],
       ['Serve para', 'Quase tudo do dia a dia', 'Alguns problemas difíceis (moléculas, criptografia)'],
     ],
-    note: 'O quântico não é um computador mais rápido para tudo. Ele brilha só em alguns problemas. Aqui no jogo, o quântico sorteia o código e o clássico constrói as salas.',
+    note: 'O quântico não é um computador mais rápido para tudo. Aqui no jogo, o quântico sorteia, o clássico constrói as salas e a IA decide onde atacar.',
   },
+
+  // ---------- Parte 2: do quântico ao jogo ----------
   {
     theme: 'dark',
-    title: 'O circuito decide as chances',
+    section: 'game',
+    title: 'Um computador quântico de verdade',
     cards: [
       {
-        heading: 'Portas que giram a moeda',
-        text: 'O circuito do jogo usa 3 portas:\n• RY: gira a moeda no ângulo que a gente quiser\n• CX: o mesmo CNOT, amarra duas moedas\n• CZ: muda o ritmo (a fase) do giro\n\nCada andar tem o seu circuito de 12 qubits, e ele é sempre o mesmo para aquele andar.',
+        heading: 'Medido na IBM',
+        text: 'Cada andar tem o seu circuito de 12 qubits. Ele rodou 1024 vezes num computador quântico real da IBM (ibm_fez), e o jogo guarda quantas vezes saiu cada código.\n\nSão 3 portas: RY gira a moeda no ângulo que a gente quiser, CX (o mesmo CNOT) amarra duas moedas e CZ muda o ritmo do giro.',
       },
       {
         label: 'A MESMA CAIXA, ABERTA MIL VEZES',
         image: 'bars',
-        text: 'Rodamos o circuito 1024 vezes e contamos quantas vezes saiu cada resultado. Essa contagem fica guardada no jogo.',
+        text: 'Ao entrar num andar, o jogo sorteia um desses resultados medidos, respeitando as chances.',
       },
     ],
-    note: 'Gráfico ilustrativo. Hoje os 1024 resultados de cada andar vêm de uma simulação exata do circuito. Com ?live no endereço, o jogo chama a API quântica.',
+    note: 'Gráfico ilustrativo. A máquina real tem ruído, então o resultado sai um pouco mais bagunçado que o ideal, e isso fica no jogo.',
   },
   {
     theme: 'dark',
-    title: 'Entropia: quanta surpresa tem o resultado',
-    cards: [
-      {
-        heading: 'Previsível ou bagunçado?',
-        text: 'Se a moeda desse sempre cara, não teria surpresa nenhuma: entropia zero. Se todo resultado tivesse a mesma chance, a surpresa seria a maior possível.\n\nAqui ela vai de 0 a 12. Os andares do jogo ficam entre 7 e 8: difíceis de prever, mas com alguns favoritos.',
-      },
-      { diagram: 'entropy', caption: 'De "sai sempre o mesmo" (0) a "pode sair qualquer um dos 4096" (12).' },
-    ],
-  },
-  {
-    theme: 'yellow',
-    title: 'Do gato ao jogo',
-    table: [
-      ['Na história', 'No Monachopsis'],
-      ['Uma moeda girando', 'Um qubit (cada andar tem 12)'],
-      ['Mil caixas iguais', 'Os 1024 resultados do circuito, guardados no jogo'],
-      ['Abrir a caixa', 'Entrar num andar: o jogo sorteia um desses resultados'],
-      ['O que saiu', 'Um código de 12 bits: cada bit monta uma parte do mapa'],
-      ['Olhar a caixa sem parar', 'O QPS, que mede tudo a uns 4 m de você o tempo todo'],
-      ['Caixa fechada', 'A porta e as paredes em superposição'],
-    ],
-  },
-  {
-    theme: 'dark',
+    section: 'game',
     title: 'Como o mapa nasce',
     cards: [
       {
         heading: 'Cada qubit é um pedaço do andar',
         text: 'O andar é dividido numa grade de 3 por 4: são 12 regiões, uma para cada qubit. Se o qubit deu 1, a região vira uma sala aberta. Se deu 0, vira corredores.\n\nQuando dois vizinhos dão o mesmo bit, a parede entre eles some. Como o circuito amarra os qubits em fila, isso acontece mais do que no acaso: é o emaranhamento aparecendo na planta.',
       },
-      { diagram: 'map', caption: '010110101100 → q0=0 corredores, q1=1 sala aberta… O quadro do HUD mostra isso no andar.' },
+      { diagram: 'map', caption: '010110101100 → q0=0 corredores, q1=1 sala aberta… O QPS mostra isso no andar.' },
     ],
   },
   {
     theme: 'dark',
+    section: 'game',
     title: 'O labirinto muda quando ninguém está medindo',
     flow: true,
     cards: [
@@ -213,6 +210,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'cream',
+    section: 'game',
     title: 'Efeito Zeno: quem vigia, congela',
     cards: [
       {
@@ -224,6 +222,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'dark',
+    section: 'game',
     title: 'O QPS é o seu mapa (e mede sem parar)',
     cards: [
       {
@@ -235,6 +234,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'cream',
+    section: 'game',
     title: 'Parede em superposição e Visor Zeta',
     cards: [
       {
@@ -246,6 +246,7 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'dark',
+    section: 'game',
     title: 'Salto de fase: tunelamento',
     cards: [
       {
@@ -257,15 +258,121 @@ export const QUANTUM_SLIDES = [
   },
   {
     theme: 'yellow',
+    section: 'game',
+    title: 'Do gato ao jogo',
+    table: [
+      ['Na história', 'No Monachopsis'],
+      ['Uma moeda girando', 'Um qubit (cada andar tem 12)'],
+      ['Mil caixas iguais', 'Os 1024 resultados medidos na IBM, guardados no jogo'],
+      ['Abrir a caixa', 'Entrar num andar: o jogo sorteia um desses resultados'],
+      ['O que saiu', 'Um código de 12 bits: cada bit monta uma parte do mapa'],
+      ['Olhar a caixa sem parar', 'O QPS, que mede tudo a uns 4 m de você o tempo todo'],
+      ['Caixa fechada', 'A porta e as paredes em superposição'],
+    ],
+  },
+
+  // ---------- Parte 3: a IA que aprende (aprendizado por reforço) ----------
+  {
+    theme: 'dark',
+    section: 'rl',
+    title: 'Aprendizado por reforço: aprender com petisco',
+    cards: [
+      {
+        heading: 'Como se ensina um cachorro',
+        text: 'Ninguém explica a regra para o cachorro. Ele tenta alguma coisa. Se ganhou petisco, repete. Se levou bronca, evita. Depois de muitas tentativas, ele sabe o que funciona.\n\nIsso é aprendizado por reforço (reinforcement learning, ou RL). Em vez de um cachorro, aqui quem aprende é a IA do labirinto.',
+      },
+      { diagram: 'rlLoop', caption: 'Olha a situação → faz uma jogada → recebe pontos → aprende. E de novo.' },
+    ],
+  },
+  {
+    theme: 'cream',
+    section: 'rl',
+    title: 'As três peças do reforço',
+    flow: true,
+    cards: [
+      { label: 'ESTADO', heading: 'O que a IA vê', text: 'Um resumo da situação: em que fase o explorador está, quão longe da porta, se está demorando e se ficou travado.' },
+      { label: 'AÇÃO', heading: 'O que ela faz', text: 'Uma de 7 jogadas: esperar, cortar o caminho perto, no meio ou longe, cortar em dois lugares (perto ou longe) ou montar uma jaula.' },
+      { label: 'RECOMPENSA', heading: 'Os pontos', text: 'Um número que diz se a jogada foi boa. Ganha quando atrapalha, perde quando deixa o jogo injusto.' },
+    ],
+    note: 'Essa IA joga no modo duo. Ela mexe nas paredes do labirinto do explorador, e o operador vê cada jogada no telão antes de ela acontecer.',
+  },
+  {
+    theme: 'dark',
+    section: 'rl',
+    title: 'O que vale ponto para a IA',
+    cards: [
+      {
+        label: 'GANHA PONTOS',
+        text: '• O explorador precisa desviar: cada passo a mais até a porta vale um pouquinho\n• A parede colapsou em cima do caminho dele: +1\n• Prendeu o explorador numa jaula: +1,5',
+      },
+      {
+        label: 'PERDE PONTOS',
+        text: '• O explorador ficou travado mais de 40 s: −2\n• A sanidade dele caiu abaixo de 35: −1,5\n• A fase passou de 1,5 vez o tempo esperado: −1',
+      },
+    ],
+    note: 'Os pontos ficam entre −4 e +4 por jogada. Com essa conta, ela aprende a ser chata sem deixar o jogo impossível.',
+  },
+  {
+    theme: 'dark',
+    section: 'rl',
+    title: 'Tabela Q: a cola da IA',
+    cards: [
+      {
+        heading: 'Uma nota para cada jogada',
+        text: 'A IA guarda uma tabela. Cada linha é uma situação, cada coluna é uma jogada, e cada casa tem uma nota: quanto vale fazer aquilo ali.\n\nNa hora de jogar, ela olha a linha da situação de agora e escolhe a maior nota. Depois que vê os pontos, corrige um pouco aquela nota. Por isso o nome: Q-learning.',
+      },
+      { diagram: 'qTable', caption: 'A casa em destaque é a jogada que a IA escolheria nessa situação.' },
+    ],
+    note: 'A conta: nota nova = nota velha + 30% × (pontos de agora + 80% da melhor nota da próxima situação − nota velha). Os 80% fazem ela pensar um pouco no futuro.',
+  },
+  {
+    theme: 'cream',
+    section: 'rl',
+    title: 'Explorar ou aproveitar?',
+    cards: [
+      {
+        heading: 'O prato de sempre ou um novo?',
+        text: 'Se você pede sempre o mesmo prato, nunca descobre um melhor. Se pede sempre um novo, come mal muitas vezes.\n\nA IA faz igual: em 4 de cada 5 jogadas ela usa a melhor nota da tabela (aproveitar). Em 1 de cada 5, escolhe uma jogada ao acaso (explorar), só para ver o que acontece.',
+      },
+      { diagram: 'explore', caption: '80% das vezes a melhor nota, 20% das vezes uma jogada ao acaso.' },
+    ],
+  },
+  {
+    theme: 'dark',
+    section: 'rl',
+    title: 'Treinada antes, aprendendo agora',
+    flow: true,
+    cards: [
+      { label: 'ANTES DO JOGO', heading: '300 partidas de treino', text: 'A IA jogou sozinha contra um explorador simulado e já chega com a tabela preenchida.' },
+      { label: 'DURANTE', heading: 'Aprende com vocês', text: 'A cada jogada, ela corrige a tabela no computador do operador. Quanto mais partidas, mais ela conhece a dupla.' },
+      { label: 'SEMPRE', heading: 'Regras de segurança', text: 'Sempre sobra caminho até a porta, nada acontece com a sanidade baixa e a jaula some sozinha.' },
+    ],
+    note: 'As regras de segurança escolhem quais jogadas valem agora. A IA só decide entre elas: ela aprende a pressionar, mas não consegue trapacear.',
+  },
+  {
+    theme: 'cream',
+    section: 'rl',
+    title: 'IA e quântico juntos',
+    flow: true,
+    cards: [
+      { label: '1 · A IA ESCOLHE', heading: 'Qual jogada e onde', text: 'Pela tabela Q: por exemplo, cortar o caminho uns 5 passos à frente do explorador.' },
+      { label: '2 · SUPERPOSIÇÃO', heading: 'A parede treme', text: 'A parede aparece roxa, tremendo: ainda é parede e passagem. Às vezes em dois lugares, com 2 qubits amarrados.' },
+      { label: '3 · MEDIÇÃO', heading: 'O qubit decide', text: 'Segundos depois ela colapsa pela regra de Born: vira parede ou passagem. A IA escolhe o lugar, mas não o resultado.' },
+    ],
+    note: 'O operador tem a VARREDURA: medir antes da hora. Tudo o que estava tremendo vira passagem e a jaula some. Às vezes a IA contra-ataca logo depois, enquanto a varredura recarrega.',
+  },
+  {
+    theme: 'yellow',
+    section: 'rl',
     title: 'O que é de verdade e o que é jogo',
     cards: [
       {
-        label: 'QUÂNTICO DE VERDADE',
-        text: '• O circuito de 12 qubits de cada andar\n• As chances e a contagem dos 1024 resultados\n• Sortear um resultado para o andar, a porta e cada trecho que muda\n• A entropia de cada andar',
+        label: 'DE VERDADE',
+        text: '• O circuito de 12 qubits de cada andar, medido na IBM\n• Sortear o andar, a porta e cada trecho que muda com essas medições\n• Os colapsos das paredes, sorteados por circuitos de 1 e 2 qubits\n• O Q-learning: a tabela, os pontos e o aprendizado',
       },
       {
         label: 'INVENÇÃO DO JOGO',
-        text: '• A entidade, a sanidade e a energia\n• As paredes que piscam\n• O tempo e o raio para um trecho mudar\n• Montar as salas a partir do código',
+        text: '• A entidade, a sanidade e a energia\n• O tempo e o raio para um trecho mudar\n• Montar as salas a partir do código\n• Quanto vale cada ponto da IA (escolha de design)',
       },
     ],
     note: 'Boa sorte, agente. A porta amarela no fundo do salão leva ao ANDAR 01.',

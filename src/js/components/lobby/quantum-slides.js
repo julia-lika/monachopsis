@@ -1,16 +1,21 @@
-// Telão de slides do lobby: computação quântica do zero, no visual da
+// Telão de slides do lobby: computação quântica e aprendizado por reforço do zero, no visual da
 // apresentação do projeto (fundo escuro, creme ou amarelo, cartões arredondados,
 // ilustrações de moedas e gatos). O conteúdo está em js/content/quantum-slides.js.
 // Desktop: clique nos botões (ou na metade esquerda/direita da tela) ou use [ e ].
-// VR: toque os botões com a mão.
-import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../../content/quantum-slides.js?v=idioma1';
+// VR: aponte a mão para o telão e faça a pinça (ou o gatilho): metade direita
+// avança, esquerda volta, como no limbo. Tocar os botões com a mão também vale.
+import { QUANTUM_SLIDES, SLIDE_IMAGES, SLIDE_SECTIONS } from '../../content/quantum-slides.js?v=rl1';
 
 const CANVAS = { width: 1600, height: 900 };
 const PAD = 72;
 const TOUCH_RADIUS = 0.12;
 const KEY_RADIUS = 4;
 const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
-const KICKER = 'COMPUTAÇÃO QUÂNTICA DO ZERO';
+const KICKER = 'QUÂNTICA DO ZERO';
+// Pinça perto do telão (m): conta mesmo sem o raio da mão.
+const PINCH_NEAR = 0.3;
+// Até onde o raio da mão alcança o telão (m).
+const PINCH_RANGE = 6;
 
 const THEMES = {
   dark: { bg: '#15130b', card: '#26230f', text: '#efe9c9', kicker: '#e3cc4b', muted: '#bdb690', accent: '#a78bfa', line: '#3a3518' },
@@ -183,7 +188,7 @@ const DIAGRAMS = {
       if (!open) {
         // Corredores: uma parede no meio com passagem.
         ctx.fillStyle = theme.text;
-        ctx.fillRect(x + size / 2 - 3, y, 6, size * 0.62);
+        ctx.fillRect(x + size / 2 - 3, y + size * 0.38, 6, size * 0.62);
       }
       // Vizinho com o mesmo bit: a fronteira some (as regiões se juntam).
       ctx.fillStyle = open ? theme.accent : theme.line;
@@ -346,7 +351,7 @@ const DIAGRAMS = {
     ctx.font = `24px ${FONT}`;
     ctx.fillStyle = theme.muted;
     ctx.fillText('gira a moeda', x0 + span * 0.18, wires[0] - 48);
-    ctx.fillText('amarra as duas', cx, wires[0] - 48);
+    ctx.fillText('amarra as duas', cx, wires[1] + 60);
     ctx.fillText('abre a caixa', mx, wires[0] - 48);
     ctx.font = `bold 26px ${FONT}`;
     ctx.fillStyle = theme.text;
@@ -373,6 +378,157 @@ const DIAGRAMS = {
       if (x === mid + 24) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
+  },
+
+  // Regra de Born: 10 medições de uma parede com 90% de chance de fechar.
+  born(ctx, box, theme, time) {
+    const results = '1111011111';
+    const shown = Math.floor((time || 0) / 500) % 14;
+    const cols = 5;
+    const gap = 14;
+    const size = Math.min((box.w - gap * (cols - 1)) / cols, (box.h - 60 - gap) / 2);
+    const left = box.x + (box.w - (size * cols + gap * (cols - 1))) / 2;
+    const top = box.y + (box.h - 60 - (size * 2 + gap)) / 2;
+    [...results].forEach((bit, index) => {
+      const x = left + (index % cols) * (size + gap);
+      const y = top + Math.floor(index / cols) * (size + gap);
+      const wall = bit === '1';
+      if (index >= shown) {
+        // Ainda não medida: tremendo, meio transparente.
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin((time || 0) * 0.012 + index);
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(x, y, size, size);
+        ctx.globalAlpha = 1;
+        return;
+      }
+      ctx.fillStyle = wall ? theme.text : theme.bg;
+      ctx.fillRect(x, y, size, size);
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x, y, size, size);
+      // Ícone: tijolos na parede, seta na passagem.
+      ctx.fillStyle = wall ? theme.bg : theme.accent;
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${Math.round(size * 0.42)}px ${FONT}`;
+      ctx.fillText(wall ? '▦' : '→', x + size / 2, y + size * 0.58);
+      const label = (window.t || String)(wall ? 'PAREDE' : 'PASSAGEM');
+      let font = Math.round(size * 0.17);
+      ctx.font = `bold ${font}px ${FONT}`;
+      while (font > 10 && ctx.measureText(label).width > size - 10) {
+        font -= 1;
+        ctx.font = `bold ${font}px ${FONT}`;
+      }
+      ctx.fillText(label, x + size / 2, y + size * 0.86);
+      ctx.textAlign = 'left';
+    });
+    const total = Math.min(shown, 10);
+    const walls = [...results.slice(0, total)].filter((bit) => bit === '1').length;
+    ctx.font = `bold 30px ${FONT}`;
+    ctx.fillStyle = theme.text;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${walls} / ${total}`, box.x + box.w / 2, box.y + box.h - 16);
+    ctx.textAlign = 'left';
+  },
+
+  // Ciclo do aprendizado por reforço: estado → ação → recompensa → aprende.
+  rlLoop(ctx, box, theme, time) {
+    const steps = ['OLHA', 'JOGA', 'GANHA PONTOS', 'APRENDE'];
+    const active = Math.floor((time || 0) / 1100) % steps.length;
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    const rx = box.w * 0.32;
+    const ry = box.h * 0.34;
+    ctx.strokeStyle = theme.line;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Seta andando no anel.
+    const a = ((time || 0) / 1100) * (Math.PI / 2) - Math.PI / 2;
+    ctx.fillStyle = theme.kicker;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = `bold 26px ${FONT}`;
+    ctx.fillStyle = theme.text;
+    ctx.textAlign = 'center';
+    ctx.fillText('IA', cx, cy + 9);
+    steps.forEach((label, index) => {
+      const angle = -Math.PI / 2 + index * (Math.PI / 2);
+      const x = cx + Math.cos(angle) * rx;
+      const y = cy + Math.sin(angle) * ry;
+      const text = (window.t || String)(label);
+      ctx.font = `bold 24px ${FONT}`;
+      const w = ctx.measureText(text).width + 32;
+      roundRect(ctx, x - w / 2, y - 24, w, 48, 24);
+      ctx.fillStyle = index === active ? theme.accent : theme.kicker;
+      ctx.fill();
+      ctx.fillStyle = theme.bg;
+      ctx.fillText(text, x, y + 9);
+    });
+    ctx.textAlign = 'left';
+  },
+
+  // Tabela Q: situações nas linhas, jogadas nas colunas, a maior nota em destaque.
+  qTable(ctx, box, theme) {
+    const actions = ['espera', 'corta', 'divide', 'jaula'];
+    const rows = [
+      ['longe', [-0.2, 0.9, 0.6, 0.1]],
+      ['perto', [0.1, 0.4, 1.3, 0.7]],
+      ['travado', [0.8, -1.2, -0.9, -1.6]],
+    ];
+    const head = 140;
+    const cw = (box.w - head) / actions.length;
+    const rh = Math.min(110, (box.h - 30) / (rows.length + 1));
+    const top = box.y + (box.h - rh * (rows.length + 1)) / 2;
+    ctx.textAlign = 'center';
+    ctx.font = `bold 22px ${FONT}`;
+    ctx.fillStyle = theme.muted;
+    actions.forEach((name, c) => ctx.fillText((window.t || String)(name), box.x + head + cw * (c + 0.5), top + rh * 0.6));
+    rows.forEach(([name, values], r) => {
+      const y = top + rh * (r + 1);
+      const best = values.indexOf(Math.max(...values));
+      ctx.textAlign = 'right';
+      ctx.font = `bold 22px ${FONT}`;
+      ctx.fillStyle = theme.text;
+      ctx.fillText((window.t || String)(name), box.x + head - 14, y + rh * 0.58);
+      ctx.textAlign = 'center';
+      values.forEach((value, c) => {
+        const x = box.x + head + cw * c;
+        ctx.fillStyle = c === best ? theme.accent : theme.line;
+        ctx.fillRect(x + 4, y + 4, cw - 8, rh - 8);
+        ctx.font = `bold 32px ${FONT}`;
+        ctx.fillStyle = c === best ? theme.bg : theme.text;
+        ctx.fillText(value.toFixed(1).replace('.', (window.i18n?.lang === 'en') ? '.' : ','), x + cw / 2, y + rh * 0.6);
+      });
+    });
+    ctx.textAlign = 'left';
+  },
+
+  // Explorar x aproveitar: 5 jogadas, 1 delas ao acaso (ε = 20%).
+  explore(ctx, box, theme, time) {
+    const turn = Math.floor((time || 0) / 900) % 5;
+    const gap = 16;
+    const size = Math.min((box.w - gap * 4) / 5, box.h - 90);
+    const left = box.x + (box.w - (size * 5 + gap * 4)) / 2;
+    const y = box.y + (box.h - size) / 2 - 20;
+    for (let i = 0; i < 5; i += 1) {
+      const x = left + i * (size + gap);
+      const random = i === 3;
+      roundRect(ctx, x, y, size, size, 14);
+      ctx.fillStyle = random ? theme.accent : theme.kicker;
+      ctx.globalAlpha = i === turn ? 1 : 0.55;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = theme.bg;
+      ctx.font = `bold ${Math.round(size * 0.45)}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(random ? '?' : '★', x + size / 2, y + size * 0.65);
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.fillStyle = theme.text;
+      ctx.fillText((window.t || String)(random ? 'explora' : 'aproveita'), x + size / 2, y + size + 34);
+    }
+    ctx.textAlign = 'left';
   },
 };
 
@@ -469,7 +625,7 @@ export function drawSlide(ctx, slide, index, total, time) {
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, width, height);
 
-  textBlock(ctx, `${KICKER} · ${index + 1} DE ${total}`, PAD, PAD - 30, width - PAD * 2, { size: 22, color: theme.kicker, bold: true });
+  textBlock(ctx, `${SLIDE_SECTIONS[slide.section] || KICKER} · ${index + 1} DE ${total}`, PAD, PAD - 30, width - PAD * 2, { size: 22, color: theme.kicker, bold: true });
   const titleHeight = textBlock(ctx, slide.title, PAD, PAD + 4, width - PAD * 2, { size: 52, color: theme.text, bold: true, lineHeight: 1.12 });
 
   const footerY = height - PAD + 30;
@@ -564,12 +720,59 @@ AFRAME.registerComponent('quantum-slides', {
       this.flip(event.code === 'BracketLeft' ? -1 : 1);
     };
     window.addEventListener('keydown', this.onKey);
+    // VR: pinça (ou gatilho) mirando o telão, como no limbo.
+    this.onPinch = ({ detail }) => this.pinchFlip(detail?.hand);
+    this.data.rig?.addEventListener('hand-pinchstart', this.onPinch);
     this.draw(0);
   },
 
   remove() {
     window.removeEventListener('keydown', this.onKey);
+    this.data.rig?.removeEventListener('hand-pinchstart', this.onPinch);
     this.texture.dispose();
+  },
+
+  // O telão está à vista? (o slice e o duo escondem pelo object3D.visible)
+  shown() {
+    for (let node = this.el.object3D; node; node = node.parent) {
+      if (!node.visible) return false;
+    }
+    return true;
+  },
+
+  // Onde a pinça cai no telão, em coordenadas do próprio telão (x, y em metros,
+  // 0 no centro). Vale pinçar encostado no telão ou de longe, com o raio da mão.
+  pinchPoint(hand) {
+    const rig = this.data.rig?.object3D;
+    if (!rig) return null;
+    const local = (point) => this.el.object3D.worldToLocal(point.clone());
+    const near = local(hand.pinchWorld);
+    if (Math.abs(near.z) < PINCH_NEAR) return near;
+    if (!hand.rayValid) return null;
+    const origin = local(hand.rayOrigin.clone().applyMatrix4(rig.matrixWorld));
+    const tip = local(hand.rayOrigin.clone().add(hand.rayDirection).applyMatrix4(rig.matrixWorld));
+    const direction = tip.sub(origin);
+    // O telão fica no plano z = 0 do elemento, de frente para +z.
+    if (direction.z >= -1e-4 || origin.z <= 0) return null;
+    const along = -origin.z / direction.z;
+    if (along > PINCH_RANGE) return null;
+    return origin.add(direction.multiplyScalar(along));
+  },
+
+  pinchFlip(side) {
+    const tracker = this.data.rig?.components['xr-hands'];
+    const hand = tracker?.hands?.[side];
+    if (!tracker?.inVr || !hand?.tracked || !this.shown() || !this.playerNear(PINCH_RANGE)) return;
+    // Pinça perto da cabeça é a do Visor Zeta, não do telão.
+    this.data.player?.object3D.getWorldPosition(this.headWorld);
+    if (hand.pinchWorld.distanceTo(this.headWorld) < 0.25) return;
+    const point = this.pinchPoint(hand);
+    if (!point) return;
+    const halfW = this.data.width / 2 + 0.1;
+    const halfH = (this.data.width * (CANVAS.height / CANVAS.width)) / 2;
+    // Inclui a faixa dos botões ◀ ▶, logo abaixo do telão.
+    if (Math.abs(point.x) > halfW || point.y > halfH + 0.1 || point.y < -halfH - 0.35) return;
+    this.flip(point.x < 0 ? -1 : 1);
   },
 
   createButton(label, direction, x, y) {

@@ -9,7 +9,10 @@ import {
   observeSuperposedWalls,
 } from '../src/js/maze-physics.js';
 import { generateLobbyMap, LOBBY } from '../src/js/map-generator.js';
-import { QUANTUM_SLIDES, SLIDE_IMAGES } from '../src/js/content/quantum-slides.js';
+import { QUANTUM_SLIDES, SLIDE_IMAGES, SLIDE_SECTIONS } from '../src/js/content/quantum-slides.js';
+import { RL_ACTIONS } from '../src/js/coop/coop-rl.js';
+
+const PRETRAINED = JSON.parse(readFileSync(new URL('../src/data/rl-pretrained.json', import.meta.url), 'utf8'));
 
 // Sorteio fixo para os testes: 0 mede sempre passagem quando P>0; 0.999 quase sempre parede.
 const always = (value) => () => value;
@@ -64,12 +67,17 @@ test('a sala de treino do lobby é alcançável pelas duas paredes', () => {
   assert.equal(maze[wall.z][wall.x - 1], '.', 'salão na frente da parede em superposição');
 });
 
-test('os slides explicam do bit ao jogo e as imagens existem', () => {
+test('os slides explicam do bit ao jogo e à IA, e as imagens existem', () => {
   const titles = QUANTUM_SLIDES.map((slide) => slide.title).join(' ').toLowerCase();
-  ['bit', 'qubit', 'superposição', 'schrödinger', 'medir', 'emaranhamento', 'entropia', 'mapa', 'tunelamento']
+  ['bit', 'qubit', 'superposição', 'schrödinger', 'medir', 'born', 'emaranhamento', 'mapa', 'tunelamento',
+    'reforço', 'tabela q', 'explorar']
     .forEach((word) => assert.ok(titles.includes(word), `falta slide sobre ${word}`));
+  // A ordem conta para quem não sabe nada: quântica, depois o jogo, depois a IA.
+  const sections = QUANTUM_SLIDES.map((slide) => slide.section);
+  assert.deepEqual([...new Set(sections)], ['quantum', 'game', 'rl']);
   QUANTUM_SLIDES.forEach((slide) => {
     assert.ok(['dark', 'cream', 'yellow'].includes(slide.theme));
+    assert.ok(SLIDE_SECTIONS[slide.section], `seção ${slide.section}`);
     assert.ok((slide.cards && slide.cards.length >= 1 && slide.cards.length <= 3) || slide.table);
     (slide.cards || []).forEach((card) => {
       if (card.image) {
@@ -78,6 +86,35 @@ test('os slides explicam do bit ao jogo e as imagens existem', () => {
       }
     });
   });
+});
+
+test('os números da IA nos slides batem com o Q-learning do jogo', () => {
+  const text = JSON.stringify(QUANTUM_SLIDES);
+  assert.equal(RL_ACTIONS.length, 7);
+  assert.match(text, /Uma de 7 jogadas/);
+  const agent = readFileSync(new URL('../src/js/coop/coop-rl.js', import.meta.url), 'utf8');
+  assert.match(agent, /alpha = 0\.3/);
+  assert.match(agent, /gamma = 0\.8/);
+  assert.match(agent, /epsilon = 0\.2/);
+  assert.match(text, /30% ×/);
+  assert.match(text, /80% da melhor nota/);
+  assert.match(text, /1 de cada 5/);
+  assert.equal(PRETRAINED.duo.episodes, 300);
+  assert.match(text, /300 partidas/);
+});
+
+test('todo texto dos slides tem tradução em inglês', () => {
+  const source = readFileSync(new URL('../src/js/i18n-en.js', import.meta.url), 'utf8');
+  const win = {};
+  new Function('window', source)(win);
+  const en = win.I18N_PENDING[0];
+  const texts = [...Object.values(SLIDE_SECTIONS)];
+  QUANTUM_SLIDES.forEach((slide) => {
+    texts.push(slide.title, slide.note);
+    (slide.cards || []).forEach((card) => texts.push(card.label, card.heading, card.text, card.caption));
+    (slide.table || []).flat().forEach((cell) => texts.push(cell));
+  });
+  texts.filter(Boolean).forEach((text) => assert.ok(en[text], `sem inglês: ${text.slice(0, 60)}`));
 });
 
 test('Esc volta ao menu, o visor desliga e a dica usa a legenda grande', () => {
