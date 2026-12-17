@@ -18,7 +18,7 @@ import { RL_ACTIONS, createAgent, rlReward, rlState } from './coop-rl.js?v=ia3';
 import { pickFloorCells } from '../maze-physics.js';
 import { distanceToSector } from '../decoherence.js';
 import { listRegions } from '../qubit-regions.js';
-import { slicePathCells } from './slice-path.js?v=lugar1';
+import { slicePathCells } from './slice-path.js?v=lugar2';
 import { createCollapseSource } from '../collapse-bank.js?v=1';
 
 export const COOP = {
