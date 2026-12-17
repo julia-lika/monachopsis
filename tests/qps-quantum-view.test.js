@@ -117,3 +117,38 @@ test('as frases novas do telão têm tradução em inglês', () => {
   ['ELE EM {}', '· SALA ABERTA', '· CORREDORES', '0 Corredores', '1 Sala aberta', 'COMO O MAPA NASCE',
     'CIRCUITO: os 12 qubits giram (RY) e se emaranham (CX, CZ).'].forEach((pt) => assert.ok(en.includes(`"${pt}"`), pt));
 });
+
+test('superposição antes, resultado depois: CIRCUITO esconde tudo, MEDIÇÃO revela um por um, MAPA mostra tudo', async () => {
+  const { isRevealed } = await import('../src/js/qps-quantum-view.js');
+  for (let q = 0; q < QUBITS; q += 1) {
+    assert.equal(isRevealed(0, 0.99, q), false);
+    assert.equal(isRevealed(2, 0, q), true);
+  }
+  assert.equal(isRevealed(1, 0, 0), false);
+  assert.equal(isRevealed(1, 0.5, 0), true);
+  assert.equal(isRevealed(1, 0.5, 11), false);
+  assert.equal(isRevealed(1, 0.999, 11), true);
+});
+
+test('vizinhos da grade 3x4: 8 pares lado a lado e 9 em cima/embaixo, sem atravessar a borda', async () => {
+  const { neighborPairs } = await import('../src/js/qps-quantum-view.js');
+  const pairs = neighborPairs();
+  assert.equal(pairs.length, 17);
+  assert.ok(!pairs.some(([a, b]) => b === a + 1 && a % 3 === 2));
+  assert.ok(pairs.some(([a, b]) => a === 0 && b === 3));
+});
+
+test('a frase de cada etapa conta a história do qubit em foco, e toda frase tem tradução', async () => {
+  const { stageCaption } = await import('../src/js/qps-quantum-view.js');
+  assert.match(stageCaption({ stage: 0, qubit: 7, bit: '1', p1: 0.62 })[1], /62%/);
+  assert.match(stageCaption({ stage: 1, qubit: 7, bit: '1' })[1], /Saiu 1/);
+  assert.match(stageCaption({ stage: 2, qubit: 7, bit: '1' })[0], /sala aberta/);
+  assert.match(stageCaption({ stage: 2, qubit: 3, bit: '0' })[0], /corredores/);
+  const en = readFileSync(new URL('../src/js/i18n-en.js', import.meta.url), 'utf8');
+  const keys = [...en.matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]);
+  const covered = (text) => keys.some((key) => new RegExp(`^${key.split('{}').map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\S]*?')}$`).test(text));
+  [0, 1, 2].forEach((stage) => {
+    [stageCaption({ stage }), stageCaption({ stage, qubit: 4, bit: '1', p1: 0.3 }), stageCaption({ stage, qubit: 4, bit: '0' })]
+      .flat().forEach((text) => assert.ok(covered(text), text));
+  });
+});

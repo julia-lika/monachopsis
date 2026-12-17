@@ -368,7 +368,7 @@ AFRAME.registerComponent('qps-map', {
       this.lastBits = quantum.bits;
       strip = view.drawQuantumStrip(ctx, {
         x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, marginals: quantum.marginals,
-        params: quantum.params, focus: focus.qubit, source: focus.source, flash: this.flash, now, hits: this.hits,
+        params: quantum.params, focus: focus.qubit, flash: this.flash, now, hits: this.hits,
       });
       top = strip.bottom + 16;
     } else {
@@ -551,22 +551,18 @@ AFRAME.registerComponent('qps-map', {
       ctx.fillText('● MONSTRO', pad + 310, legendY + 80);
     }
     if (quantum) {
-      // Mesmas cores do circuito, dos resultados e dos contornos das regiões no mapa.
+      // Mesmas cores dos resultados e dos contornos das regiões no mapa.
       const qy = legendY + (pool ? 100 : 80);
       ctx.fillStyle = view.BIT_STYLE[0].main;
       ctx.fillText('■ 0 CORREDORES', pad, qy);
       ctx.fillStyle = view.BIT_STYLE[1].main;
       ctx.fillText('■ 1 SALA ABERTA', pad + 200, qy);
-      ctx.fillStyle = view.GATE_COLORS.ry;
-      ctx.fillText('■ RY', pad, qy + 20);
-      ctx.fillStyle = view.GATE_COLORS.cx;
-      ctx.fillText('■ CX', pad + 70, qy + 20);
-      ctx.fillStyle = view.GATE_COLORS.cz;
-      ctx.fillText('■ CZ', pad + 140, qy + 20);
-      if (quantum.marginals) {
-        ctx.fillStyle = MAP_DIM;
-        ctx.fillText('▬ CHANCE DE SER 1', pad + 215, qy + 20);
-      }
+      ctx.fillStyle = MAP_DIM;
+      ctx.fillText('? AINDA NÃO MEDIDO', pad + 390, qy);
+      ctx.fillStyle = MAP_GREEN;
+      ctx.fillText('= VIZINHOS IGUAIS: SE ABREM', pad, qy + 20);
+      ctx.fillStyle = '#ff8a70';
+      ctx.fillText('≠ DIFERENTES: PAREDE', pad + 300, qy + 20);
       if (!inVr) {
         ctx.fillStyle = MAP_DIM;
         ctx.fillText('CURSOR: QUBIT ↔ REGIÃO // CLIQUE FIXA', pad, qy + 40);

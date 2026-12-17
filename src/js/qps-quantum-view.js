@@ -14,8 +14,10 @@
 export const QUBITS = 12;
 export const REGION_COLS = 3;
 export const STAGES = ['CIRCUITO', 'MEDIÇÃO', 'MAPA'];
-export const STAGE_MS = 1200;
+// 2,6 s por etapa: dá tempo de ler a frase de cada uma (ciclo de ~8 s).
+export const STAGE_MS = 2600;
 export const FLASH_MS = 900;
+export const CAPTION_LINES = 3;
 
 export const BIT_STYLE = {
   0: { main: '#4fe8d4', label: 'CORREDORES' },
@@ -108,7 +110,81 @@ export function ryStrength(angle) {
   return 0.45 + 0.55 * Math.sin((Number(angle) || 0) / 2) ** 2;
 }
 
+// O qubit já foi medido neste ponto do ciclo? CIRCUITO: nenhum (todos em
+// superposição, "?"); MEDIÇÃO: um por um, da esquerda para a direita; MAPA: todos.
+export function isRevealed(stage, progress, q) {
+  if (stage === 0) return false;
+  if (stage === 2) return true;
+  return q < Math.floor(progress * (QUBITS + 1));
+}
+
+// Pares de regiões vizinhas na grade 3x4 (lado a lado e em cima/embaixo).
+export function neighborPairs() {
+  const pairs = [];
+  for (let q = 0; q < QUBITS; q += 1) {
+    if (q % REGION_COLS < REGION_COLS - 1) pairs.push([q, q + 1]);
+    if (q + REGION_COLS < QUBITS) pairs.push([q, q + REGION_COLS]);
+  }
+  return pairs;
+}
+
+// A frase de cada etapa, contada pelo qubit em foco (2 linhas). p1: chance
+// medida de o qubit dar 1 (do banco gravado), ou null.
+export function stageCaption({ stage, qubit = null, bit = null, p1 = null }) {
+  const pct = p1 === null || p1 === undefined ? null : Math.round(p1 * 100);
+  if (qubit === null || qubit === undefined) {
+    return [
+      [
+        'Antes de medir, cada qubit é 0 e 1 ao mesmo tempo.',
+        'As portas giram (RY) e ligam (CX, CZ) os qubits.',
+      ],
+      [
+        'Medir obriga cada qubit a escolher: 0 ou 1.',
+        'O resultado muda a cada andar.',
+      ],
+      [
+        'Cada bit vira uma área: 0 = corredores, 1 = sala aberta.',
+        'Vizinhos com o mesmo bit se abrem um para o outro (=).',
+      ],
+    ][stage];
+  }
+  if (stage === 0) {
+    return [
+      `q${qubit} ainda não foi medido: é 0 e 1 ao mesmo tempo.`,
+      pct === null ? 'As portas giram (RY) e ligam (CX, CZ) os qubits.' : `As portas deixaram ${pct}% de chance de dar 1.`,
+    ];
+  }
+  if (stage === 1) {
+    return [
+      `Medir obriga q${qubit} a escolher entre 0 e 1.`,
+      `Saiu ${bit}. Medido, ele não muda mais.`,
+    ];
+  }
+  return [
+    `q${qubit} = ${bit}: a área q${qubit} virou ${Number(bit) === 1 ? 'sala aberta' : 'corredores'}.`,
+    'Vizinhos com o mesmo bit se abrem um para o outro (=).',
+  ];
+}
+
 // ------------------------------------------------------------------- desenho
+
+// Quebra o texto (já traduzido) em linhas que cabem em maxWidth.
+function wrapText(ctx, text, maxWidth) {
+  const translate = (typeof globalThis.t === 'function' ? globalThis.t : String);
+  const lines = [];
+  let line = '';
+  String(translate(String(text))).split(/\s+/).forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
 
 function font(px) {
   return `${Math.round(px)}px ${MONO}`;
@@ -203,8 +279,10 @@ export function drawCircuitStrip(ctx, { x, y, w, h, bits, params, focus, stage, 
   const innerW = w - labelW - 6;
   const { ops, columns } = CIRCUIT;
   const colX = (c) => innerX + 8 + (c * (innerW - 30)) / (columns - 1);
-  const gap = (h - 14) / (QUBITS - 1);
-  const wireY = (q) => y + 7 + q * gap;
+  // Linha de cima: o que cada porta faz, nas cores delas.
+  const legendH = 18;
+  const gap = (h - legendH - 12) / (QUBITS - 1);
+  const wireY = (q) => y + legendH + 6 + q * gap;
   const sweepX = innerX + progress * innerW;
   const lit = (gx) => (stage === 0 ? Math.max(0, 1 - Math.abs(gx - sweepX) / 36) : 0);
   const touches = (op) => focus !== null && op.qubits.includes(focus);
@@ -216,10 +294,27 @@ export function drawCircuitStrip(ctx, { x, y, w, h, bits, params, focus, stage, 
   ctx.strokeStyle = FAINT;
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.font = font(18);
+  let lx = x + 8;
+  [
+    ['RY', GATE_COLORS.ry, 'GIRA'],
+    ['CX CZ', GATE_COLORS.cx, 'LIGA (EMARANHA)'],
+    ['▮', INK, 'MEDE'],
+  ].forEach(([tag, color, text]) => {
+    ctx.fillStyle = color;
+    ctx.fillText(tag, lx, y + legendH / 2 + 2);
+    lx += ctx.measureText(tag).width + 5;
+    ctx.fillStyle = DIM;
+    ctx.fillText(text, lx, y + legendH / 2 + 2);
+    lx += ctx.measureText(text).width + 16;
+  });
 
   for (let q = 0; q < QUBITS; q += 1) {
     const focused = focus === q;
-    ctx.strokeStyle = focused ? BIT_STYLE[bits[q]].main : 'rgba(233, 240, 220, 0.26)';
+    const known = isRevealed(stage, progress, q);
+    ctx.strokeStyle = focused ? (known ? BIT_STYLE[bits[q]].main : INK) : 'rgba(233, 240, 220, 0.26)';
     ctx.lineWidth = focused ? 2 : 1;
     ctx.beginPath();
     ctx.moveTo(innerX, wireY(q));
@@ -272,8 +367,9 @@ export function drawCircuitStrip(ctx, { x, y, w, h, bits, params, focus, stage, 
       }
     } else {
       // Medição: caixa na cor do bit lido e um pedaço de fio clássico depois dela.
-      const style = BIT_STYLE[bits[q0]];
-      const scanning = stage === 1 && Math.abs(progress * (QUBITS + 1) - q0) < 1.2;
+      // Ainda não medido: caixa cinza (o resultado só existe depois da medição).
+      const style = isRevealed(stage, progress, q0) ? BIT_STYLE[bits[q0]] : { main: 'rgba(233, 240, 220, 0.35)' };
+      const scanning = stage === 1 && Math.floor(progress * (QUBITS + 1)) === q0;
       ctx.globalAlpha = dimmed(op) ? 0.45 : 1;
       ctx.shadowColor = style.main;
       ctx.shadowBlur = scanning ? 10 : 0;
@@ -317,40 +413,56 @@ export function drawChips(ctx, { x, y, w, h = 60, bits, marginals, focus, stage,
   ctx.textBaseline = 'middle';
   for (let q = 0; q < QUBITS; q += 1) {
     const cx = x + q * (cw + gap);
+    const known = isRevealed(stage, progress, q);
     const style = BIT_STYLE[bits[q]];
     const focused = focus === q;
+    const p1 = marginals ? Math.min(1, Math.max(0, marginals[q])) : 0.5;
     ctx.globalAlpha = focus !== null && !focused ? 0.7 : 1;
-    ctx.fillStyle = style.main;
-    ctx.globalAlpha *= focused ? 0.3 : 0.14;
-    ctx.fillRect(cx, y, cw, h);
+    if (known) {
+      ctx.fillStyle = style.main;
+      ctx.globalAlpha *= focused ? 0.3 : 0.14;
+      ctx.fillRect(cx, y, cw, h);
+    } else {
+      // Superposição: o fundo oscila entre as duas cores, mais tempo na mais provável.
+      const wave = 0.5 + 0.5 * Math.sin(now / 170 + q * 1.7);
+      ctx.fillStyle = wave < p1 ? BIT_STYLE[1].main : BIT_STYLE[0].main;
+      ctx.globalAlpha *= focused ? 0.22 : 0.1;
+      ctx.fillRect(cx, y, cw, h);
+    }
     ctx.globalAlpha = 1;
-    if (stage === 1 && Math.floor(progress * QUBITS) === q) {
-      ctx.fillStyle = 'rgba(233, 240, 220, 0.2)';
+    if (stage === 1 && Math.floor(progress * (QUBITS + 1)) === q) {
+      ctx.fillStyle = 'rgba(233, 240, 220, 0.35)';
       ctx.fillRect(cx, y, cw, h);
     }
     if (flash[q] > now) {
       ctx.fillStyle = `rgba(255, 255, 255, ${((0.4 * (flash[q] - now)) / FLASH_MS).toFixed(2)})`;
       ctx.fillRect(cx, y, cw, h);
     }
-    ctx.strokeStyle = focused ? INK : style.main;
+    const edge = known ? style.main : 'rgba(233, 240, 220, 0.5)';
+    ctx.strokeStyle = focused ? INK : edge;
     ctx.lineWidth = focused ? 3 : 1.5;
-    ctx.shadowColor = style.main;
+    ctx.shadowColor = edge;
     ctx.shadowBlur = focused ? 10 : 0;
+    if (!known) ctx.setLineDash([4, 3]);
     ctx.strokeRect(cx + 1, y + 1, cw - 2, h - 2);
+    ctx.setLineDash([]);
     ctx.shadowBlur = 0;
 
     ctx.font = font(18);
     ctx.fillStyle = focused ? INK : DIM;
     ctx.fillText(`q${q}`, cx + cw / 2, y + 12);
     ctx.font = font(38);
-    ctx.fillStyle = style.main;
-    ctx.fillText(String(bits[q]), cx + cw / 2, y + 37);
-    if (marginals) {
-      ctx.fillStyle = 'rgba(233, 240, 220, 0.14)';
-      ctx.fillRect(cx + 5, y + h - 9, cw - 10, 4);
-      ctx.fillStyle = BIT_STYLE[1].main;
-      ctx.fillRect(cx + 5, y + h - 9, Math.max(1, (cw - 10) * Math.min(1, marginals[q])), 4);
-    }
+    ctx.fillStyle = known ? style.main : INK;
+    ctx.fillText(known ? String(bits[q]) : '?', cx + cw / 2, y + 36);
+    // Barra: chance de dar 0 (verde-água) e 1 (âmbar). Sem banco gravado, meio a meio.
+    const barW = cw - 10;
+    ctx.fillStyle = BIT_STYLE[0].main;
+    ctx.globalAlpha = known && bits[q] !== '0' && bits[q] !== 0 ? 0.35 : 0.9;
+    ctx.fillRect(cx + 5, y + h - 9, barW * (1 - p1), 4);
+    ctx.fillStyle = BIT_STYLE[1].main;
+    ctx.globalAlpha = known && Number(bits[q]) !== 1 ? 0.35 : 0.9;
+    ctx.fillRect(cx + 5 + barW * (1 - p1), y + h - 9, barW * p1, 4);
+    ctx.globalAlpha = 1;
     anchors[q] = { x: cx + cw / 2, top: y, bottom: y + h };
     hits.push({ type: 'qubit', qubit: q, x: cx, y, w: cw, h });
   }
@@ -358,54 +470,48 @@ export function drawChips(ctx, { x, y, w, h = 60, bits, marginals, focus, stage,
   return anchors;
 }
 
-// "RESULTADO 000 111 011 011" + leitura do qubit em foco.
-function drawBitsLine(ctx, { x, y, w, bits, focus, source }) {
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.font = font(22);
-  ctx.fillStyle = DIM;
-  ctx.fillText('RESULTADO', x, y);
-  let cx = x + 112;
-  ctx.font = font(28);
-  groupBits(bits).forEach((row) => {
-    [...row].forEach((bit) => {
-      ctx.fillStyle = BIT_STYLE[bit].main;
-      ctx.fillText(bit, cx, y + 1);
-      cx += 12;
-    });
-    cx += 9;
+// A frase da etapa, em 2 linhas, com o número da etapa na cor do canal.
+export function drawCaption(ctx, { x, y, w, stage, focus, bits, marginals }) {
+  const lines = stageCaption({
+    stage,
+    qubit: focus,
+    bit: focus === null || focus === undefined ? null : bits[focus],
+    p1: focus !== null && focus !== undefined && marginals ? marginals[focus] : null,
   });
-
-  if (focus !== null) {
-    const style = BIT_STYLE[bits[focus]];
-    const parts = [];
-    if (source === 'here') parts.push({ text: '[ VOCÊ ]', color: INK });
-    if (source === 'pinned') parts.push({ text: '[ FIXO ]', color: INK });
-    parts.push({ text: `q${focus} = ${bits[focus]}`, color: style.main });
-    parts.push({ text: style.label, color: style.main });
-    ctx.font = font(24);
-    const widths = parts.map((p) => ctx.measureText(p.text).width);
-    let px = x + w - widths.reduce((s, v) => s + v, 0) - (parts.length - 1) * 10;
-    ctx.textAlign = 'left';
-    parts.forEach((p, i) => {
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, px, y + 1);
-      px += widths[i] + 10;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = font(24);
+  ctx.fillStyle = CHANNEL;
+  const tag = `${stage + 1}.`;
+  ctx.fillText(tag, x, y);
+  const indent = ctx.measureText(tag).width + 8;
+  // No máximo 3 linhas (a altura reservada não muda de uma etapa para outra).
+  let ly = y;
+  let used = 0;
+  lines.forEach((text, index) => {
+    ctx.font = font(index === 0 ? 24 : 22);
+    ctx.fillStyle = index === 0 ? INK : DIM;
+    wrapText(ctx, text, w - indent).forEach((part) => {
+      if (used >= CAPTION_LINES) return;
+      used += 1;
+      ctx.fillText(part, x + indent, ly);
+      ly += index === 0 ? 24 : 22;
     });
-  }
+  });
   ctx.restore();
+  return ly;
 }
 
-// Rail + circuito + resultado + 12 qubits. Devolve onde termina e onde cada chip está.
-export function drawQuantumStrip(ctx, { x, y, w, bits, marginals, params, focus, source, flash, now, hits }) {
+// Rail + circuito + frase da etapa + 12 qubits. Devolve onde termina e onde cada chip está.
+export function drawQuantumStrip(ctx, { x, y, w, bits, marginals, params, focus, flash, now, hits }) {
   const { stage, progress } = stageAt(now);
   drawFlowRail(ctx, { x, y, w, stage, progress });
   const circuitY = y + 48;
-  drawCircuitStrip(ctx, { x, y: circuitY, w, h: 98, bits, params, focus, stage, progress });
-  const bitsY = circuitY + 98 + 20;
-  drawBitsLine(ctx, { x, y: bitsY, w, bits, focus, source });
-  const chipsY = bitsY + 16;
+  drawCircuitStrip(ctx, { x, y: circuitY, w, h: 104, bits, params, focus, stage, progress });
+  const captionY = circuitY + 104 + 8;
+  drawCaption(ctx, { x, y: captionY, w, stage, focus, bits, marginals });
+  const chipsY = captionY + 74;
   const anchors = drawChips(ctx, { x, y: chipsY, w, bits, marginals, focus, stage, progress, flash, now, hits });
   return { bottom: chipsY + 60, anchors, stage, progress };
 }
@@ -416,7 +522,7 @@ export function drawQuantumStrip(ctx, { x, y, w, bits, marginals, params, focus,
 // 'top' quando ficam embaixo (telão do operador). labelOf: prefixo da etiqueta
 // (o telão usa a grade A1..C4 que o operador fala pela voz).
 export function drawRegionOverlay(ctx, {
-  regions, left, top, cell, focus, stage, progress, now, anchors, linkY, hits, anchorSide = 'bottom', labelOf = null,
+  regions, left, top, cell, focus, stage, progress, now, anchors, linkY, hits, anchorSide = 'bottom', labelOf = null, links = true,
 }) {
   ctx.save();
   const pulse = stage === 2 ? 0.5 + 0.5 * Math.sin(progress * Math.PI) : 0;
@@ -455,6 +561,45 @@ export function drawRegionOverlay(ctx, {
     ctx.fillText(tag, rx + 7, ry + 4);
     hits.push({ type: 'region', qubit: r.qubit, x: rx, y: ry, w: rw, h: rh });
   });
+
+  // Emaranhamento visível na planta: na fronteira de duas regiões vizinhas,
+  // "=" quando os bits saíram iguais (a parede some quase toda) e "≠" quando
+  // saíram diferentes (parede inteira com uma passagem). Mais forte em volta do foco.
+  if (links) {
+    const byQubit = new Map(regions.map((r) => [r.qubit, r]));
+    const size = Math.max(14, Math.min(22, cell * 0.95));
+    ctx.font = `bold ${Math.round(size * 0.9)}px "Courier New", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    neighborPairs().forEach(([qa, qb]) => {
+      const a = byQubit.get(qa);
+      const b = byQubit.get(qb);
+      if (!a || !b) return;
+      const same = Number(a.bit) === Number(b.bit);
+      const near = focus !== null && (qa === focus || qb === focus);
+      let bx;
+      let bz;
+      if (qb === qa + 1) {
+        bx = (a.maxX + 1 + b.minX) / 2 + 0.5;
+        bz = (Math.max(a.minZ, b.minZ) + Math.min(a.maxZ, b.maxZ) + 1) / 2;
+      } else {
+        bz = (a.maxZ + 1 + b.minZ) / 2 + 0.5;
+        bx = (Math.max(a.minX, b.minX) + Math.min(a.maxX, b.maxX) + 1) / 2;
+      }
+      const px = left + bx * cell;
+      const pz = top + bz * cell;
+      const color = same ? CHANNEL : '#ff8a70';
+      ctx.globalAlpha = near ? 1 : 0.55;
+      ctx.fillStyle = 'rgba(5, 6, 5, 0.85)';
+      ctx.fillRect(px - size / 2, pz - size / 2, size, size);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = near ? 2 : 1;
+      ctx.strokeRect(px - size / 2, pz - size / 2, size, size);
+      ctx.fillStyle = color;
+      ctx.fillText(same ? '=' : '≠', px, pz + 1);
+    });
+    ctx.globalAlpha = 1;
+  }
 
   const focusedRegion = focus === null ? null : regions.find((r) => r.qubit === focus);
   const anchor = focus === null ? null : anchors[focus];
