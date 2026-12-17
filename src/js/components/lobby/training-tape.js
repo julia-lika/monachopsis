@@ -29,6 +29,16 @@ const TRAINING_TAPES = {
   explorer: 'assets/video/tutorial-explorador.mp4?v=skin3',
   solo: 'assets/video/tutorial-solo.mp4?v=skin3',
 };
+// Versões em inglês (mesmos tempos dos trechos): tocam com o jogo em EN.
+const TRAINING_TAPES_EN = {
+  operator: 'assets/video/tutorial-operador-en.mp4?v=en1',
+  explorer: 'assets/video/tutorial-explorador-en.mp4?v=en1',
+  solo: 'assets/video/tutorial-solo-en.mp4?v=en1',
+};
+function tapeSource(role) {
+  const tapes = window.i18n?.lang === 'en' ? TRAINING_TAPES_EN : TRAINING_TAPES;
+  return tapes[role] || tapes.explorer;
+}
 // Como ligar o Visor Zeta: pinça na testa no VR (hand-gestures.js), Z no desktop.
 // Como fazer cada coisa no VR e no PC (a faixa mostra os dois). Texto curto,
 // do jeito que se fala.
@@ -562,7 +572,14 @@ AFRAME.registerComponent('training-tape', {
     this.vrShow = 0;
     this.focusKey = null;
     const video = document.createElement('video');
-    video.src = TRAINING_TAPES[this.data.role] || TRAINING_TAPES.explorer;
+    video.src = tapeSource(this.data.role);
+    // Trocou o idioma antes da fita começar: carrega a versão do outro idioma.
+    this.onLangChange = () => {
+      if (this.state !== 'partner' && this.state !== 'ready') return;
+      const src = tapeSource(this.data.role);
+      if (!video.src.endsWith(src)) video.src = src;
+    };
+    window.addEventListener('langchange', this.onLangChange);
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.crossOrigin = 'anonymous';
@@ -758,6 +775,7 @@ AFRAME.registerComponent('training-tape', {
     this.skipButton.remove();
     this.readyButton.remove();
     window.removeEventListener('keydown', this.onSkipKey, true);
+    window.removeEventListener('langchange', this.onLangChange);
     window.removeEventListener('keydown', this.onReadyKey, true);
     this.el.sceneEl.removeEventListener('hand-pinchstart', this.onReadyPinch);
     this.skipTexture.dispose();
