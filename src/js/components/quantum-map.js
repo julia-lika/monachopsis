@@ -330,6 +330,15 @@ AFRAME.registerComponent('quantum-map', {
     });
     this.addStaticMesh('light-panels', panels, this.materials.lightPanel);
     window.quantumLightFixtures = fixtures;
+    // Teto e luzes na altura real das paredes deste mapa: o tema das Backrooms
+    // tem 3,6 m, mas o lobby (inclusive o do duo, com o tema das Backrooms)
+    // continua com 2,8 m. Sem isso o teto subia e sobrava um vão escuro.
+    const ceiling = document.getElementById('backrooms-ceiling');
+    if (ceiling) ceiling.object3D.position.y = height;
+    const rig = document.querySelector('[fixture-lights]');
+    const lightY = height - 0.2;
+    if (rig?.components['fixture-lights']) rig.setAttribute('fixture-lights', 'height', lightY);
+    rig?.querySelectorAll('[light]').forEach((light) => { light.object3D.position.y = lightY; });
 
 
     // Paredes em superposição continuam separadas porque mudam de material.

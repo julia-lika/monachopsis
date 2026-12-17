@@ -387,9 +387,15 @@ AFRAME.registerComponent('coop-tutorial', {
     if (byTime) state.fallback = true;
     this.lastShown = now;
     // Operador: a dica diz quanto da sala falta examinar para liberar o explorador.
-    const tail = progress && !progress.ok && progress.missing.length ? ` (falta: ${missingText(progress.missing)})` : '';
+    // Cada pedaço é traduzido sozinho (i18n.js casa a frase inteira: com o
+    // "(falta: ...)" colado no fim, a frase da dica não era achada e só a lista
+    // virava inglês, misturando os dois idiomas).
+    const tr = (value) => (window.t ? window.t(value) : value);
+    const tail = progress && !progress.ok && progress.missing.length
+      ? ` ${tr('(falta: {})').replace('{}', progress.missing.map((id) => tr(missingText([id]))).join(', '))}`
+      : '';
     const entry = TUTORIAL_TEXT[chosen.id];
-    const text = typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry);
+    const text = tr(typeof entry === 'function' ? entry(Boolean(coop.examined?.ok)) : pick(entry));
     this.el.sceneEl.emit('interaction-hint', { text: `${text}${tail}`, tutorial: true });
     // Passo novo do tutorial: o som atari (training-tape.js), só na primeira vez.
     // Com a fita na tela (ou esperando começar) quem toca os sons é ela.
