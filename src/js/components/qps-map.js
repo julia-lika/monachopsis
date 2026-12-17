@@ -377,6 +377,8 @@ AFRAME.registerComponent('qps-map', {
       if (!this.lastBits || this.lastBits.join('') !== quantum.bits.join('')) this.replayStart = now;
       this.lastBits = quantum.bits;
       timeline = view.replayAt(this.replayStart === null ? null : now - this.replayStart);
+      // No fim do replay o destaque passa pelos 12 dígitos da string, área por área.
+      focus = { ...focus, qubit: view.replayFocus(timeline, focus.qubit) };
       strip = view.drawPlainStrip(ctx, {
         x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, focus: focus.qubit, timeline,
         flash: this.flash, now, hits: this.hits,

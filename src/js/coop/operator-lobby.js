@@ -5,7 +5,7 @@
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1-lugar2';
 import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=semrotulo1';
-import { MEASURED_LINE, drawChips, drawRegionOverlay, regionsWithBits, replayAt, replayCaption } from '../qps-quantum-view.js?v=qps6';
+import { MEASURED_LINE, drawChips, drawRegionOverlay, regionsWithBits, replayAt, replayCaption, replayFocus } from '../qps-quantum-view.js?v=qps7';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1-lugar2';
@@ -646,12 +646,12 @@ AFRAME.registerComponent('operator-lobby', {
     let focusRegion = null;
     if (quantum) {
       focusRegion = nearestRegionOf(quantum.regions, state.explorer);
-      const focus = focusRegion ? focusRegion.qubit : null;
-      // Fase nova (ele entrou): as moedas giram e param uma por uma (replay do
-      // sorteio), uma vez só.
+      // Fase nova (ele entrou): as moedas giram, param uma por uma e viram a
+      // string binária (o destaque passa por cada dígito), uma vez só.
       if (this.qpsBits !== state.bitstring) this.qpsReplayStart = now;
       this.qpsBits = state.bitstring;
       timeline = replayAt(now - this.qpsReplayStart);
+      const focus = replayFocus(timeline, focusRegion ? focusRegion.qubit : null);
       const anchors = drawChips(ctx, {
         x: 20, y: 20 + mapSize + 12, w: mapSize, h: 56, bits: quantum.bits, focus, timeline,
         flash: NO_FLASH, now, hits: null,
@@ -716,7 +716,7 @@ AFRAME.registerComponent('operator-lobby', {
       // Durante o replay, as duas frases das moedas (as mesmas do solo); depois, a frase fixa.
       if (timeline && timeline.phase !== 'done') {
         line('▶ COMO ESTE ANDAR FOI SORTEADO', 26, '#39ff88', 1.1, 1);
-        replayCaption(timeline.phase).forEach((text, index) => line(text, index === 0 ? 28 : 24, index === 0 ? '#f4f4f0' : 'rgba(244, 244, 240, 0.7)', 1.1, 1));
+        replayCaption(timeline.phase, quantum.bits).forEach((text, index) => line(text, index === 0 ? 28 : 24, index === 0 ? '#f4f4f0' : 'rgba(244, 244, 240, 0.7)', 1.1, 1));
       } else {
         line(MEASURED_LINE, 26, 'rgba(244, 244, 240, 0.75)', 1.1, 1);
       }

@@ -15,8 +15,11 @@
 export const QUBITS = 12;
 export const REGION_COLS = 3;
 // Replay: as moedas girando ("?") e depois parando uma por uma.
-export const SPIN_MS = 1800;
-export const REVEAL_MS = 2600;
+// Replay em 3 partes: moedas girando, parando uma por uma e, no fim, os 12
+// resultados lidos como uma string binária (cada dígito acende a sua área).
+export const SPIN_MS = 2600;
+export const REVEAL_MS = 2800;
+export const STRING_MS = 4800;
 export const FLASH_MS = 900;
 
 // Cores: 0 (corredores) = verde-água, 1 (sala aberta) = âmbar, nos qubits
@@ -36,16 +39,24 @@ const CHANNEL = '#39ff88';
 // Onde o replay está. elapsed: ms desde o começo (null = sem replay: resultado).
 // phase 'spin': todas girando; 'reveal': param uma por uma; 'done': resultado.
 export function replayAt(elapsed) {
-  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= SPIN_MS + REVEAL_MS) {
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= SPIN_MS + REVEAL_MS + STRING_MS) {
     return { phase: 'done', progress: 1 };
   }
   if (elapsed < SPIN_MS) return { phase: 'spin', progress: elapsed / SPIN_MS };
-  return { phase: 'reveal', progress: (elapsed - SPIN_MS) / REVEAL_MS };
+  if (elapsed < SPIN_MS + REVEAL_MS) return { phase: 'reveal', progress: (elapsed - SPIN_MS) / REVEAL_MS };
+  return { phase: 'string', progress: (elapsed - SPIN_MS - REVEAL_MS) / STRING_MS };
+}
+
+// Na parte da string, o destaque passa pelos dígitos da esquerda para a
+// direita (q0..q11), levando a linha até cada área. Fora dela: o foco normal.
+export function replayFocus(timeline, focus) {
+  if (timeline?.phase !== 'string') return focus;
+  return Math.min(QUBITS - 1, Math.floor(timeline.progress * QUBITS));
 }
 
 // O qubit já parou neste ponto do replay? Da esquerda para a direita.
 export function isRevealed(timeline, q) {
-  if (timeline.phase === 'done') return true;
+  if (timeline.phase === 'done' || timeline.phase === 'string') return true;
   if (timeline.phase === 'spin') return false;
   return q < Math.floor(timeline.progress * (QUBITS + 1));
 }
@@ -85,17 +96,24 @@ export function nextFlash(previous, bits, flash, now) {
 // o jogo. O banco gravado (data/quantum-bank.json) vem de execuções num QPU da IBM.
 export const MEASURED_LINE = 'TUDO FOI MEDIDO ANTES, NUM COMPUTADOR QUÂNTICO.';
 
-// As duas frases do replay, sem jargão ('spin': moedas girando; 'reveal': parando).
-export function replayCaption(phase) {
+// As duas frases de cada parte do replay, sem jargão. bits: os 12 resultados.
+export function replayCaption(phase, bits = []) {
   if (phase === 'spin') {
     return [
-      'Este andar foi sorteado por 12 qubits, como moedas girando.',
-      'Antes de medir, cada um podia dar 0 ou 1.',
+      'Um qubit é como uma moeda girando: até ser medido, pode dar 0 ou 1.',
+      'Este andar usou 12 qubits, um para cada área do mapa.',
     ];
   }
+  if (phase === 'reveal') {
+    return [
+      'Medir faz cada qubit parar, ao acaso, em 0 ou em 1.',
+      '0 = corredores · 1 = sala aberta.',
+    ];
+  }
+  const string = [...bits].join('');
   return [
-    'Quando o andar nasceu, cada qubit foi medido e parou em 0 ou 1.',
-    '0 = corredores · 1 = sala aberta.',
+    `Juntos, os 12 resultados formam a string binária ${string}.`,
+    'Cada dígito pinta uma área do mapa, linha por linha.',
   ];
 }
 
@@ -202,7 +220,7 @@ export function drawPlainStrip(ctx, { x, y, w, bits, focus, timeline, flash, now
     ctx.fillStyle = CHANNEL;
     ctx.fillText('▶ COMO ESTE ANDAR FOI SORTEADO', x, y);
     let ly = y + 32;
-    replayCaption(timeline.phase).forEach((text, index) => {
+    replayCaption(timeline.phase, bits).forEach((text, index) => {
       ctx.font = font(index === 0 ? 26 : 22);
       ctx.fillStyle = index === 0 ? INK : DIM;
       wrapText(ctx, text, w).slice(0, index === 0 ? 2 : 1).forEach((part) => {
@@ -296,6 +314,7 @@ if (typeof window !== 'undefined') {
   window.qpsQuantumView = {
     BIT_STYLE,
     replayAt,
+    replayFocus,
     pickFocus,
     hitTest,
     regionAtCell,

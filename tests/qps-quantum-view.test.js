@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  QUBITS, SPIN_MS, REVEAL_MS, BIT_STYLE, replayAt, isRevealed, pickFocus, hitTest, regionAtCell,
+  QUBITS, SPIN_MS, REVEAL_MS, STRING_MS, BIT_STYLE, replayFocus, replayAt, isRevealed, pickFocus, hitTest, regionAtCell,
   MEASURED_LINE, replayCaption, regionsWithBits,
 } from '../src/js/qps-quantum-view.js';
 import { listRegions } from '../src/js/qubit-regions.js';
@@ -12,9 +12,10 @@ import { regionLabel } from '../src/js/coop/coop-world.js';
 test('o sorteio é um replay que toca uma vez e para no resultado (não é medição contínua)', () => {
   assert.equal(replayAt(0).phase, 'spin');
   assert.equal(replayAt(SPIN_MS).phase, 'reveal');
-  assert.equal(replayAt(SPIN_MS + REVEAL_MS).phase, 'done');
+  assert.equal(replayAt(SPIN_MS + REVEAL_MS).phase, 'string');
+  assert.equal(replayAt(SPIN_MS + REVEAL_MS + STRING_MS).phase, 'done');
   // Muito tempo depois continua parado no resultado: não recomeça sozinho.
-  assert.equal(replayAt((SPIN_MS + REVEAL_MS) * 10).phase, 'done');
+  assert.equal(replayAt((SPIN_MS + REVEAL_MS + STRING_MS) * 10).phase, 'done');
   assert.equal(replayAt(null).phase, 'done');
 });
 
@@ -37,14 +38,28 @@ test('uma frase só, fixa: tudo foi medido antes, num computador quântico (o ba
   bank.entries.forEach((entry) => assert.notEqual(entry.source, 'local-sim'));
 });
 
+test('no fim do replay os 12 resultados viram a string binária, e o destaque passa por cada dígito', () => {
+  const caption = replayCaption('string', [...'000111100000']);
+  assert.match(caption[0], /string binária 000111100000/);
+  assert.equal(replayFocus({ phase: 'string', progress: 0 }, 5), 0);
+  assert.equal(replayFocus({ phase: 'string', progress: 0.999 }, 5), 11);
+  assert.equal(replayFocus({ phase: 'done', progress: 1 }, 5), 5);
+  assert.equal(isRevealed({ phase: 'string', progress: 0 }, 11), true);
+});
+
 test('as frases do replay não usam jargão', () => {
-  [...replayCaption('spin'), ...replayCaption('reveal')]
+  [...replayCaption('spin'), ...replayCaption('reveal'), ...replayCaption('string', [...'010101010101'])]
     .forEach((text) => assert.doesNotMatch(text, /\b(RY|CX|CZ|superposição|emaranh|circuito|q\d+)\b/i, text));
 });
 
 test('a frase, o replay e a legenda têm tradução em inglês', () => {
   const en = readFileSync(new URL('../src/js/i18n-en.js', import.meta.url), 'utf8');
-  [MEASURED_LINE, '▶ COMO ESTE ANDAR FOI SORTEADO', ...replayCaption('spin'), ...replayCaption('reveal'), 'Corredores', 'Sala aberta', '■ 0 CORREDORES', '■ 1 SALA ABERTA', '? MUDOU LONGE DE VOCÊ', '■ PORTA']
+  const keys = [...en.matchAll(/^\s*"((?:[^"\\]|\\.)*)":/gm)].map((m) => m[1]);
+  const escape = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const covered = (text) => keys.some((key) => new RegExp(`^${key.split('{}').map(escape).join('[\\s\\S]*?')}$`).test(text));
+  [...replayCaption('spin'), ...replayCaption('reveal'), ...replayCaption('string', [...'010101010101'])]
+    .forEach((text) => assert.ok(covered(text), text));
+  [MEASURED_LINE, '▶ COMO ESTE ANDAR FOI SORTEADO', 'Corredores', 'Sala aberta', '■ 0 CORREDORES', '■ 1 SALA ABERTA', '? MUDOU LONGE DE VOCÊ', '■ PORTA']
     .forEach((text) => assert.ok(en.includes(`"${text}":`), text));
 });
 
