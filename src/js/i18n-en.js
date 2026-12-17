@@ -4,6 +4,27 @@
 // também passa pelo dicionário. Frase nova no jogo? Acrescente aqui.
 (function () {
   const EN = {
+  // ---------- QPS: circuito, resultados e regiões (js/qps-quantum-view.js) ----------
+  "CIRCUITO": "CIRCUIT",
+  "MEDIÇÃO": "MEASUREMENT",
+  "MAPA": "MAP",
+  "RESULTADO": "RESULT",
+  "[ VOCÊ ]": "[ YOU ]",
+  "[ FIXO ]": "[ PINNED ]",
+  "■ 0 CORREDORES": "■ 0 CORRIDORS",
+  "■ 1 SALA ABERTA": "■ 1 OPEN ROOM",
+  "▬ CHANCE DE SER 1": "▬ CHANCE OF BEING 1",
+  "CURSOR: QUBIT ↔ REGIÃO // CLIQUE FIXA": "CURSOR: QUBIT ↔ REGION // CLICK PINS",
+  // Telão do operador (js/coop/operator-lobby.js): região dele, qubit e etapas.
+  "ELE EM {}": "THEM IN {}",
+  "· SALA ABERTA": "· OPEN ROOM",
+  "· CORREDORES": "· CORRIDORS",
+  "0 Corredores": "0 Corridors",
+  "1 Sala aberta": "1 Open room",
+  "COMO O MAPA NASCE": "HOW THE MAP IS BORN",
+  "CIRCUITO: os 12 qubits giram (RY) e se emaranham (CX, CZ).": "CIRCUIT: the 12 qubits rotate (RY) and get entangled (CX, CZ).",
+  "MEDIÇÃO: cada qubit é medido e vira 0 ou 1.": "MEASUREMENT: each qubit is measured and becomes 0 or 1.",
+  "MAPA: cada bit decide uma área. 0 = corredores, 1 = sala aberta.": "MAP: each bit decides one area. 0 = corridors, 1 = open room.",
   // ---------- Menu inicial (index.html, start-menu.js, vr-start-menu.js) ----------
   "Monachopsis — Nível 0": "Monachopsis — Level 0",
   "Monachopsis — Espectador": "Monachopsis — Spectator",

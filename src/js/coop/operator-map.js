@@ -5,7 +5,9 @@
 // A porta de saída é um quadrado amarelo em todos os mapas.
 export const DOOR_YELLOW = '#ffd23c';
 
-export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx, items = [] }, now = performance.now()) {
+// regionGrid: false quando o telão desenha por cima as regiões dos qubits
+// (js/qps-quantum-view.js), que já trazem o rótulo A1..C4.
+export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx, items = [], regionGrid = true }, now = performance.now()) {
   const size = state.size;
   const cell = sizePx / size;
   const px = (x) => x * cell + cell / 2;
@@ -83,7 +85,7 @@ export function drawOperatorMap(ctx, state, { x: ox = 0, y: oy = 0, size: sizePx
   ctx.font = `bold ${Math.round(cell * 0.62)}px "Courier New", monospace`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  state.regions.forEach((region) => {
+  if (regionGrid) state.regions.forEach((region) => {
     ctx.strokeStyle = 'rgba(57, 255, 136, 0.18)';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);

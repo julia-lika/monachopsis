@@ -4,7 +4,8 @@
 // preciso correr até lá para apertar (E, clique ou encostar a mão no VR).
 // A lógica de rede e do mundo fica em coop-host.js.
 import { ACTION_NAMES, STUDY_STORAGE_KEY, createCoopHost, phaseName } from './coop-host.js?v=rlslice1';
-import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=porta1';
+import { DOOR_YELLOW, drawOperatorMap } from './operator-map.js?v=qps1';
+import { BIT_STYLE, STAGE_TEXT, drawOperatorQuantum, drawRegionOverlay, nextFlash, operatorReadout, regionsWithBits } from '../qps-quantum-view.js?v=qps1';
 import { drawBroomIcon, drawMicIcon } from '../ui-icons.js?v=icones1';
 import { normalizeRoomCode } from './coop-net.js?v=espectador3';
 import { COOP } from './coop-world.js?v=rlslice1';
@@ -77,16 +78,43 @@ function hint(text, urgent = false) {
   scene()?.emit('interaction-hint', { text, urgent });
 }
 
-function regionOf(state, point) {
-  if (!point) return '--';
+// A região mais perto do ponto (nas linhas de fronteira ele fica entre duas).
+function nearestRegionOf(regions, point) {
+  if (!point) return null;
   let best = null;
-  state.regions.forEach((region) => {
+  regions.forEach((region) => {
     const dx = Math.max(region.minX - point.x, 0, point.x - region.maxX);
     const dz = Math.max(region.minZ - point.z, 0, point.z - region.maxZ);
     const d = Math.hypot(dx, dz);
-    if (!best || d < best.d) best = { d, label: region.label };
+    if (!best || d < best.d) best = { d, region };
   });
-  return best?.label || '?';
+  return best?.region || null;
+}
+
+function regionOf(state, point) {
+  if (!point) return '--';
+  return nearestRegionOf(state.regions, point)?.label || '?';
+}
+
+// Visão quântica do telão: só num andar com os 12 bits medidos, com o QPS
+// ligado e o explorador jogando (fora disso o mapa ocupa a tela toda).
+// Ângulos e chances vêm da mesma entrada do banco que mediu o andar
+// (coop-host.js chama measureFromBank com o número da fase).
+function operatorQuantum(state, { linked, playing }) {
+  if (!linked || !playing || host.limbo || host.summary || state.kind !== 'phase') return null;
+  const data = regionsWithBits(state.regions, state.bitstring);
+  if (!data) return null;
+  let marginals = null;
+  let params = null;
+  const bank = window.quantumBank;
+  if (bank?.data && !new URLSearchParams(location.search).has('live')) {
+    const entry = bank.pickEntry(bank.data, state.floor);
+    if (entry) {
+      marginals = bank.qubitMarginals(entry.counts);
+      params = entry.params || null;
+    }
+  }
+  return { ...data, marginals, params };
 }
 
 function wrap(ctx, text, maxWidth) {
@@ -623,11 +651,34 @@ AFRAME.registerComponent('operator-lobby', {
     const state = host.world.state;
     ctx.fillStyle = '#050504';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    const mapSize = 760;
-    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [] }, now);
     // Sem o QPS conectado no computador, o telão fica em estática.
     const linked = Boolean(window.quantumPlayer?.qpsLinked);
     const playing = host.playing();
+    // Com a visão quântica o mapa encolhe (760 -> 560) e embaixo dele entram
+    // os 12 resultados, o circuito e o caminho CIRCUITO -> MEDIÇÃO -> MAPA.
+    const quantum = operatorQuantum(state, { linked, playing });
+    const mapSize = quantum ? 560 : 760;
+    drawOperatorMap(ctx, state, { x: 20, y: 20, size: mapSize, items: host.items || [], regionGrid: !quantum }, now);
+    let focusRegion = null;
+    let quantumStage = 0;
+    if (quantum) {
+      focusRegion = nearestRegionOf(quantum.regions, state.explorer);
+      const focus = focusRegion ? focusRegion.qubit : null;
+      this.qpsFlash = nextFlash(this.qpsLastBits, quantum.bits, this.qpsFlash || Array(12).fill(0), now);
+      this.qpsLastBits = quantum.bits;
+      const strip = drawOperatorQuantum(ctx, {
+        x: 20, y: 20 + mapSize + 12, w: mapSize, bits: quantum.bits, marginals: quantum.marginals,
+        params: quantum.params, focus, flash: this.qpsFlash, now,
+      });
+      drawRegionOverlay(ctx, {
+        regions: quantum.regions, left: 20, top: 20, cell: mapSize / state.size, focus, stage: strip.stage,
+        progress: strip.progress, now, anchors: strip.anchors, linkY: 20 + mapSize + 6, hits: [],
+        anchorSide: 'top', labelOf: (region) => region.label,
+      });
+      quantumStage = strip.stage;
+    } else {
+      this.qpsLastBits = null;
+    }
     // Sem o explorador no jogo, o código da sala ocupa a tela (sem texto atrás).
     const showCode = !playing && !host.limbo;
     const step = window.quantumPlayer?.gear?.qps
@@ -664,7 +715,7 @@ AFRAME.registerComponent('operator-lobby', {
     }
 
     // Painel lateral no estilo do menu: VT323 com aberração cromática, só o essencial.
-    const x = 806;
+    const x = mapSize + 46;
     const w = CANVAS_W - x - 20;
     let y = 40;
     ctx.textAlign = 'left';
@@ -676,8 +727,19 @@ AFRAME.registerComponent('operator-lobby', {
     const door = state.doorCandidates[state.door];
     line(menuPhase(state.floor, state.phases), 52, '#f4f4f0', 1.15, 3);
     y += 8;
+    // Visão quântica: em que região ele está, qual qubit decide aquela região e o que saiu.
+    const readout = quantum ? operatorReadout(focusRegion) : null;
+    if (readout) {
+      ctx.font = `34px ${MENU_FONT}`;
+      let rx = x;
+      readout.forEach((part) => {
+        vhs(ctx, part.text, rx, y, 2, part.color);
+        rx += ctx.measureText(part.text).width + 14;
+      });
+      y += 34 * 1.15 + 6;
+    }
     if (state.kind === 'phase') {
-      line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
+      if (!readout) line(`Ele: ${playing ? regionOf(state, state.explorer) : '--'}`, 38);
       line(`Saída: ${door ? regionOf(state, door) : '--'}`, 38, DOOR_YELLOW);
       // Quanto tempo a sanidade dele dura no ritmo de agora (o tempo para achar a porta).
       const left = playing ? host.explorerTimeLeft : null;
@@ -733,8 +795,29 @@ AFRAME.registerComponent('operator-lobby', {
       drawAiPanel(ctx, x, y, w, host.rl, now);
     }
 
-    // Legenda do mapa, no pé do painel.
-    drawLegend(ctx, x, CANVAS_H - 150, w);
+    // Sobrando espaço: como o mapa nasce, com a etapa do momento acesa
+    // (a mesma que acende embaixo do mapa).
+    const legendTop = quantum ? CANVAS_H - 118 : CANVAS_H - 150;
+    if (quantum && y + 24 < legendTop - 130) {
+      y = Math.max(y + 16, legendTop - 150);
+      ctx.font = `24px ${MENU_FONT}`;
+      vhs(ctx, 'COMO O MAPA NASCE', x, y, 1, '#39ff88');
+      y += 30;
+      STAGE_TEXT.forEach((text, index) => {
+        const active = index === quantumStage;
+        ctx.font = `22px ${MENU_FONT}`;
+        const color = active ? '#f4f4f0' : 'rgba(244, 244, 240, 0.5)';
+        if (active) vhs(ctx, '>', x, y, 1, '#39ff88');
+        wrap(ctx, text, w - 18).forEach((part) => {
+          vhs(ctx, part, x + 18, y, 1, color);
+          y += 23;
+        });
+      });
+    }
+
+    // Legenda do mapa, no pé do painel (com os bits, mais larga e mais baixa).
+    if (quantum) drawLegend(ctx, x, CANVAS_H - 118, w, QUANTUM_LEGEND, 4, 26);
+    else drawLegend(ctx, x, CANVAS_H - 150, w);
     this.texture.needsUpdate = true;
   },
 });
@@ -948,15 +1031,22 @@ const LEGEND = [
   ['dash', '#c45cff', 'Vai fechar'],
 ];
 
-function drawLegend(ctx, x, y, w) {
+// Telão com a visão quântica: as cores dos bits entram na legenda.
+const QUANTUM_LEGEND = [
+  ...LEGEND,
+  ['region', BIT_STYLE[0].main, '0 Corredores'],
+  ['region', BIT_STYLE[1].main, '1 Sala aberta'],
+];
+
+function drawLegend(ctx, x, y, w, items = LEGEND, columns = 2, size = 30) {
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `30px ${MENU_FONT}`;
-  const colW = w / 2;
-  LEGEND.forEach(([shape, color, label], index) => {
-    const cx = x + (index % 2) * colW + 11;
-    const cy = y + 36 + Math.floor(index / 2) * 34;
+  ctx.font = `${size}px ${MENU_FONT}`;
+  const colW = w / columns;
+  items.forEach(([shape, color, label], index) => {
+    const cx = x + (index % columns) * colW + 11;
+    const cy = y + 36 + Math.floor(index / columns) * 34;
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
@@ -980,6 +1070,12 @@ function drawLegend(ctx, x, y, w) {
       ctx.setLineDash([]);
     } else if (shape === 'square') {
       ctx.fillRect(cx - 9, cy - 9, 18, 18);
+    } else if (shape === 'region') {
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(cx - 9, cy - 9, 18, 18);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 9, cy - 9, 18, 18);
     } else {
       ctx.strokeRect(cx - 9, cy - 9, 18, 18);
     }

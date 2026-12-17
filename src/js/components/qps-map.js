@@ -9,9 +9,13 @@
 // segurar um instante (xr-hands.wristLook), ou com o Visor Zeta ligado (visor-hud).
 // Desktop: M abre/fecha um painel fixo na tela.
 // Duo: o explorador não tem QPS; com o visor ligado, o visor mede no lugar dele.
+const CANVAS_WIDTH = 600;
+// Mais alto que antes: o painel agora traz o circuito e os 12 resultados em cima do mapa.
+const CANVAS_HEIGHT = 980;
 const MAP_PANEL_WIDTH = 0.2;
-const MAP_PANEL_HEIGHT = 0.24;
-const MAP_REDRAW_MS = 180;
+const MAP_PANEL_HEIGHT = (MAP_PANEL_WIDTH * CANVAS_HEIGHT) / CANVAS_WIDTH;
+// 100 ms: as animações curtas do circuito precisam de ~10 quadros por segundo.
+const MAP_REDRAW_MS = 100;
 const MAP_GREEN = '#39ff88';
 const MAP_DIM = 'rgba(244, 244, 240, 0.58)';
 const MAP_WARN = '#ffd23f';
@@ -45,12 +49,18 @@ AFRAME.registerComponent('qps-map', {
     this.opacity = 0;
     this.desktopOpen = false;
     this.lastDraw = 0;
+    // Visão quântica (js/qps-quantum-view.js): destaque qubit <-> região.
+    this.hover = null;
+    this.pinned = null;
+    this.hits = [];
+    this.flash = Array(12).fill(0);
+    this.lastBits = null;
     this.target = new THREE.Vector3();
     this.forward = new THREE.Vector3();
 
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 600;
-    this.canvas.height = 720;
+    this.canvas.width = CANVAS_WIDTH;
+    this.canvas.height = CANVAS_HEIGHT;
     this.texture = new THREE.CanvasTexture(this.canvas);
     if ('colorSpace' in this.texture) this.texture.colorSpace = THREE.SRGBColorSpace;
     this.material = new THREE.MeshBasicMaterial({
@@ -66,6 +76,43 @@ AFRAME.registerComponent('qps-map', {
     this.screen.appendChild(this.canvas);
     document.body.appendChild(this.screen);
 
+    // Desktop: o painel aberto aceita o cursor (passar = destacar, clicar = fixar).
+    const toCanvas = (event) => {
+      const box = this.canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - box.left) * this.canvas.width) / box.width,
+        y: ((event.clientY - box.top) * this.canvas.height) / box.height,
+      };
+    };
+    this.onPointerMove = (event) => {
+      const view = window.qpsQuantumView;
+      if (!view) return;
+      const point = toCanvas(event);
+      const hit = view.hitTest(this.hits, point.x, point.y);
+      this.screen.style.cursor = hit ? 'pointer' : 'default';
+      const next = hit ? hit.qubit : null;
+      if (next !== this.hover) {
+        this.hover = next;
+        this.draw();
+      }
+    };
+    this.onPointerLeave = () => {
+      if (this.hover === null) return;
+      this.hover = null;
+      this.draw();
+    };
+    this.onPointerDown = (event) => {
+      const view = window.qpsQuantumView;
+      if (!view) return;
+      const point = toCanvas(event);
+      const hit = view.hitTest(this.hits, point.x, point.y);
+      this.pinned = hit && hit.qubit !== this.pinned ? hit.qubit : null;
+      this.draw();
+    };
+    this.screen.addEventListener('pointermove', this.onPointerMove);
+    this.screen.addEventListener('pointerleave', this.onPointerLeave);
+    this.screen.addEventListener('pointerdown', this.onPointerDown);
+
     this.onQps = () => {
       if (noWristMap()) return;
       this.desktopOpen = true;
@@ -74,6 +121,8 @@ AFRAME.registerComponent('qps-map', {
     // Mapa novo (andar novo ou lobby refeito): a memória do QPS recomeça.
     this.onWorld = () => {
       this.memory = null;
+      this.pinned = null;
+      this.lastBits = null;
       this.measure();
     };
     this.onKey = (event) => {
@@ -106,6 +155,9 @@ AFRAME.registerComponent('qps-map', {
     scene.removeEventListener('qps-collected', this.onQps);
     scene.removeEventListener('maze-world-updated', this.onWorld);
     window.removeEventListener('keydown', this.onKey);
+    this.screen.removeEventListener('pointermove', this.onPointerMove);
+    this.screen.removeEventListener('pointerleave', this.onPointerLeave);
+    this.screen.removeEventListener('pointerdown', this.onPointerDown);
     this.screen.remove();
     this.el.removeObject3D('mesh');
     this.panel.geometry.dispose();
@@ -213,6 +265,29 @@ AFRAME.registerComponent('qps-map', {
     });
   },
 
+  // Dados que o jogo já tem para a visão quântica: o bit de cada região (mapInfo),
+  // e, do banco gravado, os ângulos do circuito e a chance medida de cada qubit.
+  // Nada é inventado: sem banco (ou com ?live) a barrinha e o brilho das portas somem.
+  quantumData() {
+    const comp = document.querySelector('#quantum-map')?.components?.['quantum-map'];
+    const info = comp?.mapInfo;
+    const regions = info?.regions || [];
+    if (!info || info.lobby || regions.length !== 12) return null;
+    const bits = Array(12).fill('0');
+    regions.forEach((region) => { bits[region.qubit] = String(region.bit); });
+    let marginals = null;
+    let params = null;
+    const bank = window.quantumBank;
+    if (bank?.data && !new URLSearchParams(location.search).has('live')) {
+      const entry = bank.pickEntry(bank.data, comp.data.floor);
+      if (entry) {
+        marginals = bank.qubitMarginals(entry.counts);
+        params = entry.params || null;
+      }
+    }
+    return { regions, bits, marginals, params };
+  },
+
   // Etiqueta do cabeçalho: andar atual (como no Q-LINK).
   floorTag() {
     const floor = Number(window.quantumPlayer?.floor ?? 0);
@@ -235,6 +310,7 @@ AFRAME.registerComponent('qps-map', {
     const { width, height } = this.canvas;
     const pad = 26;
     ctx.clearRect(0, 0, width, height);
+    this.hits = [];
     // Painel de fita comum a todos os aparelhos (js/vhs-ui.js), canal verde.
     const ui = window.vhsUi;
     ui.panel(ctx, 4, 4, width - 8, height - 8);
@@ -275,13 +351,35 @@ AFRAME.registerComponent('qps-map', {
     ctx.fillText(`RAIO ${(radius * world.cellSize).toFixed(1)} M // ${stale.length ? `${stale.length} TRECHO(S) EVOLUÍRAM` : 'NADA MUDOU'}`, pad, pad + 52);
 
     const size = memory.cells.length;
-    const top = pad + 84;
-    // A legenda (3 ou 4 linhas) precisa caber embaixo do mapa.
+    const player = this.playerCell();
+    const inVr = Boolean(this.el.parentEl?.components['xr-hands']?.inVr);
+    // Visão quântica: circuito, os 12 resultados e a ligação com as regiões do mapa.
+    // Só aparece nos andares (no lobby de treino não há 12 regiões).
+    const view = window.qpsQuantumView;
+    const quantum = view ? this.quantumData() : null;
+    const now = performance.now();
+    let top = pad + 84;
+    let focus = { qubit: null, source: null };
+    let strip = null;
+    if (quantum) {
+      const here = player ? view.regionAtCell(quantum.regions, Math.round(player.x), Math.round(player.z)) : null;
+      focus = view.pickFocus({ hover: this.hover, pinned: this.pinned, here: here ? here.qubit : null });
+      this.flash = view.nextFlash(this.lastBits, quantum.bits, this.flash, now);
+      this.lastBits = quantum.bits;
+      strip = view.drawQuantumStrip(ctx, {
+        x: pad, y: top + 4, w: width - pad * 2, bits: quantum.bits, marginals: quantum.marginals,
+        params: quantum.params, focus: focus.qubit, source: focus.source, flash: this.flash, now, hits: this.hits,
+      });
+      top = strip.bottom + 16;
+    } else {
+      this.lastBits = null;
+    }
+    // A legenda (3 ou 4 linhas, mais as da visão quântica) precisa caber embaixo do mapa.
     const pool = memory.cells.some((row) => row.some((value) => value === 'W' || value === 'B'));
-    const legendH = pool ? 104 : 84;
+    const legendLines = (pool ? 5 : 4) + (quantum ? 2 + (inVr ? 0 : 1) : 0);
+    const legendH = legendLines * 20 + 4;
     const cell = Math.max(2, Math.floor(Math.min(width - pad * 2, height - top - legendH - pad) / size));
     const left = Math.round((width - cell * size) / 2);
-    const player = this.playerCell();
     const versions = window.quantumDecoherence?.versions() || {};
     const visor = Boolean(window.quantumPlayer?.visor);
     // Paredes comuns em tom neutro. Cor só para destacar: ciano = Salto de
@@ -325,6 +423,13 @@ AFRAME.registerComponent('qps-map', {
         ctx.fillRect(px, pz, cell - 1, cell - 1);
       });
     });
+
+    if (quantum) {
+      view.drawRegionOverlay(ctx, {
+        regions: quantum.regions, left, top, cell, focus: focus.qubit, stage: strip.stage, progress: strip.progress,
+        now, anchors: strip.anchors, linkY: top - 8, hits: this.hits,
+      });
+    }
 
     stale.forEach((sector) => {
       const cx = left + ((sector.minX + sector.maxX + 1) / 2) * cell;
@@ -445,6 +550,28 @@ AFRAME.registerComponent('qps-map', {
       ctx.fillStyle = '#ff4d5e';
       ctx.fillText('● MONSTRO', pad + 310, legendY + 80);
     }
+    if (quantum) {
+      // Mesmas cores do circuito, dos resultados e dos contornos das regiões no mapa.
+      const qy = legendY + (pool ? 100 : 80);
+      ctx.fillStyle = view.BIT_STYLE[0].main;
+      ctx.fillText('■ 0 CORREDORES', pad, qy);
+      ctx.fillStyle = view.BIT_STYLE[1].main;
+      ctx.fillText('■ 1 SALA ABERTA', pad + 200, qy);
+      ctx.fillStyle = view.GATE_COLORS.ry;
+      ctx.fillText('■ RY', pad, qy + 20);
+      ctx.fillStyle = view.GATE_COLORS.cx;
+      ctx.fillText('■ CX', pad + 70, qy + 20);
+      ctx.fillStyle = view.GATE_COLORS.cz;
+      ctx.fillText('■ CZ', pad + 140, qy + 20);
+      if (quantum.marginals) {
+        ctx.fillStyle = MAP_DIM;
+        ctx.fillText('▬ CHANCE DE SER 1', pad + 215, qy + 20);
+      }
+      if (!inVr) {
+        ctx.fillStyle = MAP_DIM;
+        ctx.fillText('CURSOR: QUBIT ↔ REGIÃO // CLIQUE FIXA', pad, qy + 40);
+      }
+    }
     this.texture.needsUpdate = true;
   },
 
@@ -461,7 +588,7 @@ AFRAME.registerComponent('qps-map', {
 
     if (tracker.inVr) {
       if (hand?.tracked) {
-        this.el.object3D.position.copy(hand.position).add({ x: 0, y: 0.09, z: 0 });
+        this.el.object3D.position.copy(hand.position).add({ x: 0, y: MAP_PANEL_HEIGHT / 2 - 0.03, z: 0 });
         show = tracker.wristLook(this.data.hand, Math.min(0.1, delta / 1000));
         this.el.object3D.lookAt(head.world);
       }
@@ -469,6 +596,9 @@ AFRAME.registerComponent('qps-map', {
     if (noWristMap()) show = false;
     const onScreen = !tracker.inVr && this.desktopOpen && Boolean(window.quantumPlayer?.active) && !noWristMap();
     this.screen.classList.toggle('open', onScreen);
+    // Painel aberto no desktop recebe o cursor (destaque qubit <-> região); fechado, não intercepta nada.
+    this.screen.style.pointerEvents = onScreen && window.qpsQuantumView ? 'auto' : 'none';
+    if (!onScreen && this.hover !== null) this.hover = null;
     // Com o visor ligado no VR, o mapa aparece no visor (visor-hud) e precisa ser redesenhado.
     const visorView = tracker.inVr && Boolean(window.quantumPlayer?.visor && window.quantumPlayer?.active);
     if ((onScreen || visorView) && time - this.lastDraw > MAP_REDRAW_MS) {

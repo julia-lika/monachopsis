@@ -3,9 +3,10 @@
 // óculos. No desktop esses painéis ficam na tela (phase-telemetry, H e M).
 // O HUD acompanha a cabeça com um pequeno atraso para não parecer colado.
 const HUD_DISTANCE = 0.62;
-const HUD_DROP = 0.2;
+const HUD_DROP = 0.23;
 const HUD_SPREAD = 0.15;
-const MAP_SIZE = { width: 0.19, height: 0.228 };
+// Mesma proporção da textura do QPS (600x980, js/components/qps-map.js).
+const MAP_SIZE = { width: 0.19, height: (0.19 * 980) / 600 };
 const CIRCUIT_SIZE = { width: 0.26, height: 0.116 };
 const FOLLOW = 5;
 
@@ -33,7 +34,7 @@ AFRAME.registerComponent('visor-hud', {
     this.group = new THREE.Group();
     this.mapMaterial = hudMaterial(null);
     this.mapPanel = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE.width, MAP_SIZE.height), this.mapMaterial);
-    this.mapPanel.position.set(-HUD_SPREAD, 0.03, 0);
+    this.mapPanel.position.set(-HUD_SPREAD, 0, 0);
     this.mapPanel.rotation.y = 0.28;
     this.mapPanel.renderOrder = 950;
     this.group.add(this.mapPanel);
