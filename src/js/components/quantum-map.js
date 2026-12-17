@@ -1,5 +1,5 @@
 import { buildFloorQuads, buildLightPanels, buildPoolCoping, buildPoolPit, buildSlabs, buildWallGeometry } from './level-geometry.js?v=20261207-swim2';
-import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=luz2';
+import { mapTheme, planFlood, waterShade } from '../map-themes.js?v=teto36';
 import { buildLobby } from './lobby/lobby-builder.js?v=luz2';
 import { slicePathCells } from '../coop/slice-path.js?v=lugar2';
 import { SAFE_PLACE, pickSafePlace, safePlaceArea, safePlaceScale } from '../safe-place.js?v=lugar2';

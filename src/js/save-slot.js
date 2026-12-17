@@ -2,7 +2,7 @@
 // descansando no LUGAR SEGURO (o poste com a lâmpada e o banco, o ponto de
 // save, components/save-point.js), um por andar, do andar 1 ao 10.
 // O duo (fora o checkpoint do vertical slice) e a exploração livre não usam este save.
-import { restoreGameState, serializeGameState } from './game-state.js?v=20261207-alto1';
+import { restoreGameState, serializeGameState } from './game-state.js?v=teto36';
 
 export const SAVE_SLOT_KEY = 'quantum-backrooms-fita-v1';
 const SLOT_VERSION = 1;

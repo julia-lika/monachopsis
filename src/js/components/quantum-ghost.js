@@ -12,8 +12,10 @@ const ENRAGED_HOLD_MS = 3500;
 const LIMBO_RETURN_CELLS = 10;
 const LIMBO_RETURN_HOLD_MS = 3000;
 const MAX_GHOST_MESH_EXTENT = 30;
-// O GLB tem 1,77 m com a origem nos pés: ~2,15 m, um pouco maior que o jogador.
-const SKIN_STEALER_SCALE = 1.22;
+// O GLB tem 1,77 m de pé com a origem nos pés, mas a corrida curvada encolhe
+// para ~1,5 m. Com 1,7x ele corre com ~2,5 m (3 m de pé): bem mais alto que o
+// jogador (olhos a ~1,6 m). As paredes das Backrooms têm 3,6 m (map-themes.js).
+const SKIN_STEALER_SCALE = 1.7;
 // Troca de ritmo (longe/caçando, parada/andando) sem solavanco: a velocidade
 // chega na nova em ~0,35 s.
 const SPEED_SMOOTH_MS = 350;

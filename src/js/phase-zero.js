@@ -5,7 +5,7 @@ import {
   markAgentFound,
   markStairsReached,
   recordMeasurement,
-} from './game-state.js?v=20261207-alto1';
+} from './game-state.js?v=teto36';
 import {
   createSaveRecord,
   describeState,
@@ -41,7 +41,7 @@ import {
   isFinalFloor,
   isHardFloor,
 } from './campaign.js?v=repelente1';
-import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=luz2';
+import { mapTheme, normalizeMapId, themeForFloor } from './map-themes.js?v=teto36';
 import { FREE_ROAM_MAPS, isFreeRoamId, nextFreeRoamFloor, unlockFreeRoam } from './free-roam.js?v=20261207-livre2';
 
 const initialBits = '010110101100';

@@ -31,8 +31,10 @@ export const MAP_THEMES = {
     fogColor: '#0a0805',
     skyColor: '#0a0805',
     water: false,
-    wallHeight: 2.8,
-    fixtures: { height: 2.6, distance: 5.5, intensity: 1.15 },
+    // Pé-direito alto (3,6 m) para o Skin Stealer (~2,6 m correndo) caber e
+    // ficar bem mais alto que o jogador. O lobby continua com 2,8 m.
+    wallHeight: 3.6,
+    fixtures: { height: 3.4, distance: 6.5, intensity: 1.2 },
   },
   poolrooms: {
     id: 'poolrooms',

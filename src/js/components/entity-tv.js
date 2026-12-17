@@ -77,7 +77,8 @@ AFRAME.registerComponent('entity-tv', {
     this.disposables = [];
 
     const width = 2.2;
-    const height = 2.8;
+    // Mesmo pé-direito dos andares das Backrooms (3,6 m), para o Skin Stealer caber.
+    const height = 3.6;
     const length = 14;
     const wall = new THREE.MeshLambertMaterial({ map: tvTextureFrom('#wall-texture', 6, 1.4), color: '#b8a865' });
     const floor = new THREE.MeshLambertMaterial({ map: tvTextureFrom('#floor-texture', 2, 12), color: '#8a7a45' });
@@ -324,7 +325,7 @@ AFRAME.registerComponent('entity-tv', {
         object.frustumCulled = false;
       });
       // Skin Stealer: 1,77 m com a origem nos pés (mesma escala do labirinto).
-      root.scale.setScalar(1.22);
+      root.scale.setScalar(1.7);
       const clip = gltf.animations?.[0];
       if (clip) {
         this.mixer = new THREE.AnimationMixer(root);
