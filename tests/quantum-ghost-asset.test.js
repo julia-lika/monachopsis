@@ -16,7 +16,7 @@ test('usa o modelo Skin Stealer como visual do fantasma', () => {
   );
   assert.match(
     indexHtml,
-    /<a-asset-item\s+id="skin-stealer-model"\s+src="assets\/models\/skin-stealer\.glb"><\/a-asset-item>/
+    /<a-asset-item\s+id="skin-stealer-model"\s+src="assets\/models\/skin-stealer\.glb(?:\?v=[\w-]+)?"><\/a-asset-item>/
   );
   assert.match(ghostComponent, /gltf-model["']?,\s*["']#skin-stealer-model/);
   assert.match(ghostComponent, /AnimationMixer/);

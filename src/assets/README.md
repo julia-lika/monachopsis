@@ -87,8 +87,10 @@ Source: https://sketchfab.com/3d-models/almond-water-backrooms-c63de5037da941da9
 `models/skin-stealer.glb` is "The Backrooms - Skin Stealer w/ animations" by
 jake25916, licensed under CC BY 4.0 (Creative Commons Attribution). It
 replaced the earlier Bacteria model. The FBX from Sketchfab was converted to
-glTF with its zombie run animation; textures were reduced from 4096 to
-1024 px (WebP), from 100 MB to 2 MB. `img/pc/skin-stealer.png` is a render of
+glTF with its zombie run animation, then made low-poly to match the rest of
+the Backrooms: the mesh was simplified from 36.9k to 4.4k triangles, the
+normal and specular maps were dropped and the skin texture was reduced from
+4096 to 128 px with nearest filtering (pixelated), from 100 MB to 0.3 MB. `img/pc/skin-stealer.png` is a render of
 the same model.
 
 The base mesh and the run animation come from Mixamo (character "Ch30",

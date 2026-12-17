@@ -41,7 +41,7 @@ function poolroomsSelected() {
 AFRAME.registerComponent('entity-tv', {
   schema: {
     player: { type: 'selector', default: '#player-head' },
-    model: { type: 'string', default: 'assets/models/skin-stealer.glb' },
+    model: { type: 'string', default: 'assets/models/skin-stealer.glb?v=low1' },
     // auto: segue o mapa/duo. pool: sempre o umibozu (CAM 07). skin-stealer:
     // sempre o Skin Stealer (CAM 03). O lobby do explorador no vertical slice tem
     // uma de cada.
