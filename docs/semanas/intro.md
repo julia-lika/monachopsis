@@ -12,5 +12,6 @@ Aqui eu junto o que entrego a cada semana no Monachopsis (antes Quantum Backroom
 - [Semana 2](./semana-2), de 23 a 27/11: parte quântica e ambientação (entregue)
 - [Semana 3](./semana-3), de 30/11 a 04/12: modo duo, sons e assets (entregue)
 - [Semana 4](./semana-4), de 07 a 11/12: vertical slice do cooperativo (entregue)
+- [Semana 5](./semana-5), de 14 a 18/12: rodada de testes na mesa (entregue)
 
 O dia a dia fica no [devlog](/devlog).
